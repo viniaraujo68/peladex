@@ -8,10 +8,6 @@ services:
       PELADEX_CORS_ORIGINS: ""
       PELADEX_SESSION_TTL_DAYS: "30"
       PELADEX_ALLOW_REGISTRATION: "${PELADEX_ALLOW_REGISTRATION:-true}"
-    # Volume antigo do SQLite. Mantido só até confirmar a migração dos dados pro
-    # Postgres (pgloader) — depois disso pode remover este mount e o volume abaixo.
-    volumes:
-      - peladex_data:/data
     networks:
       web:
         aliases:
@@ -39,6 +35,3 @@ networks:
     external: true
   data:
     external: true
-
-volumes:
-  peladex_data:
