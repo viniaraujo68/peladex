@@ -3,17 +3,20 @@ services:
     build: ./backend
     restart: unless-stopped
     environment:
-      PELADEX_DATABASE_URL: sqlite:////data/peladex.db
+      PELADEX_DATABASE_URL: postgresql+psycopg2://peladex:${PELADEX_DB_PASSWORD}@postgres:5432/peladex
       PELADEX_COOKIE_SECURE: "true"
       PELADEX_CORS_ORIGINS: ""
       PELADEX_SESSION_TTL_DAYS: "30"
       PELADEX_ALLOW_REGISTRATION: "${PELADEX_ALLOW_REGISTRATION:-true}"
+    # Volume antigo do SQLite. Mantido só até confirmar a migração dos dados pro
+    # Postgres (pgloader) — depois disso pode remover este mount e o volume abaixo.
     volumes:
       - peladex_data:/data
     networks:
       web:
         aliases:
           - peladex-backend
+      data:
 
   frontend:
     build: ./frontend
@@ -33,6 +36,8 @@ services:
 
 networks:
   web:
+    external: true
+  data:
     external: true
 
 volumes:
