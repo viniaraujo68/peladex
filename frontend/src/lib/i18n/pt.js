@@ -262,8 +262,7 @@ export default {
 	'player.positionOf': '{position}º de {teams}',
 
 	'import.title': 'Importar do bloco de notas',
-	'import.subtitle':
-		'Cole a anotação do dia (ou de vários dias). O Peladex valida antes de gravar nada.',
+	'import.subtitle': 'Cole a anotação do dia (ou de vários dias).',
 	'import.paste': 'Sua anotação',
 	'import.placeholder': 'Cole aqui o texto da pelada…',
 	'import.upload': 'Escolher arquivo .txt',

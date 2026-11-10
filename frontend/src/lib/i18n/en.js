@@ -262,8 +262,7 @@ export default {
 	'player.positionOf': '{position} of {teams}',
 
 	'import.title': 'Import from your notes',
-	'import.subtitle':
-		'Paste the day’s notes (or several days). Peladex validates before writing anything.',
+	'import.subtitle': 'Paste the day’s notes (or several days).',
 	'import.paste': 'Your notes',
 	'import.placeholder': 'Paste the matchday text here…',
 	'import.upload': 'Choose a .txt file',
