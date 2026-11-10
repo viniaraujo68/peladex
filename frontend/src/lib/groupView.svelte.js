@@ -2,7 +2,12 @@ import { tick } from 'svelte';
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import { withSearchParams } from '@viniaraujo68/plinth/routing';
-import { sortFromParams, sortToParams } from '@viniaraujo68/plinth/table';
+import {
+	filterFromParams,
+	filterToParams,
+	sortFromParams,
+	sortToParams
+} from '@viniaraujo68/plinth/table';
 import { DEFAULT_UNIT, parseUnit } from './metrics.js';
 import { revealPanelStart, scrollParent } from './scroll.js';
 
@@ -80,6 +85,29 @@ export function createGroupView({ tabIds, defaultTab }) {
 		/** @param {import('@viniaraujo68/plinth/table').SortState} sort */
 		setSort(sort) {
 			return replaceParams(sortToParams(sort, DEFAULT_SORT));
+		},
+		/**
+		 * The ranking's filters as the URL holds them, read against `columns` so a rule on a column
+		 * this group does not show (assists, in a group that does not track them) is dropped.
+		 *
+		 * @template T
+		 * @param {import('@viniaraujo68/plinth/table').Column<T>[]} columns
+		 */
+		filtersFor(columns) {
+			return filterFromParams(params(), columns);
+		},
+		/**
+		 * Writes the filters to the URL, through a navigation like every other param here: a shallow
+		 * `replaceState` would leave `page.url` behind, and the next tab or sort change, built from
+		 * it, would drop the filters again. Only the URL follows — the table keeps its own copy,
+		 * which can hold what the URL cannot, like a group with nothing in it yet.
+		 *
+		 * @param {import('@viniaraujo68/plinth/table').FilterGroup} filters
+		 */
+		setFilters(filters) {
+			const updates = filterToParams(filters);
+			if (withSearchParams(page.url, updates).search === page.url.search) return;
+			return replaceParams(updates);
 		},
 		/** @param {string|null} value */
 		async setFocus(value) {

@@ -23,6 +23,8 @@
 			onUnit={view.setUnit}
 			sort={view.sort}
 			onSort={view.setSort}
+			filtersFor={view.filtersFor}
+			onFilters={view.setFilters}
 		/>
 	</div>
 </div>

@@ -1,8 +1,16 @@
 <script>
 	import { SINGLE_GAME_UNITS, getDayTypeView, visibleUnit } from '$lib/dayType.js';
+	import { untrack } from 'svelte';
 	import { SegmentedControl } from '@viniaraujo68/plinth/components';
-	import { DataTable, competitionRanks, sortRows, sortValue } from '@viniaraujo68/plinth/table';
-	import { formatAverage, formatRate } from '$lib/format.svelte.js';
+	import {
+		DataTable,
+		competitionRanks,
+		emptyFilter,
+		sortRows,
+		sortValue
+	} from '@viniaraujo68/plinth/table';
+	import { filterLabels } from '$lib/filterLabels.js';
+	import { formatAverage, formatNumber, formatRate } from '$lib/format.svelte.js';
 	import { localeTag, t } from '$lib/i18n.svelte.js';
 	import {
 		formScore,
@@ -33,7 +41,11 @@
 	 *   onSort: (sort: import('@viniaraujo68/plinth/table').SortState) => void,
 	 *   only?: number[]|null,
 	 *   sideOf?: (playerId: number) => 'a'|'b'|null,
-	 *   storageKey?: string
+	 *   storageKey?: string,
+	 *   filtersFor?: (
+	 *     columns: import('@viniaraujo68/plinth/table').Column<import('$lib/types.js').PlayerRow>[]
+	 *   ) => import('@viniaraujo68/plinth/table').FilterGroup,
+	 *   onFilters?: (filters: import('@viniaraujo68/plinth/table').FilterGroup) => void
 	 * }}
 	 */
 	let {
@@ -46,7 +58,9 @@
 		onSort,
 		only = null,
 		sideOf = () => null,
-		storageKey = 'peladex:ranking-columns'
+		storageKey = 'peladex:ranking-columns',
+		filtersFor,
+		onFilters
 	} = $props();
 
 	/** @typedef {import('$lib/types.js').PlayerRow} Row */
@@ -119,6 +133,50 @@
 	/** @param {MetricId} id @returns {(r: Row) => number|null} */
 	const byMetric = (id) => (r) => rankValue(r, metricById(id), unit);
 
+	/**
+	 * `value` as its cell prints it: scaled (a rate is shown in percent) and rounded to the digits
+	 * shown, so a filter of "≥ 60" keeps the player whose cell reads 60%, whatever the decimals
+	 * behind it.
+	 *
+	 * @param {number|null|undefined} value @param {number} scale @param {number} digits
+	 */
+	function asShown(value, scale, digits) {
+		if (value === null || value === undefined) return null;
+		const factor = 10 ** digits;
+		return Math.round(value * scale * factor) / factor;
+	}
+
+	/**
+	 * A number filter on what a cell shows, typed the way it is read: a rate in percent, an
+	 * average with its two decimals, a count in whole steps.
+	 *
+	 * @param {(r: Row) => number|null|undefined} read
+	 * @param {'rate'|'average'|'count'} kind
+	 * @returns {import('@viniaraujo68/plinth/table').NumberFilter<Row>}
+	 */
+	function numberFilter(read, kind) {
+		if (kind === 'rate') {
+			return {
+				kind: 'number',
+				min: 0,
+				max: 100,
+				value: (r) => asShown(read(r), 100, 1),
+				format: (value) => formatRate(value / 100)
+			};
+		}
+		if (kind === 'average') {
+			return { kind: 'number', min: 0, value: (r) => asShown(read(r), 1, 2), format: formatNumber };
+		}
+		return { kind: 'number', min: 0, step: 1, value: read, format: formatNumber };
+	}
+
+	/** @param {MetricId} id */
+	function metricFilter(id) {
+		const metric = metricById(id);
+		const kind = metric.kind === 'rate' ? 'rate' : isAverage(metric, unit) ? 'average' : 'count';
+		return numberFilter((r) => metricValue(r, metric, unit), kind);
+	}
+
 	/** @type {import('@viniaraujo68/plinth/table').Column<Row>[]} */
 	const columns = $derived([
 		{
@@ -137,14 +195,16 @@
 			class: 'font-semibold',
 			cell: nameCell,
 			hideable: false,
-			minWidth: 80
+			minWidth: 80,
+			filter: { kind: 'text' }
 		},
 		{
 			key: 'win_rate',
 			label: t('ranking.winRate'),
 			numeric: true,
 			sortBy: byMetric('win_rate'),
-			cell: winRateCell
+			cell: winRateCell,
+			filter: metricFilter('win_rate')
 		},
 		{
 			key: 'recent_win_rate',
@@ -153,9 +213,25 @@
 			sortBy: (/** @type {Row} */ r) => (r.recent_form.length ? formScore(r.recent_form) : null),
 			cell: formCell
 		},
-		{ key: 'matchdays', label: t('ranking.matchdays'), numeric: true },
-		{ key: 'matches', label: t('ranking.matches'), numeric: true },
-		{ key: 'presence', label: t('ranking.presence'), numeric: true, cell: presenceCell },
+		{
+			key: 'matchdays',
+			label: t('ranking.matchdays'),
+			numeric: true,
+			filter: metricFilter('matchdays')
+		},
+		{
+			key: 'matches',
+			label: t('ranking.matches'),
+			numeric: true,
+			filter: numberFilter((r) => r.matches, 'count')
+		},
+		{
+			key: 'presence',
+			label: t('ranking.presence'),
+			numeric: true,
+			cell: presenceCell,
+			filter: numberFilter((r) => r.presence, 'rate')
+		},
 		...(showGoals
 			? [
 					{
@@ -163,7 +239,8 @@
 						label: perUnitLabel('goals'),
 						numeric: true,
 						sortBy: byMetric('goals'),
-						cell: goalsCell
+						cell: goalsCell,
+						filter: metricFilter('goals')
 					}
 				]
 			: []),
@@ -174,14 +251,16 @@
 						label: perUnitLabel('assists'),
 						numeric: true,
 						sortBy: byMetric('assists'),
-						cell: assistsCell
+						cell: assistsCell,
+						filter: metricFilter('assists')
 					},
 					{
 						key: 'contributions',
 						label: perUnitLabel('contributions'),
 						numeric: true,
 						sortBy: byMetric('contributions'),
-						cell: contributionsCell
+						cell: contributionsCell,
+						filter: metricFilter('contributions')
 					}
 				]
 			: []),
@@ -194,7 +273,8 @@
 			numeric: true,
 			defaultSortDirection: 'asc',
 			sortBy: (/** @type {Row} */ r) => conceded(r),
-			cell: concededCell
+			cell: concededCell,
+			filter: numberFilter(conceded, unit === 'total' ? 'count' : 'average')
 		},
 		...(showGoals
 			? [
@@ -203,31 +283,57 @@
 						label: t('ranking.goal_share'),
 						numeric: true,
 						sortBy: byMetric('goal_share'),
-						cell: goalShareCell
+						cell: goalShareCell,
+						filter: metricFilter('goal_share')
 					},
-					{ key: 'top_scorer_days', label: t('ranking.top_scorer_days'), numeric: true }
+					{
+						key: 'top_scorer_days',
+						label: t('ranking.top_scorer_days'),
+						numeric: true,
+						filter: metricFilter('top_scorer_days')
+					}
 				]
 			: []),
 		...(showAssists
 			? [
-					{ key: 'top_assister_days', label: t('ranking.top_assister_days'), numeric: true },
+					{
+						key: 'top_assister_days',
+						label: t('ranking.top_assister_days'),
+						numeric: true,
+						filter: metricFilter('top_assister_days')
+					},
 					{
 						key: 'top_contributor_days',
 						label: t('ranking.top_contributor_days'),
-						numeric: true
+						numeric: true,
+						filter: metricFilter('top_contributor_days')
 					}
 				]
 			: []),
-		{ key: 'titles', label: t('ranking.titles'), numeric: true },
+		{ key: 'titles', label: t('ranking.titles'), numeric: true, filter: metricFilter('titles') },
 		{
 			key: 'title_rate',
 			label: t('ranking.titleRate'),
 			numeric: true,
 			sortBy: (/** @type {Row} */ r) => gated(r, r.title_rate),
-			cell: titleRateCell
+			cell: titleRateCell,
+			filter: numberFilter((r) => r.title_rate, 'rate')
 		},
-		{ key: 'mvp_count', label: t('ranking.mvp'), numeric: true }
+		{ key: 'mvp_count', label: t('ranking.mvp'), numeric: true, filter: metricFilter('mvp_count') }
 	]);
+
+	/*
+	 * The filters live here while they are edited and in the URL once they change, through the
+	 * caller: a filter bar holds states the URL cannot, like a group with nothing in it yet. Read
+	 * once — the table remounts with the tab, and reads the URL again then.
+	 */
+	let filters = $state(untrack(() => filtersFor?.(columns) ?? emptyFilter()));
+
+	/** @param {import('@viniaraujo68/plinth/table').FilterGroup} next */
+	function setFilters(next) {
+		filters = next;
+		onFilters?.(next);
+	}
 
 	const winRateColumn = $derived(
 		/** @type {import('@viniaraujo68/plinth/table').Column<Row>} */ (
@@ -368,6 +474,10 @@
 	</div>
 {/snippet}
 
+{#snippet noMatch()}
+	<div class="px-5 py-10 text-center text-base-content/65">{t('ranking.noMatch')}</div>
+{/snippet}
+
 {#snippet unitBar()}
 	<SegmentedControl
 		options={unitChoices}
@@ -386,6 +496,10 @@
 			{columns}
 			rowKey={(r) => r.player_id}
 			bind:sort={() => sort, (value) => value && onSort(value)}
+			bind:filters={() => filters, setFilters}
+			filterBar={onFilters !== undefined}
+			filterLabels={filterLabels()}
+			empty={noMatch}
 			locale={localeTag()}
 			label={t('tab.ranking')}
 			sortLabel={(column) => t('ranking.sortByColumn', { column: column.label })}
