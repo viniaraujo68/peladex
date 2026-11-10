@@ -6,7 +6,6 @@
 	import { page } from '$app/stores';
 	import { del, get, patch, post, errorMessage } from '$lib/http.js';
 	import { localeTag, t } from '$lib/i18n.svelte.js';
-	import { mismatchBadgeEnabled, setMismatchBadge } from '$lib/prefs.svelte.js';
 	import Icon from './Icon.svelte';
 
 	/**
@@ -34,8 +33,6 @@
 	// svelte-ignore state_referenced_locally
 	let trackAssists = $state(group.track_assists);
 	// svelte-ignore state_referenced_locally
-	let showRatings = $state(group.show_ratings);
-	// svelte-ignore state_referenced_locally
 	let standingsOrder = $state(group.standings_order);
 	// svelte-ignore state_referenced_locally
 	let defaultVenueId = $state(String(group.default_venue_id ?? ''));
@@ -49,8 +46,6 @@
 	let editingName = $state('');
 	let newVenue = $state('');
 	let loading = $state(true);
-
-	const mismatchOn = $derived(mismatchBadgeEnabled(group.id));
 
 	const shareUrl = $derived.by(() => {
 		const origin = $page.url.origin;
@@ -68,7 +63,6 @@
 			lossPoints !== group.loss_points ||
 			trackScorers !== group.track_scorers ||
 			trackAssists !== group.track_assists ||
-			showRatings !== group.show_ratings ||
 			standingsOrder !== group.standings_order ||
 			defaultVenueId !== String(group.default_venue_id ?? '')
 	);
@@ -107,7 +101,6 @@
 				loss_points: lossPoints,
 				track_scorers: trackScorers,
 				track_assists: trackAssists && trackScorers,
-				show_ratings: showRatings,
 				standings_order: standingsOrder,
 				default_venue_id: defaultVenueId ? Number(defaultVenueId) : null
 			});
@@ -292,10 +285,7 @@
 			<span class="blabel">{t('settings.tracking')}</span>
 			<label class="check">
 				<input type="checkbox" class="checkbox checkbox-sm" bind:checked={trackScorers} />
-				<span>
-					{t('settings.trackScorers')}
-					<span class="hint block">{t('settings.trackScorersHint')}</span>
-				</span>
+				<span>{t('settings.trackScorers')}</span>
 			</label>
 			<label class="check" class:disabled={!trackScorers}>
 				<input
@@ -306,18 +296,9 @@
 				/>
 				<span>
 					{t('settings.trackAssists')}
-					<span class="hint block">
-						{trackScorers
-							? t('settings.trackAssistsHint')
-							: t('settings.trackAssistsNeedsScorers')}
-					</span>
-				</span>
-			</label>
-			<label class="check">
-				<input type="checkbox" class="checkbox checkbox-sm" bind:checked={showRatings} />
-				<span>
-					{t('settings.showRatings')}
-					<span class="hint block">{t('settings.showRatingsHint')}</span>
+					{#if !trackScorers}
+						<span class="hint block">{t('settings.trackAssistsNeedsScorers')}</span>
+					{/if}
 				</span>
 			</label>
 		</div>
@@ -400,22 +381,6 @@
 				{t('settings.generateLink')}
 			</button>
 		{/if}
-	</section>
-
-	<section class="card flex flex-col gap-3 bg-base-100 p-5">
-		<h3 class="stitle">{t('settings.options')}</h3>
-		<label class="check">
-			<input
-				type="checkbox"
-				class="checkbox checkbox-sm"
-				checked={mismatchOn}
-				onchange={(e) => setMismatchBadge(group.id, e.currentTarget.checked)}
-			/>
-			<span>
-				{t('settings.mismatchOption')}
-				<span class="hint block">{t('settings.mismatchOptionHint')}</span>
-			</span>
-		</label>
 	</section>
 
 	<section class="card flex flex-col gap-3 bg-base-100 p-5">

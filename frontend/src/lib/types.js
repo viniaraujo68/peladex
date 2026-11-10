@@ -17,7 +17,6 @@
  * @property {number} loss_points
  * @property {boolean} track_scorers
  * @property {boolean} track_assists
- * @property {boolean} show_ratings
  * @property {'points'|'win_rate'} standings_order
  * @property {number|null} default_venue_id
  * @property {string|null} default_venue_name
@@ -196,24 +195,6 @@
  * @property {number} absent_matchdays
  * @property {number|null} rank
  * @property {number|null} previous_rank
- * @property {number|null} rating
- * @property {boolean} rating_provisional
- */
-
-/**
- * @typedef {object} RatingComponent
- * @property {'results'|'team_attack'|'team_defense'|'scoring'|'mvp'} code
- * @property {number} contribution
- * @property {number} rate
- * @property {number} group_rate
- */
-
-/**
- * @typedef {object} PlayerRating
- * @property {number} note
- * @property {boolean} provisional
- * @property {number} appearances
- * @property {RatingComponent[]} components
  */
 
 /**
@@ -395,7 +376,6 @@
  * @property {string} name
  * @property {Days} days
  * @property {PlayerRow} summary
- * @property {PlayerRating|null} rating
  * @property {PlayerMatchdayRow[]} history
  * @property {PairRow[]} partners
  * @property {PairRow[]} opponents
@@ -426,22 +406,12 @@
  */
 
 /**
- * @typedef {object} PublicGroupSummary
- * @property {string} name
- * @property {string} slug
- * @property {string} description
- * @property {number} matchday_count
- * @property {number} player_count
- */
-
-/**
  * @typedef {object} PublicGroup
  * @property {string} name
  * @property {string} slug
  * @property {string} description
  * @property {boolean} track_scorers
  * @property {boolean} track_assists
- * @property {boolean} show_ratings
  * @property {Stats} stats
  * @property {Evolution} evolution
  * @property {Matchday[]} matchdays

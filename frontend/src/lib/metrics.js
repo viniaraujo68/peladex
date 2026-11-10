@@ -1,5 +1,5 @@
 import { competitionRanks } from '@viniaraujo68/plinth/table';
-import { formatAverage, formatNote, formatRate } from './format.svelte.js';
+import { formatAverage, formatRate } from './format.svelte.js';
 import { t } from './i18n.svelte.js';
 
 /** @typedef {import('./types.js').PlayerRow} PlayerRow */
@@ -7,14 +7,14 @@ import { t } from './i18n.svelte.js';
 /**
  * @typedef {'win_rate'|'goals'|'assists'|'contributions'|'goal_share'|'assist_share'
  *   |'top_scorer_days'|'top_assister_days'|'top_contributor_days'
- *   |'titles'|'title_rate'|'mvp_count'|'matchdays'|'matches_per_matchday'|'matches'|'rating'} MetricId
+ *   |'titles'|'title_rate'|'mvp_count'|'matchdays'|'matches_per_matchday'|'matches'} MetricId
  */
 /**
  * @typedef {object} Metric
  * @property {MetricId} id
- * @property {'rate'|'count'|'ratio'|'note'} kind
+ * @property {'rate'|'count'|'ratio'} kind
  * @property {boolean} perUnit
- * @property {'scorers'|'assists'|'ratings'|null} needs
+ * @property {'scorers'|'assists'|null} needs
  */
 
 /** @type {Unit[]} */
@@ -61,8 +61,7 @@ export const METRICS = [
 	{ id: 'mvp_count', kind: 'count', perUnit: false, needs: null },
 	{ id: 'matchdays', kind: 'count', perUnit: false, needs: null },
 	{ id: 'matches_per_matchday', kind: 'ratio', perUnit: false, needs: null },
-	{ id: 'matches', kind: 'count', perUnit: false, needs: null },
-	{ id: 'rating', kind: 'note', perUnit: false, needs: 'ratings' }
+	{ id: 'matches', kind: 'count', perUnit: false, needs: null }
 ];
 
 /** @param {string|null|undefined} value @returns {Unit} */
@@ -75,7 +74,6 @@ export function availableMetrics(tracking) {
 	return METRICS.filter((metric) => {
 		if (metric.needs === 'scorers') return tracking.trackScorers;
 		if (metric.needs === 'assists') return tracking.trackScorers && tracking.trackAssists;
-		if (metric.needs === 'ratings') return tracking.showRatings;
 		return true;
 	});
 }
@@ -92,7 +90,6 @@ export function isAverage(metric, unit) {
 
 /** @param {PlayerRow} row @param {Metric} metric @param {Unit} unit @returns {number|null} */
 export function metricValue(row, metric, unit) {
-	if (metric.id === 'rating') return row.rating_provisional ? null : row.rating;
 	if (metric.perUnit) return unitValue(row, /** @type {UnitField} */ (metric.id), unit);
 	return /** @type {number|null} */ (row[metric.id]);
 }
@@ -106,7 +103,6 @@ export function rankValue(row, metric, unit) {
 /** @param {number|null} value @param {Metric} metric @param {Unit} unit */
 export function formatMetric(value, metric, unit) {
 	if (metric.kind === 'rate') return formatRate(value);
-	if (metric.kind === 'note') return formatNote(value);
 	if (metric.kind === 'ratio') return formatAverage(value);
 	if (value === null || value === undefined) return '—';
 	return metric.perUnit && unit !== 'total' ? formatAverage(value) : String(value);

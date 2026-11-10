@@ -9,7 +9,6 @@
 	import { auth } from '$lib/stores/auth.svelte.js';
 	import { formatMatchdayDate } from '$lib/format.svelte.js';
 	import { loginUrl } from '$lib/nav.js';
-	import { mismatchBadgeEnabled } from '$lib/prefs.svelte.js';
 	import { setGroupTracking } from '$lib/tracking.svelte.js';
 	import { t } from '$lib/i18n.svelte.js';
 	import GroupStats from '$lib/components/GroupStats.svelte';
@@ -23,7 +22,7 @@
 	import MatchdaysList from '$lib/components/MatchdaysList.svelte';
 	import TabBar from '$lib/components/TabBar.svelte';
 	import OwnerGroupHeader from '$lib/components/OwnerGroupHeader.svelte';
-	import { ownerTabs } from '$lib/groupTabs.js';
+	import { DEFAULT_TAB, OWNER_TAB_IDS, ownerTabs } from '$lib/groupTabs.js';
 	import DayTypeFilter from '$lib/components/DayTypeFilter.svelte';
 	import { dayTypeParam, dayTypeQuery, withDayType, setDayTypeContext } from '$lib/dayType.js';
 	import { createGroupView, replaceParams } from '$lib/groupView.svelte.js';
@@ -55,12 +54,11 @@
 			.join('&')
 	);
 
-	const TAB_IDS = ['matchdays', 'ranking', 'players', 'combos', 'stats', 'settings'];
-	const view = createGroupView({ tabIds: TAB_IDS, defaultTab: 'matchdays' });
+	const view = createGroupView({ tabIds: OWNER_TAB_IDS, defaultTab: DEFAULT_TAB });
 
 	const tabs = $derived(ownerTabs());
 
-	const showMismatchBadge = $derived(group ? mismatchBadgeEnabled(group.id) : false);
+	const showMismatchBadge = $derived(group?.track_scorers ?? false);
 	const mismatchCount = $derived(matchdays.filter((m) => m.goal_mismatch).length);
 
 	/** @param {number} playerId */
@@ -184,7 +182,7 @@
 		<Skeleton class="h-[30px] w-[min(280px,70%)]" />
 		<Skeleton class="mb-2 h-3 w-[min(200px,50%)]" />
 		<div class="mb-2 flex gap-1 border-b border-base-content/10 pb-2.5">
-			{#each TAB_IDS as id (id)}<Skeleton class="h-[18px] w-[72px]" />{/each}
+			{#each OWNER_TAB_IDS as id (id)}<Skeleton class="h-[18px] w-[72px]" />{/each}
 		</div>
 		{#each [0, 1, 2] as i (i)}
 			<div class="card flex flex-col gap-2.5 bg-base-100 p-4">

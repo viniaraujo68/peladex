@@ -135,9 +135,6 @@
 					{#if name === 'home'}
 						<path d="M3 10.5 12 3l9 7.5" />
 						<path d="M5 9.5V21h14V9.5" />
-					{:else if name === 'explore'}
-						<circle cx="12" cy="12" r="9" />
-						<path d="m15.5 8.5-2 5-5 2 2-5z" />
 					{:else if name === 'account'}
 						<circle cx="12" cy="8" r="3.5" />
 						<path d="M5 20a7 7 0 0 1 14 0" />

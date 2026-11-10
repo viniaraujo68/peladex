@@ -17,7 +17,6 @@ export default {
 	'common.all': 'All',
 
 	'nav.home': 'Home',
-	'nav.explore': 'Explore',
 	'nav.login': 'Sign in',
 	'nav.logout': 'Sign out',
 	'nav.register': 'Sign up',
@@ -41,7 +40,6 @@ export default {
 	'title.editMatchday': 'Edit matchday · Peladex',
 	'title.importMatchday': 'Import text · Peladex',
 	'title.player': '{name} · Peladex',
-	'title.explore': 'Explore · Peladex',
 	'title.login': 'Sign in · Peladex',
 	'title.register': 'Sign up · Peladex',
 	'title.account': 'Account · Peladex',
@@ -63,8 +61,8 @@ export default {
 	'group.visibility': 'Visibility',
 	'group.public': 'Public',
 	'group.private': 'Private',
-	'group.publicHint': 'Anyone with the link can see it, and it shows up in Explore',
-	'group.privateHint': 'Only owners have access',
+	'group.publicHint': 'Anyone with the link can see it — it is not listed anywhere',
+	'group.privateHint': 'Only opens through the token link',
 	'group.chipPublic': 'public',
 	'group.chipPrivate': 'private',
 	'group.back': '← My games',
@@ -80,12 +78,6 @@ export default {
 	},
 	'group.mismatchGoTo': 'See it in the Matchdays tab',
 
-	'explore.title': 'Explore groups',
-	'explore.subtitle': 'Find public tables from other groups.',
-	'explore.searchPlaceholder': 'Search public groups by name…',
-	'explore.noResults': 'No public group for “{query}”.',
-	'explore.empty': 'No public groups yet.',
-	'explore.searching': 'Searching…',
 
 	'public.badge': 'public table',
 	'public.errorPrivate': 'This group is private. You need a link with a valid token.',
@@ -362,10 +354,6 @@ export default {
 	'settings.generateLink': 'Generate link',
 	'settings.linkUnsavedHint':
 		'Visibility changed and has not been saved — the link below reflects the saved state.',
-	'settings.options': 'Preferences for this group',
-	'settings.mismatchOption': 'Warn when scorers do not add up to the scoreline',
-	'settings.mismatchOptionHint':
-		'A banner at the top counts the days whose recorded goals do not match the scoreline.',
 	'settings.players': 'Players',
 	'settings.playerPlaceholder': 'Player name',
 	'settings.noPlayers': 'No players yet.',
@@ -454,14 +442,10 @@ export default {
 
 	'settings.tracking': 'What to record',
 	'settings.trackScorers': 'Record who scored',
-	'settings.trackScorersHint': 'Off, a matchday keeps only the scorelines — no top scorers.',
 	'settings.trackAssists': 'Record who assisted',
-	'settings.trackAssistsHint': 'Each goal may carry one assist from a teammate. Optional per goal.',
 	'settings.trackAssistsNeedsScorers': 'Needs “record who scored” turned on.',
 	'settings.renameMovesLink':
 		'Changing the name changes the group link. The old link will stop working.',
-	'settings.showRatings': 'Show player ratings',
-	'settings.showRatingsHint': '0–10 rating in the ranking, the cards and the profile. Off, it shows nowhere, not even on the public page.',
 	'day.assist': 'Assist',
 	'day.noAssist': 'no assist',
 	'day.editGoal': 'Edit {name}’s goal',
@@ -477,27 +461,6 @@ export default {
 	'ranking.assists': 'Assists',
 	'ranking.contributions': 'G+A',
 	'ranking.presence': 'Presence',
-	'ranking.rating': 'Rating',
-	'rating.title': 'How the rating is built',
-	'rating.hint':
-		'Starts at 6.5 and adds or takes points on each item. Recent matchdays weigh more, and players with few games stay close to the group average.',
-	'rating.provisional': 'Provisional',
-	'rating.provisionalHint':
-		'Fewer than 3 matchdays in the period: the rating is still provisional and shows as — in the ranking.',
-	'rating.results': 'Results',
-	'rating.resultsHint':
-		'{rate} win rate, group {group}. Adjusted for the strength of the teammates.',
-	'rating.team_attack': 'Team attack',
-	'rating.team_attackHint': '{rate} goals scored by the team per match, group {group}.',
-	'rating.scoring': 'Goals and assists',
-	'rating.scoringHint':
-		'{goals} goals and {assists} assists in {matches} matches. Recent pace: {rate} per match, group {group}. An assist counts 0.75 and an own goal takes 0.5.',
-	'rating.scoringGoalsHint':
-		'{goals} goals in {matches} matches. Recent pace: {rate} per match, group {group}. An own goal takes 0.5.',
-	'rating.team_defense': 'Team defense',
-	'rating.team_defenseHint': '{rate} goals conceded by the team per match, group {group}.',
-	'rating.mvp': 'MVP',
-	'rating.mvpHint': 'MVP on {rate} of the matchdays, group {group}.',
 	'ranking.form': 'Last 5',
 	'ranking.streak': 'Streak',
 	'ranking.streakValue': {
@@ -597,7 +560,6 @@ export default {
 	'metric.variant.title_rate': '% of days',
 	'metric.mvp_count': 'MVPs',
 	'metric.matchdays': 'Most present',
-	'metric.rating': 'Rating',
 	'metric.detailRate': '{wins}W {draws}D {losses}L',
 	'metric.detailShare': '{value} of {total} team goals',
 	'metric.detail.goals': { one: '{count} goal in {matches} matches', other: '{count} goals in {matches} matches' },
@@ -620,7 +582,6 @@ export default {
 	'unit.short.match': 'match',
 	'unit.short.day': 'day',
 	'leaders.back': '← All leaders',
-	'leaders.provisional': 'Provisional rating — too few days to count',
 	'leaders.fewDays': {
 		one: 'Too few matches — under {count} day',
 		other: 'Too few matches — under {count} days'
@@ -650,7 +611,6 @@ export default {
 	'metric.matches_per_matchday': 'Matches per day',
 	'metric.detailMatches': { one: '{count} match in {days} days', other: '{count} matches in {days} days' },
 	'compare.metric.win_rate': 'Win rate',
-	'compare.metric.rating': 'Rating',
 	'compare.metric.matches_per_matchday': 'Matches per day',
 	'compare.metric.goal_share': 'Share of goals',
 	'streaks.title': 'Streaks',

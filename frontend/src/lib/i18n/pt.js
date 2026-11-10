@@ -17,7 +17,6 @@ export default {
 	'common.all': 'Todos',
 
 	'nav.home': 'Início',
-	'nav.explore': 'Explorar',
 	'nav.login': 'Entrar',
 	'nav.logout': 'Sair',
 	'nav.register': 'Criar conta',
@@ -41,7 +40,6 @@ export default {
 	'title.editMatchday': 'Editar dia · Peladex',
 	'title.importMatchday': 'Importar texto · Peladex',
 	'title.player': '{name} · Peladex',
-	'title.explore': 'Explorar · Peladex',
 	'title.login': 'Entrar · Peladex',
 	'title.register': 'Criar conta · Peladex',
 	'title.account': 'Conta · Peladex',
@@ -63,8 +61,8 @@ export default {
 	'group.visibility': 'Visibilidade',
 	'group.public': 'Pública',
 	'group.private': 'Privada',
-	'group.publicHint': 'Qualquer um com o link vê e aparece no Explorar',
-	'group.privateHint': 'Só os donos têm acesso',
+	'group.publicHint': 'Qualquer um com o link vê — não aparece em lista nenhuma',
+	'group.privateHint': 'Só abre pelo link com token',
 	'group.chipPublic': 'pública',
 	'group.chipPrivate': 'privada',
 	'group.back': '← Minhas peladas',
@@ -80,12 +78,6 @@ export default {
 	},
 	'group.mismatchGoTo': 'Ver na aba Dias',
 
-	'explore.title': 'Explorar peladas',
-	'explore.subtitle': 'Descubra tabelas públicas de outros grupos.',
-	'explore.searchPlaceholder': 'Buscar peladas públicas pelo nome…',
-	'explore.noResults': 'Nenhuma pelada pública para “{query}”.',
-	'explore.empty': 'Nenhuma pelada pública ainda.',
-	'explore.searching': 'Buscando…',
 
 	'public.badge': 'tabela pública',
 	'public.errorPrivate': 'Esta pelada é privada. Você precisa de um link com token válido.',
@@ -363,10 +355,6 @@ export default {
 	'settings.generateLink': 'Gerar link',
 	'settings.linkUnsavedHint':
 		'A visibilidade mudou e ainda não foi salva — o link abaixo reflete o estado salvo.',
-	'settings.options': 'Preferências desta pelada',
-	'settings.mismatchOption': 'Avisar quando a artilharia não fecha com o placar',
-	'settings.mismatchOptionHint':
-		'Um aviso no topo conta os dias em que os gols anotados não batem com o placar.',
 	'settings.players': 'Jogadores',
 	'settings.playerPlaceholder': 'Nome do jogador',
 	'settings.noPlayers': 'Nenhum jogador ainda.',
@@ -455,14 +443,10 @@ export default {
 
 	'settings.tracking': 'O que anotar',
 	'settings.trackScorers': 'Anotar quem fez os gols',
-	'settings.trackScorersHint': 'Desligado, o dia guarda só os placares — sem artilharia nem MVP por gol.',
 	'settings.trackAssists': 'Anotar quem deu a assistência',
-	'settings.trackAssistsHint': 'Cada gol pode ter uma assistência de alguém do mesmo time. Opcional gol a gol.',
 	'settings.trackAssistsNeedsScorers': 'Precisa de “anotar quem fez os gols” ligado.',
 	'settings.renameMovesLink':
 		'Mudar o nome muda o link da pelada. Quem tiver o link antigo não vai conseguir abrir.',
-	'settings.showRatings': 'Mostrar a nota dos jogadores',
-	'settings.showRatingsHint': 'Nota de 0 a 10 no ranking, nos cards e no perfil. Desligado, ela não aparece em lugar nenhum, nem na página pública.',
 	'day.assist': 'Assistência',
 	'day.noAssist': 'sem assistência',
 	'day.editGoal': 'Editar o gol de {name}',
@@ -478,27 +462,6 @@ export default {
 	'ranking.assists': 'Assist.',
 	'ranking.contributions': 'G+A',
 	'ranking.presence': 'Presença',
-	'ranking.rating': 'Nota',
-	'rating.title': 'Como a nota é feita',
-	'rating.hint':
-		'Parte de 6,5 e soma ou tira pontos em cada item. Os dias recentes pesam mais, e quem jogou pouco fica perto da média do grupo.',
-	'rating.provisional': 'Provisória',
-	'rating.provisionalHint':
-		'Menos de 3 dias no período: a nota ainda é provisória e aparece como — no ranking.',
-	'rating.results': 'Resultados',
-	'rating.resultsHint':
-		'{rate} de aproveitamento, grupo {group}. Desconta a força dos companheiros de time.',
-	'rating.team_attack': 'Ataque do time',
-	'rating.team_attackHint': '{rate} gols feitos pelo time por partida, grupo {group}.',
-	'rating.scoring': 'Gols e assist.',
-	'rating.scoringHint':
-		'{goals} gols e {assists} assistências em {matches} partidas. Ritmo recente: {rate} por partida, grupo {group}. Assistência vale 0,75 e gol contra tira 0,5.',
-	'rating.scoringGoalsHint':
-		'{goals} gols em {matches} partidas. Ritmo recente: {rate} por partida, grupo {group}. Gol contra tira 0,5.',
-	'rating.team_defense': 'Defesa do time',
-	'rating.team_defenseHint': '{rate} gols sofridos pelo time por partida, grupo {group}.',
-	'rating.mvp': 'MVP',
-	'rating.mvpHint': 'MVP em {rate} dos dias, grupo {group}.',
 	'ranking.form': 'Últimos 5',
 	'ranking.streak': 'Sequência',
 	'ranking.streakValue': {
@@ -598,7 +561,6 @@ export default {
 	'metric.variant.title_rate': '% dos dias',
 	'metric.mvp_count': 'MVPs',
 	'metric.matchdays': 'Mais presentes',
-	'metric.rating': 'Nota',
 	'metric.detailRate': '{wins}V {draws}E {losses}D',
 	'metric.detailShare': '{value} de {total} gols do time',
 	'metric.detail.goals': { one: '{count} gol em {matches} jogos', other: '{count} gols em {matches} jogos' },
@@ -621,7 +583,6 @@ export default {
 	'unit.short.match': 'jogo',
 	'unit.short.day': 'dia',
 	'leaders.back': '← Todos os líderes',
-	'leaders.provisional': 'Nota provisória — poucos dias para valer',
 	'leaders.fewDays': {
 		one: 'Poucos jogos — menos de {count} dia',
 		other: 'Poucos jogos — menos de {count} dias'
@@ -651,7 +612,6 @@ export default {
 	'metric.matches_per_matchday': 'Partidas por dia',
 	'metric.detailMatches': { one: '{count} jogo em {days} dias', other: '{count} jogos em {days} dias' },
 	'compare.metric.win_rate': 'Aproveitamento',
-	'compare.metric.rating': 'Nota',
 	'compare.metric.matches_per_matchday': 'Partidas por dia',
 	'compare.metric.goal_share': 'Parte nos gols',
 	'streaks.title': 'Sequências',

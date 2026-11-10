@@ -68,6 +68,12 @@ def test_a_public_group_is_readable_by_anyone(api, client):
     assert detail.json()["summary"]["matchdays"] == 1
 
 
+def test_public_groups_are_not_listed_anywhere(api, client):
+    api.group(visibility="public")
+    assert client.get("/api/public").status_code in (404, 405)
+    assert client.get("/api/public?q=").status_code in (404, 405)
+
+
 def test_a_missing_slug_is_a_404(client):
     assert client.get("/api/public/nao-existe").status_code == 404
 

@@ -10,13 +10,20 @@ from sqlmodel import Session as DBSession
 from sqlmodel import func, select
 
 from . import models, schemas
-from .rating import rate_players, result_points
 from .security import new_token
 
 MIN_PAIR_DAYS = 3
 RECENT_MATCHDAYS = 5
 QUALIFYING_SHARE = 0.4
 QUALIFYING_MAX_MATCHDAYS = 3
+
+
+def result_points(scored: int, conceded: int, group: models.Group) -> int:
+    if scored > conceded:
+        return group.win_points
+    if scored < conceded:
+        return group.loss_points
+    return group.draw_points
 
 
 def unique_slug(db: DBSession, name: str, group_id: int | None = None) -> str:
@@ -500,7 +507,6 @@ def _bucket_rate(bucket: dict, group: models.Group) -> float:
 
 def _player_row(pid: int, name: str, bucket: dict, group: models.Group,
                 entries: list[dict], total_matchdays: int,
-                rating: schemas.PlayerRating | None = None,
                 ranks: tuple[int | None, int | None] = (None, None),
                 period_matchdays: int | None = None) -> schemas.PlayerRow:
     days = bucket["matchdays"]
@@ -554,8 +560,6 @@ def _player_row(pid: int, name: str, bucket: dict, group: models.Group,
         absent_matchdays=(total_matchdays - 1 - entries[-1]["index"]) if entries else total_matchdays,
         rank=ranks[0],
         previous_rank=ranks[1],
-        rating=rating.note if rating else None,
-        rating_provisional=rating.provisional if rating else False,
     )
 
 
@@ -592,10 +596,9 @@ def _snapshot(matchdays: list[models.Matchday], group: models.Group,
 def _ranking(current: _Snapshot, previous: _Snapshot, group: models.Group,
              names: dict[int, str]) -> list[schemas.PlayerRow]:
     total = len(current.matchdays)
-    ratings = rate_players(current.matchdays, group) if group.show_ratings else {}
     ranking = [
         _player_row(pid, names.get(pid, "?"), bucket, group, current.history.get(pid, []), total,
-                    ratings.get(pid), (current.ranks.get(pid), previous.ranks.get(pid)))
+                    (current.ranks.get(pid), previous.ranks.get(pid)))
         for pid, bucket in current.agg.items()
     ]
     ranking.sort(key=lambda r: (r.qualified, r.win_rate, r.points, r.goals), reverse=True)
@@ -821,10 +824,9 @@ def compute_player_detail(db: DBSession, group: models.Group, player_id: int,
     names = player_names(db, group.id)
     current = _snapshot(matchdays, group)
     previous = _snapshot(matchdays, group, dropped=1)
-    rating = rate_players(matchdays, group).get(player_id) if group.show_ratings else None
     entries = current.history.get(player_id, [])
     summary = _player_row(player_id, player.name, current.agg.get(player_id, _blank_bucket()),
-                          group, entries, len(matchdays), rating,
+                          group, entries, len(matchdays),
                           (current.ranks.get(player_id), previous.ranks.get(player_id)))
     rows = [_matchday_row(entry) for entry in reversed(entries)]
 
@@ -836,7 +838,6 @@ def compute_player_detail(db: DBSession, group: models.Group, player_id: int,
         name=player.name,
         days=days,
         summary=summary,
-        rating=rating,
         history=rows,
         partners=_pair_rows_with_without(partner_with, partner_without, names, min_days),
         opponents=_pair_rows_with_without(opponent_with, opponent_without, names, min_days),
@@ -1068,11 +1069,11 @@ def _combo_tally(matchdays: list[models.Matchday], group: models.Group,
 
 
 def _combo_players(combo: _ComboTally, group: models.Group, names: dict[int, str],
-                   ratings: dict, period_matchdays: int) -> list[schemas.PlayerRow]:
+                   period_matchdays: int) -> list[schemas.PlayerRow]:
     day_agg, history = _aggregate(combo.days, group)
     return [
         _player_row(pid, names.get(pid, "?"), {**day_agg.get(pid, _blank_bucket()), **record},
-                    group, history.get(pid, []), len(combo.days), ratings.get(pid),
+                    group, history.get(pid, []), len(combo.days),
                     period_matchdays=period_matchdays)
         for pid, record in combo.records.items()
     ]
@@ -1083,7 +1084,6 @@ def compute_combo(db: DBSession, group: models.Group, body: schemas.ComboIn) -> 
         db, group.id, body.date_from, body.date_to, body.day_type
     ).matchdays
     names = player_names(db, group.id)
-    ratings = rate_players(matchdays, group) if group.show_ratings else {}
     together = [pid for pid in body.together if pid in names]
     against = [pid for pid in body.against if pid in names]
     combo = _combo_tally(matchdays, group, together, against)
@@ -1099,7 +1099,7 @@ def compute_combo(db: DBSession, group: models.Group, body: schemas.ComboIn) -> 
         goals_against=ours["goals_conceded"],
         win_rate=_bucket_rate(ours, group),
         dates=[matchday.date for matchday in combo.days],
-        players=_combo_players(combo, group, names, ratings, len(matchdays)),
+        players=_combo_players(combo, group, names, len(matchdays)),
         assist_links=_assist_links(combo.links, names),
     )
 

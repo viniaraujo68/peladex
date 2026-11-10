@@ -12,7 +12,7 @@
 	import MatchdaysList from '$lib/components/MatchdaysList.svelte';
 	import TabBar from '$lib/components/TabBar.svelte';
 	import PublicGroupHeader from '$lib/components/PublicGroupHeader.svelte';
-	import { publicTabs } from '$lib/groupTabs.js';
+	import { DEFAULT_TAB, PUBLIC_TAB_IDS, publicTabs } from '$lib/groupTabs.js';
 	import DayTypeFilter from '$lib/components/DayTypeFilter.svelte';
 	import PeriodFilter from '$lib/components/PeriodFilter.svelte';
 	import { dayTypeParam, dayTypeQuery, withDayType, setDayTypeContext } from '$lib/dayType.js';
@@ -31,10 +31,7 @@
 
 	const error = $derived(publicErrorMessage(data.status));
 
-	const view = createGroupView({
-		tabIds: ['ranking', 'players', 'combos', 'stats', 'matchdays'],
-		defaultTab: 'ranking'
-	});
+	const view = createGroupView({ tabIds: PUBLIC_TAB_IDS, defaultTab: DEFAULT_TAB });
 
 	const tabs = $derived(publicTabs());
 
@@ -126,9 +123,7 @@
 		<meta property="og:description" content={metaDescription} />
 		<meta property="og:url" content={shareUrl} />
 	{/if}
-	{#if token}
-		<meta name="robots" content="noindex" />
-	{/if}
+	<meta name="robots" content="noindex" />
 </svelte:head>
 
 {#if error}

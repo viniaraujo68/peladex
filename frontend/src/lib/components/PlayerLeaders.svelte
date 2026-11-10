@@ -190,11 +190,7 @@
 				{/each}
 			</ol>
 			{#if full.unranked.length}
-				<p class="divider-label">
-					{focused.kind === 'note'
-						? t('leaders.provisional')
-						: t('leaders.fewDays', { count: minMatchdays })}
-				</p>
+				<p class="divider-label">{t('leaders.fewDays', { count: minMatchdays })}</p>
 				<ol class="list muted">
 					{#each full.unranked as row (row.player_id)}
 						<li class="lrow">

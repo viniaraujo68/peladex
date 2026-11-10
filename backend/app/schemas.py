@@ -50,7 +50,6 @@ class GroupUpdate(BaseModel):
     loss_points: int | None = Field(default=None, ge=0, le=10)
     track_scorers: bool | None = None
     track_assists: bool | None = None
-    show_ratings: bool | None = None
     standings_order: StandingsOrder | None = None
     default_venue_id: int | None = None
 
@@ -67,7 +66,6 @@ class GroupOut(BaseModel):
     loss_points: int
     track_scorers: bool = True
     track_assists: bool = False
-    show_ratings: bool = True
     standings_order: StandingsOrder = "points"
     default_venue_id: int | None = None
     default_venue_name: str | None = None
@@ -224,20 +222,6 @@ class MatchdayOut(BaseModel):
     single_game: bool
 
 
-class RatingComponent(BaseModel):
-    code: str
-    contribution: float
-    rate: float
-    group_rate: float
-
-
-class PlayerRating(BaseModel):
-    note: float
-    provisional: bool
-    appearances: int
-    components: list[RatingComponent]
-
-
 class FormEntry(BaseModel):
     date: date
     position: int
@@ -291,8 +275,6 @@ class PlayerRow(BaseModel):
     absent_matchdays: int
     rank: int | None = None
     previous_rank: int | None = None
-    rating: float | None = None
-    rating_provisional: bool = False
 
 
 class StatsOut(BaseModel):
@@ -458,7 +440,6 @@ class PlayerDetailOut(BaseModel):
     name: str
     days: DaysOut
     summary: PlayerRow
-    rating: PlayerRating | None = None
     history: list[PlayerMatchdayRow]
     partners: list[PairRow]
     opponents: list[PairRow]
@@ -529,21 +510,12 @@ class ImportCommitOut(BaseModel):
     issues: list[ImportIssueOut]
 
 
-class PublicGroupSummary(BaseModel):
-    name: str
-    slug: str
-    description: str
-    matchday_count: int
-    player_count: int
-
-
 class PublicGroupOut(BaseModel):
     name: str
     slug: str
     description: str
     track_scorers: bool = True
     track_assists: bool = False
-    show_ratings: bool = True
     stats: StatsOut
     evolution: EvolutionOut
     matchdays: list[MatchdayOut]

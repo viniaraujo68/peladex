@@ -92,18 +92,7 @@ function fixedFormat(digits, signed) {
 }
 
 /** @param {number|null|undefined} value */
-export function formatNote(value) {
-	if (value === null || value === undefined) return '—';
-	return fixedFormat(1, false).format(value);
-}
-
-/** @param {number|null|undefined} value */
 export function formatAverage(value) {
 	if (value === null || value === undefined) return '—';
 	return fixedFormat(2, false).format(value);
-}
-
-/** @param {number} value */
-export function formatContribution(value) {
-	return fixedFormat(2, true).format(value);
 }

@@ -1,6 +1,6 @@
-import { formatAverage, formatNote, formatRate } from './format.svelte.js';
+import { formatAverage, formatRate } from './format.svelte.js';
 import { t } from './i18n.svelte.js';
-import { metricById, metricValue, unitValue } from './metrics.js';
+import { unitValue } from './metrics.js';
 
 /** @typedef {import('./types.js').PlayerRow} PlayerRow */
 /** @typedef {import('./tracking.svelte.js').Tracking} Tracking */
@@ -69,16 +69,6 @@ export function overallLines(left, right, unit, tracking) {
 		);
 	return [
 		compareLine(t('compare.metric.win_rate'), left.win_rate, right.win_rate, formatRate),
-		...(tracking.showRatings
-			? [
-					compareLine(
-						t('compare.metric.rating'),
-						metricValue(left, metricById('rating'), 'total'),
-						metricValue(right, metricById('rating'), 'total'),
-						formatNote
-					)
-				]
-			: []),
 		compareLine(t('ranking.presence'), left.presence, right.presence, formatRate),
 		compareLine(
 			t('compare.metric.matches_per_matchday'),

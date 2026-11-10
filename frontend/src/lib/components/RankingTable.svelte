@@ -64,8 +64,7 @@
 		'top_contributor_days',
 		'titles',
 		'mvp_count',
-		'matchdays',
-		'rating'
+		'matchdays'
 	]);
 
 	const showGoals = $derived(tracking.trackScorers);
@@ -147,17 +146,6 @@
 			sortBy: byMetric('win_rate'),
 			cell: winRateCell
 		},
-		...(tracking.showRatings
-			? [
-					{
-						key: 'rating',
-						label: t('ranking.rating'),
-						numeric: true,
-						sortBy: byMetric('rating'),
-						cell: ratingCell
-					}
-				]
-			: []),
 		{
 			key: 'recent_win_rate',
 			label: t('ranking.form'),
@@ -302,12 +290,6 @@
 
 {#snippet winRateCell(/** @type {Row} */ r)}
 	<span class="rate">{@render valueCell('win_rate', r)}</span>
-{/snippet}
-
-{#snippet ratingCell(/** @type {Row} */ r)}
-	<span class:dim={metricValue(r, metricById('rating'), unit) === null}>
-		{display('rating', r)}
-	</span>
 {/snippet}
 
 {#snippet formCell(/** @type {Row} */ r)}

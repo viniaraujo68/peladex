@@ -19,8 +19,10 @@ aproveitamento e com quem cada um joga melhor.
 - **O placar é a fonte da verdade; os artilheiros são atribuição.** Se os dois não fecham,
   o app **avisa** mas deixa salvar — anotar quem fez o gol nem sempre é possível.
 - **Gol contra conta para o outro time** e não entra na artilharia de quem fez.
-- **Acesso** — slug legível (`/g/minha-pelada`) + visibilidade `public`/`private` +
-  `share_token` rotacionável para compartilhar peladas privadas.
+- **Acesso** — não existe vitrine nem busca de peladas: só vê quem recebeu o link. Uma
+  pelada **pública** abre pelo slug legível (`/g/minha-pelada`); uma **privada** só com o
+  `share_token` rotacionável (`/g/minha-pelada?t=…`). As páginas públicas vão com
+  `noindex`, para o Google não virar uma vitrine por fora.
 
 ### Como o dia é ordenado
 
@@ -85,8 +87,8 @@ Acesse http://localhost:5173.
 A interface é **bilíngue** (pt-BR/en, botão PT/EN): as strings ficam em
 `src/lib/i18n/{pt,en}.js` e são lidas por `t()` — os dois dicionários têm exatamente as
 mesmas chaves. O app é uma **SPA client-side**, com uma exceção: as páginas públicas
-(`/g/<slug>`, `/g/<slug>/players/<id>` e `/explore`) são **renderizadas no servidor**,
-porque são elas que o WhatsApp desdobra e o Google indexa. O SSR renderiza sempre em pt-BR
+(`/g/<slug>` e `/g/<slug>/players/<id>`) são **renderizadas no servidor**, porque são
+elas que o WhatsApp desdobra quando alguém manda o link. O SSR renderiza sempre em pt-BR
 — o navegador corrige na hidratação — e busca a API pela rede interna
 (`PELADEX_API_INTERNAL_URL`).
 
@@ -169,12 +171,12 @@ Em **Config** cada pelada liga ou desliga:
 - **Anotar quem deu a assistência** — cada gol pode ter no máximo uma, de alguém do
   **mesmo time**, e gol contra nunca tem. É opcional gol a gol: registrar o gol sem saber
   quem deu o passe é normal.
-- **Mostrar a nota dos jogadores** — a [nota](#a-nota). Desligada, ela some do
-  ranking, dos cards e do perfil, e nem sai na API: a página pública também não mostra.
 
 As opções de gol e assistência **governam o que a interface mostra**: com artilheiro
-desligado somem as colunas de gol e assistência do ranking, a ordenação por gols, o
-artilheiro do dia e o item de gols da nota; com assistência desligada some só a parte dela.
+desligado somem as colunas de gol e assistência do ranking, a ordenação por gols e o
+artilheiro do dia; com assistência desligada some só a parte dela. Quando o grupo anota
+artilharia, a aba Dias sempre avisa quantos dias têm gols anotados que não fecham com o
+placar.
 O texto importado guarda o que estiver escrito de qualquer jeito — desligar a opção
 esconde, não apaga.
 
@@ -201,12 +203,12 @@ Além da tabela do dia, ranking e artilharia:
 - **Aba Estatísticas** — números da pelada, não de jogador: dias, partidas, % de empates,
   gols, gols por partida e por dia, e assistências quando o grupo anota. Embaixo, os
   placares mais comuns e o gráfico de gols.
-- **Aba Jogadores** — o índice de todo mundo, ordenável por aproveitamento, nota, nome,
+- **Aba Jogadores** — o índice de todo mundo, ordenável por aproveitamento, nome,
   gols, assistências, MVPs, títulos e dias; empatados aparecem juntos. Abre com os dez
   primeiros e a busca só aparece ao expandir, para não empurrar os gráficos para longe.
   Embaixo vêm a evolução, as duplas e quem passa pra quem.
-- **Filtro de período** (tudo / 3 / 6 / 12 meses / intervalo) que vale para o ranking, a
-  nota e os gráficos.
+- **Filtro de período** (tudo / 3 / 6 / 12 meses / intervalo) que vale para o ranking e
+  os gráficos.
 - **Últimos 5** — aproveitamento nos cinco últimos dias jogados, e **presença** sobre os
   dias do período.
 - **Sequência** de dias como campeão, atual e a maior.
@@ -232,32 +234,6 @@ Do lado do grupo, e não do jogador:
   ou 10 minutos quase nunca passa de 2x0.
 - **Gols** em barras, alternando **por dia** e **por partida** (a média de cada dia).
 
-### A nota
-
-Estilo app de futebol: parte de **6,5** e cada item soma ou tira pontos, com teto, dando
-uma nota de 3 a 10.
-
-| Item | Mede | Teto |
-|---|---|---|
-| Resultados | aproveitamento, descontando a força dos companheiros de time | ±1,25 |
-| Ataque do time | gols feitos pelo time dele, por partida | ±0,75 |
-| Defesa do time | gols sofridos pelo time dele, por partida | ±0,75 |
-| Gols e assist. | os do próprio jogador (assistência vale 0,75, gol contra tira 0,5) | ±0,5 |
-| MVP | quantas vezes foi MVP | ±0,25 |
-
-- **A fase pesa mais**: cada dia vale metade a cada 8 dias de pelada do grupo — conta o
-  calendário do grupo, então quem some vê a nota esfriar.
-- **Quem jogou pouco fica perto da média**: cada taxa é puxada para a do grupo como se o
-  jogador tivesse mais 3 dias medianos. Com menos de 3 dias a nota é **provisória** e
-  aparece como `—` no ranking.
-- **Os times dividem os números**: resultado, gols feitos e sofridos são do time, por isso
-  o item individual pesa pouco — zagueiro de time que marca não fica atrás do artilheiro
-  só por posição.
-- Sem artilharia anotada o item individual sai e os outros ocupam o espaço dele. O perfil
-  mostra quanto cada item somou, com a taxa do jogador e a do grupo.
-- A conta é feita na hora, dentro do período filtrado, em `backend/app/rating.py`. Os pesos
-  não foram calibrados com dados reais.
-
 ### A tela do jogador
 
 Cada jogador tem a sua (`/groups/<id>/players/<id>`), e ali a comparação é **com ele
@@ -268,7 +244,6 @@ mesmo**, não com a média do grupo:
   isso em vez de inventar um número.
 - **Contra X / sem enfrentar X** — o mesmo para adversários, usando só as partidas contra
   o time dele.
-- **Como a nota é feita** — a nota e quanto cada item somou ou tirou.
 - **Suas combinações** — o explorador de combinações já com ele fixo: é só escolher com
   quem e contra quem.
 

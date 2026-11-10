@@ -66,9 +66,7 @@
 		<meta property="og:title" content={title} />
 		<meta property="og:url" content={$page.url.origin + $page.url.pathname} />
 	{/if}
-	{#if token}
-		<meta name="robots" content="noindex" />
-	{/if}
+	<meta name="robots" content="noindex" />
 </svelte:head>
 
 {#if error}
