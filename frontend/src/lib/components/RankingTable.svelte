@@ -170,6 +170,20 @@
 		return { kind: 'number', min: 0, step: 1, value: read, format: formatNumber };
 	}
 
+	/*
+	 * Every player this table has shown, not only the current period's: a player picked under
+	 * "Tudo" stays a valid pick in a month they missed, and the filter then shows no row for them
+	 * instead of quietly letting everyone through.
+	 */
+	/** @type {Map<string, string>} */
+	const seenPlayers = new Map();
+	const playerOptions = $derived.by(() => {
+		for (const r of [...ranking, ...previousRanking]) seenPlayers.set(String(r.player_id), r.name);
+		return [...seenPlayers]
+			.map(([value, label]) => ({ value, label }))
+			.sort((a, b) => a.label.localeCompare(b.label, localeTag()));
+	});
+
 	/** @param {MetricId} id */
 	function metricFilter(id) {
 		const metric = metricById(id);
@@ -196,7 +210,11 @@
 			cell: nameCell,
 			hideable: false,
 			minWidth: 80,
-			filter: { kind: 'text' }
+			filter: {
+				kind: 'choice',
+				options: playerOptions,
+				value: (/** @type {Row} */ r) => String(r.player_id)
+			}
 		},
 		{
 			key: 'win_rate',
