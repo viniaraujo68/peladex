@@ -4,6 +4,7 @@
 	import { t } from '$lib/i18n.svelte.js';
 	import Icon from './Icon.svelte';
 	import MatchdayCard from './MatchdayCard.svelte';
+	import PeriodFilter from './PeriodFilter.svelte';
 
 	/**
 	 * @type {{
@@ -35,6 +36,8 @@
 	let selectedPlayers = $state(new Set());
 	let query = $state('');
 	let filtersOpen = $state(false);
+	/* The period picker keeps its own selection, so clearing the filters remounts it. */
+	let periodKey = $state(0);
 
 	const venues = $derived.by(() => {
 		/** @type {Map<number, string>} */
@@ -88,15 +91,11 @@
 		if (pickTarget) pickPlayer(pickTarget.id);
 	}
 
-	const rangeInvalid = $derived(!!(dateFrom && dateTo && dateFrom > dateTo));
-
 	const filtered = $derived(
 		matchdays.filter((m) => {
 			if (venueFilter && m.venue_id !== Number(venueFilter)) return false;
-			if (!rangeInvalid) {
-				if (dateFrom && m.date < dateFrom) return false;
-				if (dateTo && m.date > dateTo) return false;
-			}
+			if (dateFrom && m.date < dateFrom) return false;
+			if (dateTo && m.date > dateTo) return false;
 			if (selectedPlayers.size) {
 				const present = new Set(
 					m.standings.flatMap((s) => s.members.map((member) => member.player_id))
@@ -109,8 +108,7 @@
 
 	const activeFilterCount = $derived(
 		(venueFilter !== '' ? 1 : 0) +
-			(dateFrom !== '' ? 1 : 0) +
-			(dateTo !== '' ? 1 : 0) +
+			(dateFrom !== '' || dateTo !== '' ? 1 : 0) +
 			selectedPlayers.size
 	);
 
@@ -139,6 +137,7 @@
 		venueFilter = '';
 		dateFrom = '';
 		dateTo = '';
+		periodKey += 1;
 		selectedPlayers = new Set();
 		query = '';
 	}
@@ -174,8 +173,8 @@
 			</button>
 
 			<div class="fbody" id="matchday-filters" class:open={filtersOpen}>
-				<div class="ftop">
-					{#if venues.length > 1}
+				{#if venues.length > 1}
+					<div class="ftop">
 						<div class="frow">
 							<label class="flabel" id="vf-label" for="vf">{t('day.venue')}</label>
 							<Combobox
@@ -189,32 +188,23 @@
 								class="w-full"
 							/>
 						</div>
-					{/if}
-					<div class="frow">
-						<label class="flabel" for="df">{t('filters.from')}</label>
-						<input
-							id="df"
-							class="input min-h-11 w-full"
-							type="date"
-							bind:value={dateFrom}
-							max={dateTo || undefined}
-						/>
 					</div>
-					<div class="frow">
-						<label class="flabel" for="dt">{t('filters.to')}</label>
-						<input
-							id="dt"
-							class="input min-h-11 w-full"
-							type="date"
-							bind:value={dateTo}
-							min={dateFrom || undefined}
-						/>
-					</div>
-				</div>
-
-				{#if rangeInvalid}
-					<p class="frangeerror">{t('filters.invalidRange')}</p>
 				{/if}
+
+				<div class="frow">
+					<span class="flabel">{t('stats.period')}</span>
+					{#key periodKey}
+						<PeriodFilter
+							from={dateFrom}
+							to={dateTo}
+							caption={false}
+							onchange={(range) => {
+								dateFrom = range.from;
+								dateTo = range.to;
+							}}
+						/>
+					{/key}
+				</div>
 
 				{#if players.length}
 					<div class="fplayers">
@@ -383,10 +373,6 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 8px;
-	}
-	.frangeerror {
-		font-size: 0.72rem;
-		color: var(--color-error);
 	}
 	@media (max-width: 640px) {
 		.fsummary {
