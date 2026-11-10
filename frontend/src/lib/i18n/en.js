@@ -22,8 +22,6 @@ export default {
 	'nav.account': 'Account',
 	'nav.accountMenu': 'Account menu',
 	'nav.language': 'Language',
-	'nav.switchToPt': 'Switch to Portuguese',
-	'nav.switchToEn': 'Switch to English',
 	'theme.system': 'System',
 	'theme.light': 'Light',
 	'theme.dark': 'Dark',

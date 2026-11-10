@@ -8,7 +8,7 @@
 	import PlayerProfile from '$lib/components/PlayerProfile.svelte';
 	import PlayerTitle from '$lib/components/PlayerTitle.svelte';
 	import PublicGroupHeader from '$lib/components/PublicGroupHeader.svelte';
-	import TabBar from '$lib/components/TabBar.svelte';
+	import { Tabs } from '@viniaraujo68/plinth/components';
 	import { publicTabs } from '$lib/groupTabs.js';
 	import { dayTypeParam, dayTypeQuery, setDayTypeContext } from '$lib/dayType.js';
 	import { replaceParams } from '$lib/groupView.svelte.js';
@@ -73,14 +73,15 @@
 	<div class="card bg-base-100 px-5 py-12 text-center text-base-content/65">{error}</div>
 {:else if detail && group}
 	<PublicGroupHeader name={group.name} description={group.description} />
-	<TabBar
+	<Tabs
 		tabs={publicTabs()}
-		active="players"
-		onChange={(tab) => goto(tabHref(tab))}
+		value="players"
+		onchange={(tab) => goto(tabHref(tab))}
 		label={t('tab.sections')}
 		controls="public-panel"
 		idPrefix="ptab"
 		center
+		class="mb-6"
 	/>
 	<div id="public-panel" role="tabpanel" aria-labelledby="ptab-players">
 		<PlayerTitle name={detail.name} playersHref={tabHref('players')} />

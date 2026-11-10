@@ -4,7 +4,7 @@
 	import { toast } from '@viniaraujo68/plinth/toast';
 	import { auth, changePassword, logoutEverywhere } from '$lib/stores/auth.svelte.js';
 	import { errorMessage } from '$lib/http.js';
-	import { loginUrl } from '$lib/nav.js';
+	import { loginUrl } from '@viniaraujo68/plinth/routing';
 	import { t } from '$lib/i18n.svelte.js';
 
 	let current = $state('');

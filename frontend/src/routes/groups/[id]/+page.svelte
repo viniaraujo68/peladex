@@ -1,14 +1,14 @@
 <script>
+	import { Skeleton, Tabs } from '@viniaraujo68/plinth/components';
 	import { untrack } from 'svelte';
 	import { page } from '$app/stores';
 	import { goto } from '$app/navigation';
-	import { Skeleton } from '@viniaraujo68/plinth/components';
 	import { confirm } from '@viniaraujo68/plinth/confirm';
 	import { toast } from '@viniaraujo68/plinth/toast';
 	import { del, get, errorMessage, errorStatus } from '$lib/http.js';
 	import { auth } from '$lib/stores/auth.svelte.js';
 	import { formatMatchdayDate } from '$lib/format.svelte.js';
-	import { loginUrl } from '$lib/nav.js';
+	import { loginUrl } from '@viniaraujo68/plinth/routing';
 	import { setGroupTracking } from '$lib/tracking.svelte.js';
 	import { t } from '$lib/i18n.svelte.js';
 	import GroupStats from '$lib/components/GroupStats.svelte';
@@ -20,7 +20,6 @@
 	import GroupSettings from '$lib/components/GroupSettings.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import MatchdaysList from '$lib/components/MatchdaysList.svelte';
-	import TabBar from '$lib/components/TabBar.svelte';
 	import OwnerGroupHeader from '$lib/components/OwnerGroupHeader.svelte';
 	import { DEFAULT_TAB, OWNER_TAB_IDS, ownerTabs } from '$lib/groupTabs.js';
 	import DayTypeFilter from '$lib/components/DayTypeFilter.svelte';
@@ -201,12 +200,14 @@
 {:else if group && stats && evolution}
 	<OwnerGroupHeader {groupId} name={group.name} description={group.description} />
 
-	<TabBar
+	<Tabs
 		{tabs}
-		active={view.tab}
-		onChange={view.setTab}
+		value={view.tab}
+		onchange={view.setTab}
 		label={t('tab.sections')}
+		idPrefix="tab"
 		controls="group-panel"
+		class="mb-6"
 	/>
 
 	{#if showMismatchBadge && mismatchCount > 0}

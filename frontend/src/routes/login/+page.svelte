@@ -3,7 +3,7 @@
 	import { page } from '$app/stores';
 	import { auth, login } from '$lib/stores/auth.svelte.js';
 	import { errorMessage } from '$lib/http.js';
-	import { safeNext, withNext } from '$lib/nav.js';
+	import { safeNext, withNext } from '@viniaraujo68/plinth/routing';
 	import { t } from '$lib/i18n.svelte.js';
 
 	let username = $state('');

@@ -10,7 +10,7 @@
 	import RankingTab from '$lib/components/RankingTab.svelte';
 	import TimelineCharts from '$lib/components/TimelineCharts.svelte';
 	import MatchdaysList from '$lib/components/MatchdaysList.svelte';
-	import TabBar from '$lib/components/TabBar.svelte';
+	import { Tabs } from '@viniaraujo68/plinth/components';
 	import PublicGroupHeader from '$lib/components/PublicGroupHeader.svelte';
 	import { DEFAULT_TAB, PUBLIC_TAB_IDS, publicTabs } from '$lib/groupTabs.js';
 	import DayTypeFilter from '$lib/components/DayTypeFilter.svelte';
@@ -131,14 +131,15 @@
 {:else if group}
 	<PublicGroupHeader name={group.name} description={group.description} />
 
-	<TabBar
+	<Tabs
 		{tabs}
-		active={view.tab}
-		onChange={view.setTab}
+		value={view.tab}
+		onchange={view.setTab}
 		label={t('tab.sections')}
 		controls="public-panel"
 		idPrefix="ptab"
 		center
+		class="mb-6"
 	/>
 
 	<div

@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { get, errorMessage } from '$lib/http.js';
 	import { auth } from '$lib/stores/auth.svelte.js';
-	import { loginUrl } from '$lib/nav.js';
+	import { loginUrl } from '@viniaraujo68/plinth/routing';
 	import { t } from '$lib/i18n.svelte.js';
 	import ImportPanel from '$lib/components/ImportPanel.svelte';
 

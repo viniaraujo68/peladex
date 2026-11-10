@@ -22,8 +22,6 @@ export default {
 	'nav.account': 'Conta',
 	'nav.accountMenu': 'Menu da conta',
 	'nav.language': 'Idioma',
-	'nav.switchToPt': 'Mudar para português',
-	'nav.switchToEn': 'Mudar para inglês',
 	'theme.system': 'Sistema',
 	'theme.light': 'Claro',
 	'theme.dark': 'Escuro',

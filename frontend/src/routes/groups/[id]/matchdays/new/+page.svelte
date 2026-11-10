@@ -5,7 +5,7 @@
 	import { toast } from '@viniaraujo68/plinth/toast';
 	import { get, post, put, errorMessage } from '$lib/http.js';
 	import { auth } from '$lib/stores/auth.svelte.js';
-	import { loginUrl } from '$lib/nav.js';
+	import { loginUrl } from '@viniaraujo68/plinth/routing';
 	import { t } from '$lib/i18n.svelte.js';
 	import MatchdayForm from '$lib/components/MatchdayForm.svelte';
 

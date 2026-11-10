@@ -1,18 +1,17 @@
 <script>
+	import { Skeleton, Tabs } from '@viniaraujo68/plinth/components';
 	import { untrack } from 'svelte';
 	import { page } from '$app/stores';
 	import { goto } from '$app/navigation';
-	import { Skeleton } from '@viniaraujo68/plinth/components';
 	import { get, errorMessage, errorStatus } from '$lib/http.js';
 	import { auth } from '$lib/stores/auth.svelte.js';
-	import { loginUrl } from '$lib/nav.js';
+	import { loginUrl } from '@viniaraujo68/plinth/routing';
 	import { t } from '$lib/i18n.svelte.js';
 	import { setGroupTracking } from '$lib/tracking.svelte.js';
 	import DayTypeFilter from '$lib/components/DayTypeFilter.svelte';
 	import OwnerGroupHeader from '$lib/components/OwnerGroupHeader.svelte';
 	import PlayerProfile from '$lib/components/PlayerProfile.svelte';
 	import PlayerTitle from '$lib/components/PlayerTitle.svelte';
-	import TabBar from '$lib/components/TabBar.svelte';
 	import { ownerTabs } from '$lib/groupTabs.js';
 	import { dayTypeParam, dayTypeQuery, withDayType, setDayTypeContext } from '$lib/dayType.js';
 	import { replaceParams } from '$lib/groupView.svelte.js';
@@ -74,12 +73,14 @@
 
 {#if group}
 	<OwnerGroupHeader {groupId} name={group.name} description={group.description} />
-	<TabBar
+	<Tabs
 		tabs={ownerTabs()}
-		active="players"
-		onChange={(tab) => goto(tabHref(tab))}
+		value="players"
+		onchange={(tab) => goto(tabHref(tab))}
 		label={t('tab.sections')}
+		idPrefix="tab"
 		controls="group-panel"
+		class="mb-6"
 	/>
 {/if}
 
