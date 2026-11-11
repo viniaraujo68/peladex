@@ -162,6 +162,22 @@ def test_deleting_a_player_with_history_only_deactivates_them(api, group):
     assert players[a]["active"] is False
 
 
+def test_a_deleted_matchday_no_longer_holds_its_venue_or_players(api, group):
+    a, b = api.player(group), api.player(group)
+    venue = api.venue(group)
+    day = api.matchday(
+        group, "2026-09-16", teams(("BRANCO", [a]), ("AZUL", [b])),
+        [{"home_team_index": 0, "away_team_index": 1, "home_score": 1, "away_score": 0,
+          "goals": [{"player_id": a}]}],
+        venue_id=venue,
+    )
+    assert api.delete(f"/api/groups/{group}/matchdays/{day['id']}").status_code == 204
+
+    assert api.delete(f"/api/groups/{group}/venues/{venue}").status_code == 204
+    assert api.delete(f"/api/groups/{group}/players/{a}").status_code == 204
+    assert a not in {p["id"] for p in api.get(f"/api/groups/{group}/players").json()}
+
+
 def test_player_names_are_stored_lowercase(api, group):
     r = api.post(f"/api/groups/{group}/players", json={"name": "  Golin   Da  Silva "})
     assert r.status_code == 201, r.text

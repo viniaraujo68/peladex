@@ -55,7 +55,7 @@ def group_counts(db: DBSession, group_ids: Iterable[int]) -> tuple[dict[int, int
     matchdays = dict(
         db.exec(
             select(models.Matchday.group_id, func.count(models.Matchday.id))
-            .where(models.Matchday.group_id.in_(ids), models.Matchday.deleted_at == None)  # noqa: E711
+            .where(models.Matchday.group_id.in_(ids))
             .group_by(models.Matchday.group_id)
         ).all()
     )
@@ -71,7 +71,7 @@ def group_counts(db: DBSession, group_ids: Iterable[int]) -> tuple[dict[int, int
 
 def active_matchdays(db: DBSession, group_id: int, date_from=None,
                      date_to=None) -> list[models.Matchday]:
-    filters = [models.Matchday.group_id == group_id, models.Matchday.deleted_at == None]  # noqa: E711
+    filters = [models.Matchday.group_id == group_id]
     if date_from is not None:
         filters.append(models.Matchday.date >= date_from)
     if date_to is not None:

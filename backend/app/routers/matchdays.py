@@ -7,7 +7,6 @@ from sqlmodel import select
 from .. import models, schemas, services, writes
 from ..auth import require_owner
 from ..db import get_session
-from ..models import utcnow
 from .groups import load_group
 
 router = APIRouter(prefix="/api/groups/{group_id}", tags=["matchdays"])
@@ -15,7 +14,7 @@ router = APIRouter(prefix="/api/groups/{group_id}", tags=["matchdays"])
 
 def get_matchday(db: DBSession, group_id: int, matchday_id: int) -> models.Matchday:
     matchday = db.get(models.Matchday, matchday_id)
-    if not matchday or matchday.group_id != group_id or matchday.deleted_at is not None:
+    if not matchday or matchday.group_id != group_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Dia de pelada não encontrado")
     return matchday
 
@@ -25,7 +24,6 @@ def find_by_date(db: DBSession, group_id: int, day: date_type) -> models.Matchda
         select(models.Matchday).where(
             models.Matchday.group_id == group_id,
             models.Matchday.date == day,
-            models.Matchday.deleted_at == None,  # noqa: E711
         )
     ).first()
 
@@ -80,6 +78,6 @@ def update_matchday(group_id: int, matchday_id: int, body: schemas.MatchdayCreat
 def delete_matchday(group_id: int, matchday_id: int, _: models.User = Depends(require_owner),
                     db: DBSession = Depends(get_session)):
     matchday = get_matchday(db, group_id, matchday_id)
-    matchday.deleted_at = utcnow()
-    db.add(matchday)
+    writes.clear_children(db, matchday.id)
+    db.delete(matchday)
     db.commit()

@@ -84,7 +84,6 @@ class Matchday(SQLModel, table=True):
     mvp_player_id: int | None = Field(default=None, foreign_key="player.id")
     notes: str = ""
     created_at: datetime = Field(default_factory=utcnow)
-    deleted_at: datetime | None = None
 
     group: Group | None = Relationship(back_populates="matchdays")
     teams: list["Team"] = Relationship(
