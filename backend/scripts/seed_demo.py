@@ -216,6 +216,7 @@ def main() -> None:
         db.flush()
 
         group = models.Group(
+            owner_id=owner.id,
             name=GROUP_NAME,
             slug=unique_slug(db, GROUP_NAME),
             description=GROUP_DESCRIPTION,
@@ -223,8 +224,6 @@ def main() -> None:
             track_assists=TRACK_ASSISTS,
         )
         db.add(group)
-        db.flush()
-        db.add(models.GroupOwner(group_id=group.id, user_id=owner.id))
         db.flush()
 
         players: dict[str, models.Player] = {}

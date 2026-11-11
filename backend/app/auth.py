@@ -6,7 +6,7 @@ from sqlmodel import select
 
 from .config import settings
 from .db import get_session
-from .models import GroupOwner, User, UserSession, utcnow
+from .models import Group, User, UserSession, utcnow
 from .security import hash_token, new_token
 
 
@@ -80,11 +80,7 @@ def require_owner(
     user: User = Depends(get_current_user),
     db: DBSession = Depends(get_session),
 ) -> User:
-    link = db.exec(
-        select(GroupOwner).where(
-            GroupOwner.group_id == group_id, GroupOwner.user_id == user.id
-        )
-    ).first()
-    if not link:
+    group = db.get(Group, group_id)
+    if not group or group.owner_id != user.id:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Not an owner of this group")
     return user

@@ -43,12 +43,7 @@ def load_group(db: DBSession, group_id: int) -> models.Group:
 @router.get("", response_model=list[schemas.GroupOut])
 def list_my_groups(user: models.User = Depends(get_current_user),
                    db: DBSession = Depends(get_session)):
-    group_ids = db.exec(
-        select(models.GroupOwner.group_id).where(models.GroupOwner.user_id == user.id)
-    ).all()
-    groups = db.exec(
-        select(models.Group).where(models.Group.id.in_(group_ids))
-    ).all() if group_ids else []
+    groups = db.exec(select(models.Group).where(models.Group.owner_id == user.id)).all()
     matchday_counts, player_counts = services.group_counts(db, [g.id for g in groups])
     return [_out(g, matchday_counts, player_counts) for g in groups]
 
@@ -57,13 +52,12 @@ def list_my_groups(user: models.User = Depends(get_current_user),
 def create_group(body: schemas.GroupCreate, user: models.User = Depends(get_current_user),
                  db: DBSession = Depends(get_session)):
     group = models.Group(
+        owner_id=user.id,
         name=body.name, slug=services.unique_slug(db, body.name),
         description=body.description,
         visibility=body.visibility if body.visibility in ("private", "public") else "private",
     )
     db.add(group)
-    db.flush()
-    db.add(models.GroupOwner(group_id=group.id, user_id=user.id))
     db.commit()
     db.refresh(group)
     return _to_out(db, group)
@@ -125,8 +119,6 @@ def delete_group(group_id: int, user: models.User = Depends(require_owner),
     db.execute(sa_delete(models.Player).where(models.Player.group_id == group_id),
                execution_options=opts)
     db.execute(sa_delete(models.Venue).where(models.Venue.group_id == group_id),
-               execution_options=opts)
-    db.execute(sa_delete(models.GroupOwner).where(models.GroupOwner.group_id == group_id),
                execution_options=opts)
     db.execute(sa_delete(models.Group).where(models.Group.id == group_id),
                execution_options=opts)

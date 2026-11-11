@@ -11,7 +11,7 @@ Caddy + Docker Compose (deploy).
 
 ## Conceitos
 
-- **Pelada (grupo)** — unidade central. Tem um ou mais **donos** (contas com login).
+- **Pelada (grupo)** — unidade central. Tem um **dono**: a conta que a criou.
 - **Jogadores** — pessoas da pelada (não são usuários/contas), isolados por grupo.
 - **Dia** — uma data, um local opcional, os **times** daquele dia com suas escalações, os
   **jogos** entre eles e os **gols** com artilheiro. O MVP do dia é um campo — a votação

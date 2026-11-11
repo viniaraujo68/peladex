@@ -23,14 +23,9 @@ class UserSession(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow)
 
 
-class GroupOwner(SQLModel, table=True):
-    group_id: int = Field(foreign_key="group.id", primary_key=True)
-    user_id: int = Field(foreign_key="user.id", primary_key=True)
-    created_at: datetime = Field(default_factory=utcnow)
-
-
 class Group(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
+    owner_id: int = Field(foreign_key="user.id", index=True)
     name: str
     slug: str = Field(unique=True, index=True)
     description: str = ""
