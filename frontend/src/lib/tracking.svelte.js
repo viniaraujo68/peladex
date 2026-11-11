@@ -7,11 +7,6 @@ const KEY = Symbol('peladex.tracking');
 /** @type {Tracking} */
 const DEFAULT = { trackScorers: true, trackAssists: false };
 
-/** @param {Tracking} source */
-export function setTrackingContext(source) {
-	setContext(KEY, source);
-}
-
 /** @returns {Tracking} */
 export function getTracking() {
 	return getContext(KEY) ?? DEFAULT;
@@ -19,7 +14,7 @@ export function getTracking() {
 
 /** @param {() => { track_scorers: boolean, track_assists: boolean }|null|undefined} getGroup */
 export function setGroupTracking(getGroup) {
-	setTrackingContext({
+	setContext(KEY, {
 		get trackScorers() {
 			return getGroup()?.track_scorers ?? DEFAULT.trackScorers;
 		},
