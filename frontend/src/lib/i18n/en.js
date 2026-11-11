@@ -168,20 +168,20 @@ export default {
 	'dayType.label': 'Day type',
 	'dayType.caption': 'Days:',
 	'dayType.rotation': 'Rotation',
-	'dayType.single': 'Single game',
+	'dayType.single': 'Single match',
 	'dayType.all': 'All',
 	'dayType.hint.rotation': {
-		one: 'Only days with several matches. {single} single-game day is left out.',
-		other: 'Only days with several matches. {single} single-game days are left out.'
+		one: 'Only days with several matches. {single} single-match day is left out.',
+		other: 'Only days with several matches. {single} single-match days are left out.'
 	},
 	'dayType.hint.single': {
 		one: 'Only one-match days. {rotation} rotation day is left out.',
 		other: 'Only one-match days. {rotation} rotation days are left out.'
 	},
 	'dayType.hint.all':
-		'Rotation and single games mixed: win rate and per-match averages compare games of different lengths.',
-	'day.singleGame': 'Single game',
-	'player.singleGameBadge': 'single game',
+		'Rotation and single matches mixed: win rate and per-match averages compare matches of different lengths.',
+	'day.singleGame': 'Single match',
+	'player.singleGameBadge': 'single match',
 	'day.champion': 'Winner of the day',
 	'day.noChampion': 'Tied at the top',
 	'day.topScorer': 'Top scorer of the day',
