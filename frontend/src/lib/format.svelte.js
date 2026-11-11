@@ -1,17 +1,22 @@
 import { createFormatters } from '@viniaraujo68/plinth/formatters';
-import { i18n, localeTag } from './i18n.svelte.js';
+import { localeTag } from './i18n.svelte.js';
 
-/** @type {Map<string, import('@viniaraujo68/plinth/formatters').Formatters>} */
+/** @typedef {import('@viniaraujo68/plinth/formatters').Formatters & { average: Intl.NumberFormat }} LocaleFormatters */
+
+/** @type {Map<string, LocaleFormatters>} */
 const cache = new Map();
 
 /** @param {string} tag */
 function formattersFor(tag) {
 	const cached = cache.get(tag);
 	if (cached) return cached;
-	const built = createFormatters(tag, {
-		percent: { maximumFractionDigits: 1 },
-		number: { maximumFractionDigits: 2 }
-	});
+	const built = {
+		...createFormatters(tag, {
+			percent: { maximumFractionDigits: 1 },
+			number: { maximumFractionDigits: 2 }
+		}),
+		average: new Intl.NumberFormat(tag, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+	};
 	cache.set(tag, built);
 	return built;
 }
@@ -64,35 +69,8 @@ export function formatShortDate(date) {
 	});
 }
 
-/** @param {string|null|undefined} date */
-export function formatWeekday(date) {
-	if (!date) return '';
-	return new Date(date + 'T00:00:00').toLocaleDateString(localeTag(), { weekday: 'long' });
-}
-
-export { i18n };
-
-/** @type {Map<string, Intl.NumberFormat>} */
-const fixedFormats = new Map();
-
-/** @param {number} digits @param {boolean} signed */
-function fixedFormat(digits, signed) {
-	const tag = localeTag();
-	const key = `${tag}:${digits}:${signed}`;
-	let format = fixedFormats.get(key);
-	if (!format) {
-		format = new Intl.NumberFormat(tag, {
-			minimumFractionDigits: digits,
-			maximumFractionDigits: digits,
-			signDisplay: signed ? 'exceptZero' : 'auto'
-		});
-		fixedFormats.set(key, format);
-	}
-	return format;
-}
-
 /** @param {number|null|undefined} value */
 export function formatAverage(value) {
 	if (value === null || value === undefined) return '—';
-	return fixedFormat(2, false).format(value);
+	return active.average.format(value);
 }
