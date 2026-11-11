@@ -127,6 +127,16 @@
 		return key === 'title_rate';
 	}
 
+	/** @param {Row} r */
+	function cardSub(r) {
+		const attendance = t('ranking.cardSub', { count: r.matchdays, matches: r.matches });
+		if (!showGoals) return attendance;
+		const goals = showAssists
+			? t('short.goalsAssists', { goals: r.goals, assists: r.assists })
+			: t('ranking.goalCount', { count: r.goals });
+		return `${attendance} · ${goals}`;
+	}
+
 	/** @param {MetricId} id */
 	function perUnitLabel(id) {
 		const base = t(`ranking.${id}`);
@@ -480,15 +490,7 @@
 				{/if}
 			</span>
 			{#if activeColumn.key !== 'recent_win_rate'}<FormDots form={r.recent_form} />{/if}
-			<span class="rc-sub">
-				{t('ranking.cardSub', {
-					count: r.matchdays,
-					matches: r.matches,
-					goals: showAssists
-						? t('short.goalsAssists', { goals: r.goals, assists: r.assists })
-						: t('ranking.goalCount', { count: r.goals })
-				})}
-			</span>
+			<span class="rc-sub">{cardSub(r)}</span>
 		</div>
 		<span class="rc-value">
 			{#if activeColumn.key === 'recent_win_rate'}

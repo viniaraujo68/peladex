@@ -222,8 +222,8 @@ export default {
 	'ranking.empty': 'No player with recorded matchdays.',
 	'ranking.sortByColumn': 'Sort by {column}',
 	'ranking.cardSub': {
-		one: '{count} day · {matches} matches · {goals}',
-		other: '{count} days · {matches} matches · {goals}'
+		one: '{count} day · {matches} matches',
+		other: '{count} days · {matches} matches'
 	},
 	'ranking.goalCount': { one: '{count} goal', other: '{count} goals' },
 
