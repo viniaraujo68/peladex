@@ -535,7 +535,7 @@
 			label={t('tab.ranking')}
 			sortLabel={(column) => t('ranking.sortByColumn', { column: column.label })}
 			card={playerCard}
-			toolbar={showGoals ? unitBar : undefined}
+			toolbar={unitBar}
 			{storageKey}
 			resizable
 			columnsLabel={t('columns.menu')}
