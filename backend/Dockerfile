@@ -10,7 +10,6 @@ COPY alembic ./alembic
 COPY alembic.ini .
 COPY scripts ./scripts
 
-ENV PELADEX_DATABASE_URL=sqlite:////data/peladex.db
 ENV PELADEX_COOKIE_SECURE=true
 ENV PELADEX_CORS_ORIGINS=
 
