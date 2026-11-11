@@ -4,7 +4,8 @@ Registre as peladas do seu grupo: monte os times do dia, lance cada jogo com pla
 artilheiros, eleja o MVP e acompanhe tabela do dia, ranking, artilharia, evolução do
 aproveitamento e com quem cada um joga melhor.
 
-**Stack:** FastAPI + SQLite (backend) · SvelteKit (frontend) · Caddy + Docker Compose (deploy).
+**Stack:** FastAPI + PostgreSQL (backend; SQLite em desenvolvimento) · SvelteKit (frontend) ·
+Caddy + Docker Compose (deploy).
 
 [![CI](https://github.com/viniaraujo68/peladex/actions/workflows/ci.yml/badge.svg)](https://github.com/viniaraujo68/peladex/actions/workflows/ci.yml)
 
@@ -214,7 +215,7 @@ Além da tabela do dia, ranking e artilharia:
 - **Duplas da pelada** — quem rende mais e menos junto, medido por dia e com mínimo de dias.
 - **Quem passa pra quem** — o par que mais produz gol, um dando o passe e o outro
   finalizando.
-- **Combinações** (`/groups/<id>/analise`) — escolha quem joga junto e, se quiser, contra
+- **Combinações** — escolha quem joga junto e, se quiser, contra
   quem; o app acha os dias em que isso aconteceu e compara a campanha com o que se
   esperaria dos jogadores separados.
 
@@ -274,7 +275,7 @@ cd backend
 .venv/bin/pytest -m "not ratelimit"  # sem os que mexem no limiter global
 ```
 
-Cada execução usa um SQLite temporário migrado pelo Alembic, igual à produção.
+Cada execução usa um SQLite temporário, migrado pelo Alembic como o banco de produção.
 `tests/test_queries.py` protege contra N+1: o número de queries de um request não pode
 crescer com a quantidade de dias.
 
@@ -286,10 +287,15 @@ um Cloudflare Tunnel), que mora em [viniaraujo68/edge](https://github.com/viniar
 o bloco do Peladex é o `sites/peladex.caddy` de lá, e o README dele cobre Cloudflare, firewall
 e como acrescentar uma app.
 
+O banco é o Postgres compartilhado da VPS, que o repositório `infra-postgres` sobe na rede
+externa `data`. É lá que o usuário `peladex` e o banco dele são criados, e o
+`PELADEX_DB_PASSWORD` do `.env` daqui precisa ser a mesma senha de lá: o compose monta o
+`PELADEX_DATABASE_URL` do backend com ela.
+
 ```bash
 git clone https://github.com/viniaraujo68/peladex.git /opt/peladex
 cd /opt/peladex
-echo 'PELADEX_DOMAIN=peladex.seudominio.com' > .env
+cp .env.example .env   # preencha PELADEX_DOMAIN e PELADEX_DB_PASSWORD
 docker compose up -d --build
 ```
 
@@ -335,7 +341,7 @@ mexa no schema.
 
 | Variável | Padrão | Descrição |
 |---|---|---|
-| `PELADEX_DATABASE_URL` | `sqlite:///./peladex.db` | Caminho do banco |
+| `PELADEX_DATABASE_URL` | `sqlite:///./peladex.db` | URL do banco. Em produção o compose monta a do Postgres com `PELADEX_DB_PASSWORD` |
 | `PELADEX_COOKIE_SECURE` | `false` | **`true` em produção** — o cookie de sessão só viaja por HTTPS |
 | `PELADEX_SESSION_TTL_DAYS` | `30` | Validade da sessão |
 | `PELADEX_CORS_ORIGINS` | `http://localhost:5173` | Vazio em prod (same-origin) |
