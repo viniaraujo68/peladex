@@ -1,15 +1,15 @@
 import math
+import re
 from collections import defaultdict
 from collections.abc import Iterable
 from itertools import groupby
 from typing import NamedTuple
 
-from slugify import slugify
 from sqlalchemy.orm import selectinload
 from sqlmodel import Session as DBSession
 from sqlmodel import func, select
 
-from . import models, schemas
+from . import models, parser, schemas
 from .security import new_token
 
 MIN_PAIR_DAYS = 3
@@ -27,7 +27,7 @@ def result_points(scored: int, conceded: int, group: models.Group) -> int:
 
 
 def unique_slug(db: DBSession, name: str, group_id: int | None = None) -> str:
-    base = slugify(name) or "pelada"
+    base = re.sub(r"[^a-z0-9]+", "-", parser.normalize(name)).strip("-") or "pelada"
     slug = base
     i = 2
     while True:

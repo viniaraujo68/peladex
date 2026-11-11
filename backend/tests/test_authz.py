@@ -1,5 +1,4 @@
 import pytest
-from slugify import slugify
 
 from tests.conftest import PELADA_TEXT, unique
 
@@ -83,9 +82,15 @@ def test_renaming_a_group_moves_its_public_link(api, client):
     old = api.last_group["slug"]
     name = unique("Pelada Nova ")
     renamed = api.patch(f"/api/groups/{gid}", json={"name": name}).json()
-    assert renamed["slug"] == slugify(name)
+    assert renamed["slug"] == name.lower().replace(" ", "-")
     assert client.get(f"/api/public/{renamed['slug']}").status_code == 200
     assert client.get(f"/api/public/{old}").status_code == 404
+
+
+def test_a_slug_drops_accents_and_punctuation(api):
+    name = unique("Ação & Zé ")
+    api.group(name)
+    assert api.last_group["slug"] == "acao-ze-" + name.rsplit(" ", 1)[1]
 
 
 def test_a_rename_that_keeps_the_slug_keeps_it(api):
