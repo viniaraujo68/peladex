@@ -11,8 +11,6 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
     cookie_samesite: str = "lax"
 
-    cors_origins: str = "http://localhost:5173"
-
     allow_registration: bool = True
 
     rate_limit_enabled: bool = True

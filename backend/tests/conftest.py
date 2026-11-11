@@ -10,7 +10,6 @@ sys.path.insert(0, str(BACKEND_ROOT))
 TEST_DB_DIR = tempfile.mkdtemp(prefix="peladex-pytest-")
 TEST_DB_PATH = os.path.join(TEST_DB_DIR, "test.db")
 os.environ["PELADEX_DATABASE_URL"] = f"sqlite:///{TEST_DB_PATH}"
-os.environ["PELADEX_CORS_ORIGINS"] = ""
 os.environ["PELADEX_COOKIE_SECURE"] = "false"
 os.environ["PELADEX_RATE_LIMIT_ENABLED"] = "false"
 

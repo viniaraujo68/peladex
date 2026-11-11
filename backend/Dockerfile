@@ -11,7 +11,6 @@ COPY alembic.ini .
 COPY scripts ./scripts
 
 ENV PELADEX_COOKIE_SECURE=true
-ENV PELADEX_CORS_ORIGINS=
 
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", \

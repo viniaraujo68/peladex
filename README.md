@@ -344,7 +344,6 @@ mexa no schema.
 | `PELADEX_DATABASE_URL` | `sqlite:///./peladex.db` | URL do banco. Em produção o compose monta a do Postgres com `PELADEX_DB_PASSWORD` |
 | `PELADEX_COOKIE_SECURE` | `false` | **`true` em produção** — o cookie de sessão só viaja por HTTPS |
 | `PELADEX_SESSION_TTL_DAYS` | `30` | Validade da sessão |
-| `PELADEX_CORS_ORIGINS` | `http://localhost:5173` | Vazio em prod (same-origin) |
 | `PELADEX_ALLOW_REGISTRATION` | `true` | `false` fecha o `/register` sem afetar quem já tem conta |
 | `PELADEX_RATE_LIMIT_*` | ver `.env.example` | Limites por IP de login, registro, páginas públicas e importação de texto |
 
