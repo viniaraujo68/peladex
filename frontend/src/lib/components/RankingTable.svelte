@@ -88,11 +88,15 @@
 	const unit = $derived(visibleUnit(requestedUnit, dayView.single));
 	const unitChoices = $derived(unitOptions(dayView.single ? SINGLE_GAME_UNITS : undefined));
 
+	const matchesMetric = $derived(metricById(unit === 'day' ? 'matches_per_matchday' : 'matches'));
+
 	/** @param {string} key */
-	const asMetric = (key) =>
-		METRIC_COLUMNS.includes(/** @type {MetricId} */ (key))
+	function asMetric(key) {
+		if (key === 'matches') return matchesMetric;
+		return METRIC_COLUMNS.includes(/** @type {MetricId} */ (key))
 			? metricById(/** @type {MetricId} */ (key))
 			: null;
+	}
 
 	/** @param {Row} r @param {number|null} value */
 	const gated = (r, value) => (r.qualified ? value : null);
@@ -105,7 +109,6 @@
 		goals_conceded: (r) => (unit === 'total' ? String(r.goals_conceded) : formatAverage(conceded(r))),
 		title_rate: (r) => formatRate(r.title_rate),
 		presence: (r) => formatRate(r.presence),
-		matches: (r) => String(r.matches),
 		name: (r) => r.name
 	});
 
@@ -239,9 +242,12 @@
 		},
 		{
 			key: 'matches',
-			label: t('ranking.matches'),
+			label:
+				unit === 'day' ? `${t('ranking.matches')}/${t('unit.short.day')}` : t('ranking.matches'),
 			numeric: true,
-			filter: numberFilter((r) => r.matches, 'count')
+			sortBy: (/** @type {Row} */ r) => rankValue(r, matchesMetric, unit),
+			cell: matchesCell,
+			filter: metricFilter(matchesMetric.id)
 		},
 		{
 			key: 'presence',
@@ -418,6 +424,13 @@
 
 {#snippet formCell(/** @type {Row} */ r)}
 	<FormDots form={r.recent_form} />
+{/snippet}
+
+{#snippet matchesCell(/** @type {Row} */ r)}
+	<span class:dim={dimmed('matches', r)}>
+		{display('matches', r)}
+		{#if unit === 'day'}<small class="total">{r.matches}</small>{/if}
+	</span>
 {/snippet}
 
 {#snippet presenceCell(/** @type {Row} */ r)}

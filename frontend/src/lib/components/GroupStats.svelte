@@ -14,6 +14,11 @@
 	const tiles = $derived([
 		{ id: 'matchdays', label: t('records.totalMatchdays'), value: String(stats.total_matchdays) },
 		{ id: 'matches', label: t('records.totalMatches'), value: String(stats.total_matches) },
+		{
+			id: 'matchesPerMatchday',
+			label: t('metric.matches_per_matchday'),
+			value: formatNumber(average(stats.total_matches, stats.total_matchdays))
+		},
 		{ id: 'draws', label: t('stats.drawRate'), value: formatRate(stats.draw_rate) },
 		{ id: 'goals', label: t('records.totalGoals'), value: String(stats.total_goals) },
 		{
