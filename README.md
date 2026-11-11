@@ -321,19 +321,7 @@ O banco sobe vazio e as migrations rodam sozinhas no startup. Então, pela inter
 
 ### Backup
 
-O SQLite vive no volume `peladex_data`, em **WAL** — copiar só o arquivo `.db` pega um
-estado incompleto. `deploy/backup.sh` faz a cópia pelo `.backup` do próprio SQLite, roda
-`PRAGMA integrity_check` antes de tirar o arquivo do container, comprime e apaga o que
-passou de `KEEP_DAYS`. As constantes ficam no topo do arquivo.
-
-```bash
-./deploy/backup.sh
-crontab -e
-# 30 5 * * *  /home/SEU_USUARIO/peladex/deploy/backup.sh >> /var/log/peladex-backup.log 2>&1
-```
-
-Para restaurar: descomprima, pare a stack, substitua o arquivo no volume e suba de novo.
-Vale testar isso uma vez **antes** de precisar.
+O backup do Postgres é feito fora deste repositório.
 
 ### Atualizando
 
