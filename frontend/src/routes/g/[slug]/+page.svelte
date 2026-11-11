@@ -1,7 +1,7 @@
 <script>
 	import { periodParam, periodQuery, periodUpdates } from '$lib/period.js';
 	import { publicErrorMessage } from '$lib/publicApi.js';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { get } from '$lib/http.js';
 	import { t } from '$lib/i18n.svelte.js';
 	import { setGroupTracking } from '$lib/tracking.svelte.js';
@@ -24,11 +24,11 @@
 
 	const group = $derived(data.group);
 	const hasGroup = $derived(!!group);
-	const token = $derived($page.url.searchParams.get('t'));
+	const token = $derived(page.url.searchParams.get('t'));
 
 	setGroupTracking(() => group);
 	setDayTypeContext(() => group?.stats.days);
-	const slug = $derived(/** @type {string} */ ($page.params.slug));
+	const slug = $derived(/** @type {string} */ (page.params.slug));
 
 	const error = $derived(publicErrorMessage(data.status));
 
@@ -36,8 +36,8 @@
 
 	const tabs = $derived(publicTabs());
 
-	const dayType = $derived(dayTypeParam($page.url.searchParams));
-	const period = $derived(periodParam($page.url.searchParams));
+	const dayType = $derived(dayTypeParam(page.url.searchParams));
+	const period = $derived(periodParam(page.url.searchParams));
 
 	/** @param {number} playerId */
 	const playerHref = (playerId) =>
@@ -90,7 +90,7 @@
 		});
 		return [group.description, counts, t('public.metaTagline')].filter(Boolean).join(' · ');
 	});
-	const shareUrl = $derived($page.url.origin + $page.url.pathname);
+	const shareUrl = $derived(page.url.origin + page.url.pathname);
 </script>
 
 {#snippet dayTypeBar()}

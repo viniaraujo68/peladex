@@ -3,7 +3,7 @@
 	import { Copyable, Select } from '@viniaraujo68/plinth/components';
 	import { confirm } from '@viniaraujo68/plinth/confirm';
 	import { toast } from '@viniaraujo68/plinth/toast';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { del, get, patch, post, errorMessage } from '$lib/http.js';
 	import { localeTag, t } from '$lib/i18n.svelte.js';
 	import Icon from './Icon.svelte';
@@ -48,7 +48,7 @@
 	let loading = $state(true);
 
 	const shareUrl = $derived.by(() => {
-		const origin = $page.url.origin;
+		const origin = page.url.origin;
 		if (group.visibility === 'public') return `${origin}/g/${group.slug}`;
 		if (group.share_token) return `${origin}/g/${group.slug}?t=${group.share_token}`;
 		return '';

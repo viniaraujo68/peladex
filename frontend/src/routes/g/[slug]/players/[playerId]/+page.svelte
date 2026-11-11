@@ -1,6 +1,6 @@
 <script>
 	import { publicErrorMessage } from '$lib/publicApi.js';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { t } from '$lib/i18n.svelte.js';
 	import { setGroupTracking } from '$lib/tracking.svelte.js';
@@ -28,13 +28,13 @@
 
 	setGroupTracking(() => group);
 	setDayTypeContext(() => detail?.days);
-	const token = $derived($page.url.searchParams.get('t'));
-	const slug = $derived(/** @type {string} */ ($page.params.slug));
+	const token = $derived(page.url.searchParams.get('t'));
+	const slug = $derived(/** @type {string} */ (page.params.slug));
 
 	const error = $derived(publicErrorMessage(data.status));
 
 	const tokenQuery = $derived(token ? `t=${encodeURIComponent(token)}` : '');
-	const dayType = $derived(dayTypeParam($page.url.searchParams));
+	const dayType = $derived(dayTypeParam(page.url.searchParams));
 	const filterQuery = $derived([tokenQuery, dayTypeQuery(dayType)].filter(Boolean).join('&'));
 
 	/** @param {number} playerId */
@@ -46,7 +46,7 @@
 
 	/** @param {number} value */
 	function setMinDays(value) {
-		const url = new URL($page.url);
+		const url = new URL(page.url);
 		url.searchParams.set('min', String(value));
 		goto(url, { keepFocus: true, noScroll: true });
 	}
@@ -64,7 +64,7 @@
 		<meta property="og:type" content="profile" />
 		<meta property="og:site_name" content="Peladex" />
 		<meta property="og:title" content={title} />
-		<meta property="og:url" content={$page.url.origin + $page.url.pathname} />
+		<meta property="og:url" content={page.url.origin + page.url.pathname} />
 	{/if}
 	<meta name="robots" content="noindex" />
 </svelte:head>

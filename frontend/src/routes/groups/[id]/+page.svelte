@@ -1,7 +1,7 @@
 <script>
 	import { Skeleton, Tabs } from '@viniaraujo68/plinth/components';
 	import { untrack } from 'svelte';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { confirm } from '@viniaraujo68/plinth/confirm';
 	import { toast } from '@viniaraujo68/plinth/toast';
@@ -27,7 +27,7 @@
 	import { createGroupView, replaceParams } from '$lib/groupView.svelte.js';
 	import { periodParam, periodQuery, periodUpdates } from '$lib/period.js';
 
-	const groupId = $derived(/** @type {string} */ ($page.params.id));
+	const groupId = $derived(/** @type {string} */ (page.params.id));
 
 	setGroupTracking(() => group);
 	setDayTypeContext(() => stats?.days);
@@ -41,8 +41,8 @@
 	let loading = $state(true);
 	let error = $state('');
 
-	const dayType = $derived(dayTypeParam($page.url.searchParams));
-	const period = $derived(periodParam($page.url.searchParams));
+	const dayType = $derived(dayTypeParam(page.url.searchParams));
+	const period = $derived(periodParam(page.url.searchParams));
 
 	const filterQuery = $derived(
 		[periodQuery(period), dayTypeQuery(dayType)].filter(Boolean).join('&')
@@ -60,7 +60,7 @@
 
 
 	$effect(() => {
-		if (auth.ready && !auth.user) goto(loginUrl($page.url));
+		if (auth.ready && !auth.user) goto(loginUrl(page.url));
 	});
 
 	$effect(() => {

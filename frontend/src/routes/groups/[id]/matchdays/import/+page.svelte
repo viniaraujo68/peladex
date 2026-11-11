@@ -1,5 +1,5 @@
 <script>
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { get, errorMessage } from '$lib/http.js';
 	import { auth } from '$lib/stores/auth.svelte.js';
@@ -7,14 +7,14 @@
 	import { t } from '$lib/i18n.svelte.js';
 	import ImportPanel from '$lib/components/ImportPanel.svelte';
 
-	const groupId = $derived(/** @type {string} */ ($page.params.id));
+	const groupId = $derived(/** @type {string} */ (page.params.id));
 
 	let group = $state(/** @type {import('$lib/types.js').Group|null} */ (null));
 	let players = $state(/** @type {import('$lib/types.js').Player[]} */ ([]));
 	let error = $state('');
 
 	$effect(() => {
-		if (auth.ready && !auth.user) goto(loginUrl($page.url));
+		if (auth.ready && !auth.user) goto(loginUrl(page.url));
 	});
 
 	$effect(() => {

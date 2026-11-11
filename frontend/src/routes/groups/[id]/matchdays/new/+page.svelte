@@ -1,5 +1,5 @@
 <script>
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { Skeleton } from '@viniaraujo68/plinth/components';
 	import { toast } from '@viniaraujo68/plinth/toast';
@@ -9,8 +9,8 @@
 	import { t } from '$lib/i18n.svelte.js';
 	import MatchdayForm from '$lib/components/MatchdayForm.svelte';
 
-	const groupId = $derived(/** @type {string} */ ($page.params.id));
-	const editId = $derived($page.url.searchParams.get('edit'));
+	const groupId = $derived(/** @type {string} */ (page.params.id));
+	const editId = $derived(page.url.searchParams.get('edit'));
 	const editing = $derived(!!editId);
 
 	let group = $state(/** @type {import('$lib/types.js').Group|null} */ (null));
@@ -23,7 +23,7 @@
 	let error = $state('');
 
 	$effect(() => {
-		if (auth.ready && !auth.user) goto(loginUrl($page.url));
+		if (auth.ready && !auth.user) goto(loginUrl(page.url));
 	});
 
 	$effect(() => {

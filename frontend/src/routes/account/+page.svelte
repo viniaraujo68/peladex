@@ -1,6 +1,6 @@
 <script>
 	import { goto } from '$app/navigation';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { toast } from '@viniaraujo68/plinth/toast';
 	import { auth, changePassword, logoutEverywhere } from '$lib/stores/auth.svelte.js';
 	import { errorMessage } from '$lib/http.js';
@@ -17,7 +17,7 @@
 	const tooShort = $derived(next.length > 0 && next.length < 6);
 
 	$effect(() => {
-		if (auth.ready && !auth.user) goto(loginUrl($page.url));
+		if (auth.ready && !auth.user) goto(loginUrl(page.url));
 	});
 
 	/** @param {SubmitEvent} ev */

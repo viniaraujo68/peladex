@@ -1,7 +1,7 @@
 <script>
 	import { Skeleton, Tabs } from '@viniaraujo68/plinth/components';
 	import { untrack } from 'svelte';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { get, errorMessage, errorStatus } from '$lib/http.js';
 	import { auth } from '$lib/stores/auth.svelte.js';
@@ -16,8 +16,8 @@
 	import { dayTypeParam, dayTypeQuery, withDayType, setDayTypeContext } from '$lib/dayType.js';
 	import { replaceParams } from '$lib/groupView.svelte.js';
 
-	const groupId = $derived(/** @type {string} */ ($page.params.id));
-	const playerId = $derived(/** @type {string} */ ($page.params.playerId));
+	const groupId = $derived(/** @type {string} */ (page.params.id));
+	const playerId = $derived(/** @type {string} */ (page.params.playerId));
 
 	let group = $state(/** @type {import('$lib/types.js').Group|null} */ (null));
 	let detail = $state(/** @type {import('$lib/types.js').PlayerDetail|null} */ (null));
@@ -29,7 +29,7 @@
 	setDayTypeContext(() => detail?.days);
 	let error = $state('');
 
-	const dayType = $derived(dayTypeParam($page.url.searchParams));
+	const dayType = $derived(dayTypeParam(page.url.searchParams));
 
 	/** @param {number} id */
 	const playerHref = (id) => withDayType(`/groups/${groupId}/players/${id}`, dayType);
@@ -38,7 +38,7 @@
 	const tabHref = (tab) => withDayType(`/groups/${groupId}?tab=${tab}`, dayType);
 
 	$effect(() => {
-		if (auth.ready && !auth.user) goto(loginUrl($page.url));
+		if (auth.ready && !auth.user) goto(loginUrl(page.url));
 	});
 
 	$effect(() => {

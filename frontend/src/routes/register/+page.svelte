@@ -1,6 +1,6 @@
 <script>
 	import { goto } from '$app/navigation';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { auth, register } from '$lib/stores/auth.svelte.js';
 	import { errorMessage } from '$lib/http.js';
 	import { safeNext, withNext } from '@viniaraujo68/plinth/routing';
@@ -11,7 +11,7 @@
 	let busy = $state(false);
 	let error = $state('');
 
-	const next = $derived(safeNext($page.url.searchParams.get('next')));
+	const next = $derived(safeNext(page.url.searchParams.get('next')));
 	const tooShort = $derived(password.length > 0 && password.length < 6);
 
 	$effect(() => {
