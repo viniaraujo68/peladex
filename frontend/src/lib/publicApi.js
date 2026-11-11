@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { dayTypeParam, dayTypeQuery } from './dayType.js';
 import { t } from './i18n.svelte.js';
+import { periodParam, periodQuery } from './period.js';
 
 /**
  * @param {typeof globalThis.fetch} fetch
@@ -15,25 +16,6 @@ export async function fetchPublic(fetch, path) {
 	} catch {
 		return { data: null, status: 0 };
 	}
-}
-
-/** @param {string|null} value */
-function isoDate(value) {
-	if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return '';
-	const parsed = new Date(`${value}T00:00:00Z`);
-	return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(value) ? value : '';
-}
-
-/** @param {URLSearchParams} params @returns {{ from: string, to: string }} */
-export function periodParam(params) {
-	return { from: isoDate(params.get('date_from')), to: isoDate(params.get('date_to')) };
-}
-
-/** @param {{ from: string, to: string }} period */
-export function periodQuery(period) {
-	return [period.from ? `date_from=${period.from}` : '', period.to ? `date_to=${period.to}` : '']
-		.filter(Boolean)
-		.join('&');
 }
 
 /** @param {{ fetch: typeof globalThis.fetch, params: { slug?: string }, url: URL }} event */

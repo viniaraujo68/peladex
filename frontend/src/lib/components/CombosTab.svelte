@@ -5,7 +5,7 @@
 	import { readIdListParam, replaceParams, sidesParams } from '$lib/groupView.svelte.js';
 	import { errorMessage, get, post } from '$lib/http.js';
 	import { t } from '$lib/i18n.svelte.js';
-	import { periodQuery } from '$lib/publicApi.js';
+	import { periodQuery } from '$lib/period.js';
 	import PairLeaderboard from './PairLeaderboard.svelte';
 	import PlayerCompare from './PlayerCompare.svelte';
 	import RivalryBoard from './RivalryBoard.svelte';

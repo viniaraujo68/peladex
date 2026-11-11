@@ -1,5 +1,6 @@
 <script>
-	import { periodParam, periodQuery, publicErrorMessage } from '$lib/publicApi.js';
+	import { periodParam, periodQuery, periodUpdates } from '$lib/period.js';
+	import { publicErrorMessage } from '$lib/publicApi.js';
 	import { page } from '$app/stores';
 	import { get } from '$lib/http.js';
 	import { t } from '$lib/i18n.svelte.js';
@@ -107,8 +108,7 @@
 		<PeriodFilter
 			from={period.from}
 			to={period.to}
-			onchange={(range) =>
-				replaceParams({ date_from: range.from || null, date_to: range.to || null })}
+			onchange={(range) => replaceParams(periodUpdates(range))}
 		/>
 	</div>
 {/snippet}

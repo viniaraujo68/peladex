@@ -25,6 +25,7 @@
 	import DayTypeFilter from '$lib/components/DayTypeFilter.svelte';
 	import { dayTypeParam, dayTypeQuery, withDayType, setDayTypeContext } from '$lib/dayType.js';
 	import { createGroupView, replaceParams } from '$lib/groupView.svelte.js';
+	import { periodParam, periodQuery, periodUpdates } from '$lib/period.js';
 
 	const groupId = $derived(/** @type {string} */ ($page.params.id));
 
@@ -39,18 +40,12 @@
 	let timeline = $state(/** @type {import('$lib/types.js').Timeline|null} */ (null));
 	let loading = $state(true);
 	let error = $state('');
-	let period = $state({ from: '', to: '' });
 
 	const dayType = $derived(dayTypeParam($page.url.searchParams));
+	const period = $derived(periodParam($page.url.searchParams));
 
-	const periodQuery = $derived(
-		[
-			period.from ? `date_from=${period.from}` : '',
-			period.to ? `date_to=${period.to}` : '',
-			dayTypeQuery(dayType)
-		]
-			.filter(Boolean)
-			.join('&')
+	const filterQuery = $derived(
+		[periodQuery(period), dayTypeQuery(dayType)].filter(Boolean).join('&')
 	);
 
 	const view = createGroupView({ tabIds: OWNER_TAB_IDS, defaultTab: DEFAULT_TAB });
@@ -100,7 +95,7 @@
 	}
 
 	async function loadAnalysis() {
-		[stats, evolution, timeline] = await fetchPeriod(periodQuery);
+		[stats, evolution, timeline] = await fetchPeriod(filterQuery);
 	}
 
 	/** @param {unknown} e */
@@ -110,7 +105,7 @@
 	const ready = () => Boolean(groupId && auth.user) && untrack(() => stats !== null);
 
 	$effect(() => {
-		const query = periodQuery;
+		const query = filterQuery;
 		if (!ready()) return;
 		let current = true;
 		fetchPeriod(query)
@@ -167,7 +162,11 @@
 {#snippet periodBar()}
 	{@render dayTypeBar()}
 	<div class="card bg-base-100 p-4">
-		<PeriodFilter from={period.from} to={period.to} onchange={(range) => (period = range)} />
+		<PeriodFilter
+			from={period.from}
+			to={period.to}
+			onchange={(range) => replaceParams(periodUpdates(range))}
+		/>
 	</div>
 {/snippet}
 
