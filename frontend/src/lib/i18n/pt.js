@@ -464,6 +464,7 @@ export default {
 	},
 	'records.totalAssists': 'Assistências',
 	'stats.period': 'Período',
+	'stats.periodCaption': 'Período:',
 	'stats.periodAll': 'Tudo',
 	'stats.periodMonth': 'Este mês',
 	'stats.periodLastMonth': 'Mês passado',

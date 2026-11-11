@@ -35,33 +35,16 @@
 	}
 </script>
 
-<div class="period">
-	{#if caption}<span class="plabel">{t('stats.period')}</span>{/if}
-	<DateRangePicker
-		mode="date"
-		{presets}
-		value={{ from, to }}
-		label={t('stats.period')}
-		customLabel={t('stats.periodCustom')}
-		fromLabel={t('filters.from')}
-		toLabel={t('filters.to')}
-		invalidRangeLabel={t('filters.invalidRange')}
-		onchange={change}
-	/>
-</div>
-
-<style>
-	.period {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 10px;
-	}
-	.plabel {
-		font-size: 0.68rem;
-		font-weight: 700;
-		text-transform: uppercase;
-		letter-spacing: 0.06em;
-		color: var(--ink-muted);
-	}
-</style>
+<DateRangePicker
+	mode="date"
+	{presets}
+	value={{ from, to }}
+	label={t('stats.period')}
+	caption={caption ? t('stats.periodCaption') : undefined}
+	fieldLabels="beside"
+	customLabel={t('stats.periodCustom')}
+	fromLabel={t('filters.from')}
+	toLabel={t('filters.to')}
+	invalidRangeLabel={t('filters.invalidRange')}
+	onchange={change}
+/>

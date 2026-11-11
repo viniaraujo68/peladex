@@ -463,6 +463,7 @@ export default {
 	},
 	'records.totalAssists': 'Assists',
 	'stats.period': 'Period',
+	'stats.periodCaption': 'Period:',
 	'stats.periodAll': 'All',
 	'stats.periodMonth': 'This month',
 	'stats.periodLastMonth': 'Last month',
