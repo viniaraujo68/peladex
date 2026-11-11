@@ -1,6 +1,6 @@
 # Peladex ⚽
 
-Registre as peladas do seu grupo: monte os times do dia, lance cada partida com placar e
+Registre as peladas do seu grupo: monte os times do dia, lance cada jogo com placar e
 artilheiros, eleja o MVP e acompanhe tabela do dia, ranking, artilharia, evolução do
 aproveitamento e com quem cada um joga melhor.
 
@@ -12,8 +12,8 @@ aproveitamento e com quem cada um joga melhor.
 
 - **Pelada (grupo)** — unidade central. Tem um ou mais **donos** (contas com login).
 - **Jogadores** — pessoas da pelada (não são usuários/contas), isolados por grupo.
-- **Dia** — uma data, um local opcional, os **times** daquele dia com suas escalações, as
-  **partidas** entre eles e os **gols** com artilheiro. O MVP do dia é um campo — a votação
+- **Dia** — uma data, um local opcional, os **times** daquele dia com suas escalações, os
+  **jogos** entre eles e os **gols** com artilheiro. O MVP do dia é um campo — a votação
   acontece no grupo e aqui só se registra o eleito.
 - **Times são do dia, não da pelada.** BRANCO de uma quinta não é o BRANCO da seguinte.
 - **O placar é a fonte da verdade; os artilheiros são atribuição.** Se os dois não fecham,
@@ -26,7 +26,7 @@ aproveitamento e com quem cada um joga melhor.
 
 ### Como o dia é ordenado
 
-No rodízio os times jogam números diferentes de partidas (ontem: 6, 5 e 5). Por isso a
+No rodízio os times fazem números diferentes de jogos (ontem: 6, 5 e 5). Por isso a
 tabela do dia é ordenada por **aproveitamento** — `pontos ÷ pontos possíveis` — e não por
 pontos, que premiaria quem calhou de jogar mais. Empate total na liderança deixa o dia
 **sem campeão**, em vez de sortear um.
@@ -35,17 +35,17 @@ A pontuação é configurável por pelada (padrão 3/1/0) e vale para todo o his
 
 ### Rodízio e jogo único
 
-Nem todo dia é rodízio. Com só dois times, o dia vira **uma partida grande** — 12x10 em
+Nem todo dia é rodízio. Com só dois times, o dia vira **um jogo grande** — 12x10 em
 noventa minutos não se compara com um 1x0 de dez. Por isso o Peladex separa os dias em dois
 tipos, sem nenhum campo a mais no cadastro:
 
-- **Jogo único** — o dia tem **uma partida só**;
-- **Rodízio** — todo o resto, inclusive dois times jogando várias partidas curtas.
+- **Jogo único** — o dia tem **um jogo só**;
+- **Rodízio** — todo o resto, inclusive dois times fazendo vários jogos curtos.
 
 Ranking, jogadores, estatísticas, duplas, gráficos e combinações têm o seletor
 **Rodízio · Jogo único · Todos**, e cada visão é calculada só com os dias daquele tipo — as
 mesmas contas de sempre, sem regra especial. "Todos" mistura os dois, como antes, e avisa
-que ali aproveitamento e médias por partida comparam jogos de tamanhos diferentes. O padrão
+que ali aproveitamento e médias por jogo comparam jogos de tamanhos diferentes. O padrão
 é Rodízio; uma pelada que nunca teve rodízio abre em Todos, e o seletor só aparece quando
 existem os dois tipos. A escolha fica na URL (`?day_type=single`) e na API pelo mesmo
 parâmetro (`rotation`, `single` ou `all`). A lista de dias mostra todos, com um selo no
@@ -55,7 +55,7 @@ jogo único.
 
 Os times são **fixos o dia inteiro**. Para dois jogadores do mesmo time, a "winrate jogando
 junto" é literalmente a campanha daquele time naquele dia: **cada dia vale uma observação,
-não cada partida**. Por isso:
+não cada jogo**. Por isso:
 
 - `partners` usa o aproveitamento do time **por dia**;
 - `opponents` usa o confronto direto entre os dois times **por dia**;
@@ -123,8 +123,8 @@ Uma linha por coisa, e cada linha se explica sozinha:
 | `16/09/2026 @ Campo do Ze` | abre o dia; o `@ local` é opcional |
 | `2026-09-16`, `16/09` | outros formatos de data (sem ano, herda o do dia anterior) |
 | `TIME: a, b, c` | escala um time |
-| `CASA 2x1 FORA` | uma partida (vale `2-1` e `2 x 1`) |
-| `CASA 2x1 FORA: golin, vini` | a mesma partida com os artilheiros |
+| `CASA 2x1 FORA` | um jogo (vale `2-1` e `2 x 1`) |
+| `CASA 2x1 FORA: golin, vini` | o mesmo jogo com os artilheiros |
 | `golin (galetti)` | gol do golin, assistência do galetti |
 | `golin (gc)` | gol contra — conta para o outro time, e não entra na artilharia dele |
 | `golin x2`, `2x golin`, `golin (2)` | dois gols do mesmo jogador |
@@ -132,7 +132,7 @@ Uma linha por coisa, e cada linha se explica sozinha:
 | `---` | separa um dia do próximo |
 | `# comentário` | ignorado |
 
-Os artilheiros também podem ficar na **linha de baixo** da partida, sem os dois-pontos —
+Os artilheiros também podem ficar na **linha de baixo** do jogo, sem os dois-pontos —
 que era como a anotação começou. As duas formas convivem.
 
 Três detalhes que valem saber:
@@ -143,7 +143,7 @@ Três detalhes que valem saber:
   você escreveu.
 - **O parêntese é assistência**, exceto quando o que está dentro é `gc`, `ct`, `contra`
   ou `og` — aí é gol contra. É o único caso especial do formato.
-- **`2:1` não vale como placar.** Os dois-pontos já separam a partida dos artilheiros, e
+- **`2:1` não vale como placar.** Os dois-pontos já separam o jogo dos artilheiros, e
   aceitar os dois deixaria `BRANCO 2:1 VERMELHO: golin` ambíguo. Use `2x1` ou `2-1`.
 - Nomes são resolvidos por **correspondência mais longa primeiro**, então `rod` e
   `rod kauer` em times diferentes não se confundem. Numa lista sem vírgulas, o nome
@@ -200,8 +200,8 @@ do tema e não muda de desenho entre sistemas.
 
 Além da tabela do dia, ranking e artilharia:
 
-- **Aba Estatísticas** — números da pelada, não de jogador: dias, partidas, % de empates,
-  gols, gols por partida e por dia, e assistências quando o grupo anota. Embaixo, os
+- **Aba Estatísticas** — números da pelada, não de jogador: dias, jogos, jogos por dia, % de empates,
+  gols, gols por jogo e por dia, e assistências quando o grupo anota. Embaixo, os
   placares mais comuns e o gráfico de gols.
 - **Aba Jogadores** — o índice de todo mundo, ordenável por aproveitamento, nome,
   gols, assistências, MVPs, títulos e dias; empatados aparecem juntos. Abre com os dez
@@ -230,9 +230,9 @@ Do lado do grupo, e não do jogador:
 
 - **Placares mais comuns**, contando os dois lados juntos — `1x0` e `0x1` são o mesmo
   placar. É o gráfico que mostra o caráter da pelada: na temporada de demonstração, 47%
-  das partidas terminam 0x0. Por isso não existe "maior goleada": jogo que acaba em 2 gols
+  dos jogos terminam 0x0. Por isso não existe "maior goleada": jogo que acaba em 2 gols
   ou 10 minutos quase nunca passa de 2x0.
-- **Gols** em barras, alternando **por dia** e **por partida** (a média de cada dia).
+- **Gols** em barras, alternando **por dia** e **por jogo** (a média de cada dia).
 
 ### A tela do jogador
 
@@ -242,7 +242,7 @@ mesmo**, não com a média do grupo:
 - **Com X / sem X** — o aproveitamento do seu time nos dias com cada parceiro, contra os
   dias sem ele. Um parceiro que nunca faltou não tem base de comparação, e a tabela diz
   isso em vez de inventar um número.
-- **Contra X / sem enfrentar X** — o mesmo para adversários, usando só as partidas contra
+- **Contra X / sem enfrentar X** — o mesmo para adversários, usando só os jogos contra
   o time dele.
 - **Suas combinações** — o explorador de combinações já com ele fixo: é só escolher com
   quem e contra quem.
