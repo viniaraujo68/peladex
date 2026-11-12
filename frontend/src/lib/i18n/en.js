@@ -345,6 +345,14 @@ export default {
 	'settings.drawPoints': 'Draw',
 	'settings.lossPoints': 'Loss',
 	'settings.pointsHint': 'Changes the table and every win rate, including already recorded days.',
+	'settings.lineSlots': 'Slots on the pitch',
+	'settings.defenseSlots': 'Defense',
+	'settings.midfieldSlots': 'Midfield',
+	'settings.attackSlots': 'Attack',
+	'settings.lineSlotsHint': {
+		one: '{count} outfield player, plus the goalkeeper. Anyone beyond that goes to the bench.',
+		other: '{count} outfield players, plus the goalkeeper. Anyone beyond that goes to the bench.'
+	},
 	'settings.standingsOrder': 'Matchday table order',
 	'settings.orderByPoints': 'Points',
 	'settings.orderByPointsHint': 'Most points on top, even after playing more matches.',
@@ -439,6 +447,7 @@ export default {
 	'apiError.username_taken': 'That username is already taken.',
 	'apiError.invalid_credentials': 'Invalid username or password.',
 	'apiError.player_exists': 'A player with that name already exists in this group.',
+	'apiError.invalid_line_slots': 'A team needs 1 to 10 outfield players.',
 	'apiError.unknown_position': 'Unknown position.',
 	'apiError.photo_too_large': 'The photo is over 200 KB.',
 	'apiError.unsupported_photo_type': 'The photo must be JPEG, PNG or WebP.',

@@ -18,6 +18,9 @@
  * @property {boolean} track_scorers
  * @property {boolean} track_assists
  * @property {'points'|'win_rate'} standings_order
+ * @property {number} defense_slots
+ * @property {number} midfield_slots
+ * @property {number} attack_slots
  * @property {number|null} default_venue_id
  * @property {string|null} default_venue_name
  * @property {number} matchday_count
