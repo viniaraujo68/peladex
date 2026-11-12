@@ -8,19 +8,25 @@
 	/**
 	 * @type {{
 	 *   groupId: number,
-	 *   positionCodes: string[],
+	 *   positions: import('$lib/types.js').Position[],
 	 *   onsaved: (player: import('$lib/types.js').Player) => void
 	 * }}
 	 */
-	let { groupId, positionCodes, onsaved } = $props();
+	let { groupId, positions, onsaved } = $props();
 
 	let modal = $state(/** @type {import('@viniaraujo68/plinth/components').Modal|undefined} */ (undefined));
 	let player = $state(/** @type {import('$lib/types.js').Player|null} */ (null));
 	let birthDate = $state('');
-	let positions = $state(/** @type {string[]} */ ([]));
+	let chosen = $state(/** @type {string[]} */ ([]));
 	let saving = $state(false);
 	let photoBusy = $state(false);
 	let error = $state('');
+
+	const lines = $derived(
+		Object.entries(Object.groupBy(positions, (position) => position.line)).map(
+			([line, items]) => ({ line, codes: (items ?? []).map((position) => position.code) })
+		)
+	);
 
 	const photoUrl = $derived(player ? ownerPhotoUrl(groupId, player.id, player.photo_version) : null);
 
@@ -30,16 +36,14 @@
 	export function open(target) {
 		player = target;
 		birthDate = target.birth_date ?? '';
-		positions = [...target.positions];
+		chosen = [...target.positions];
 		error = '';
 		modal?.show();
 	}
 
 	/** @param {string} code */
 	function toggle(code) {
-		positions = positions.includes(code)
-			? positions.filter((c) => c !== code)
-			: [...positions, code];
+		chosen = chosen.includes(code) ? chosen.filter((c) => c !== code) : [...chosen, code];
 	}
 
 	/** @param {import('$lib/types.js').Player} updated */
@@ -98,7 +102,7 @@
 		try {
 			const updated = await patch(`/groups/${groupId}/players/${player.id}`, {
 				birth_date: birthDate || null,
-				positions
+				positions: chosen
 			});
 			toast.success(t('toast.profileSaved', { name: updated.name }));
 			onsaved(updated);
@@ -149,32 +153,33 @@
 		<div class="flex flex-col gap-1.5">
 			<label class="text-xs font-medium text-base-content/80" for="p-birth">
 				{t('settings.birthDate')}
-				<span class="font-normal text-base-content/65">{t('common.optional')}</span>
 			</label>
 			<input id="p-birth" type="date" class="input w-full" max={today} bind:value={birthDate} />
-			<p class="hint">{t('settings.birthDateHint')}</p>
 		</div>
-		<fieldset class="flex flex-col gap-1.5">
+		<fieldset class="flex flex-col gap-3">
 			<legend class="mb-1.5 text-xs font-medium text-base-content/80">
 				{t('settings.positions')}
-				<span class="font-normal text-base-content/65">{t('common.optional')}</span>
 			</legend>
-			<div class="positions">
-				{#each positionCodes as code (code)}
-					{@const rank = positions.indexOf(code) + 1}
-					<button
-						type="button"
-						class="pos"
-						class:on={rank > 0}
-						aria-pressed={rank > 0}
-						onclick={() => toggle(code)}
-					>
-						{#if rank > 0}<span class="rank">{rank}</span>{/if}
-						{t(`position.${code}`)}
-					</button>
-				{/each}
-			</div>
-			<p class="hint">{t('settings.positionsHint')}</p>
+			{#each lines as { line, codes } (line)}
+				<div class="flex flex-col gap-1.5">
+					{#if line !== 'goalkeeper'}<span class="line">{t(`positionLine.${line}`)}</span>{/if}
+					<div class="positions">
+						{#each codes as code (code)}
+							{@const rank = chosen.indexOf(code) + 1}
+							<button
+								type="button"
+								class="pos"
+								class:on={rank > 0}
+								aria-pressed={rank > 0}
+								onclick={() => toggle(code)}
+							>
+								{#if rank > 0}<span class="rank">{rank}</span>{/if}
+								{t(`position.${code}`)}
+							</button>
+						{/each}
+					</div>
+				</div>
+			{/each}
 		</fieldset>
 	</form>
 
@@ -194,22 +199,31 @@
 		align-items: center;
 		gap: 14px;
 	}
+	.line {
+		font-size: 0.72rem;
+		color: var(--ink-muted);
+	}
 	.positions {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 6px;
 	}
+	.pos:last-child:nth-child(3n + 1) {
+		grid-column: 2;
+	}
 	.pos {
+		position: relative;
 		display: flex;
 		align-items: center;
-		gap: 8px;
-		min-height: 40px;
-		padding: 6px 12px;
+		justify-content: center;
+		min-height: 44px;
+		padding: 6px 8px;
 		border: 1px solid color-mix(in oklch, var(--color-base-content) 15%, transparent);
 		border-radius: var(--radius-field);
 		background: none;
-		font-size: 0.86rem;
-		text-align: start;
+		font-size: 0.84rem;
+		line-height: 1.2;
+		text-align: center;
 		cursor: pointer;
 	}
 	.pos.on {
@@ -217,6 +231,9 @@
 		color: var(--ink-primary);
 	}
 	.rank {
+		position: absolute;
+		top: -7px;
+		right: -7px;
 		display: grid;
 		place-items: center;
 		width: 20px;
@@ -226,9 +243,5 @@
 		color: var(--color-primary-content);
 		font-size: 0.72rem;
 		font-weight: 600;
-	}
-	.hint {
-		font-size: 0.76rem;
-		color: var(--ink-muted);
 	}
 </style>

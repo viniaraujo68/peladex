@@ -23,8 +23,9 @@ def age_on(birth_date: date | None, today: date) -> int | None:
     return today.year - birth_date.year - before_birthday
 
 
-def position_codes(db: DBSession) -> list[str]:
-    return list(db.exec(select(models.Position.code).order_by(models.Position.sort_index)).all())
+def positions(db: DBSession) -> list[schemas.PositionOut]:
+    rows = db.exec(select(models.Position).order_by(models.Position.sort_index)).all()
+    return [schemas.PositionOut(code=row.code, line=row.line) for row in rows]
 
 
 def positions_by_player(db: DBSession, player_ids: Iterable[int]) -> dict[int, list[str]]:

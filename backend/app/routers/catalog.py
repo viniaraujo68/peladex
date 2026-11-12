@@ -27,10 +27,10 @@ def list_players(group_id: int, _: models.User = Depends(require_owner),
     return [players.player_out(p, positions.get(p.id, []), photos.get(p.id), today) for p in rows]
 
 
-@router.get("/positions", response_model=list[str])
+@router.get("/positions", response_model=list[schemas.PositionOut])
 def list_positions(group_id: int, _: models.User = Depends(require_owner),
                    db: DBSession = Depends(get_session)):
-    return players.position_codes(db)
+    return players.positions(db)
 
 
 @router.post("/players", response_model=schemas.PlayerOut, status_code=201)

@@ -7,13 +7,18 @@ down_revision = 'c693df0be5ec'
 branch_labels = None
 depends_on = None
 
-POSITION_CODES = [
-    'goalkeeper',
-    'center_back',
-    'full_back',
-    'defensive_midfielder',
-    'midfielder',
-    'forward',
+POSITIONS = [
+    ('goalkeeper', 'goalkeeper'),
+    ('left_back', 'defense'),
+    ('center_back', 'defense'),
+    ('right_back', 'defense'),
+    ('left_midfielder', 'midfield'),
+    ('midfielder', 'midfield'),
+    ('right_midfielder', 'midfield'),
+    ('defensive_midfielder', 'midfield'),
+    ('left_winger', 'attack'),
+    ('forward', 'attack'),
+    ('right_winger', 'attack'),
 ]
 
 
@@ -22,13 +27,17 @@ def upgrade() -> None:
         'position',
         sa.Column('id', sa.Integer(), nullable=False),
         sa.Column('code', sqlmodel.sql.sqltypes.AutoString(), nullable=False),
+        sa.Column('line', sqlmodel.sql.sqltypes.AutoString(), nullable=False),
         sa.Column('sort_index', sa.Integer(), nullable=False),
         sa.PrimaryKeyConstraint('id'),
         sa.UniqueConstraint('code'),
     )
     op.bulk_insert(
         position,
-        [{'code': code, 'sort_index': index} for index, code in enumerate(POSITION_CODES)],
+        [
+            {'code': code, 'line': line, 'sort_index': index}
+            for index, (code, line) in enumerate(POSITIONS)
+        ],
     )
     op.create_table(
         'player_position',
