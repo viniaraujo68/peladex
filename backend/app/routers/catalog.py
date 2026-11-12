@@ -1,8 +1,10 @@
+from datetime import date
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlmodel import Session as DBSession
 from sqlmodel import select
 
-from .. import models, schemas
+from .. import models, players, schemas
 from ..auth import require_owner
 from ..db import get_session
 from ..errors import api_error
@@ -18,7 +20,15 @@ def list_players(group_id: int, _: models.User = Depends(require_owner),
         .where(models.Player.group_id == group_id)
         .order_by(models.Player.name)
     ).all()
-    return [schemas.PlayerOut(id=p.id, name=p.name, active=p.active) for p in rows]
+    positions = players.positions_by_player(db, [p.id for p in rows])
+    today = date.today()
+    return [players.player_out(p, positions.get(p.id, []), today) for p in rows]
+
+
+@router.get("/positions", response_model=list[str])
+def list_positions(group_id: int, _: models.User = Depends(require_owner),
+                   db: DBSession = Depends(get_session)):
+    return players.position_codes(db)
 
 
 @router.post("/players", response_model=schemas.PlayerOut, status_code=201)
@@ -37,7 +47,7 @@ def create_player(group_id: int, body: schemas.PlayerCreate,
     db.add(player)
     db.commit()
     db.refresh(player)
-    return schemas.PlayerOut(id=player.id, name=player.name, active=player.active)
+    return players.player_out(player, [], date.today())
 
 
 @router.patch("/players/{player_id}", response_model=schemas.PlayerOut)
@@ -62,10 +72,15 @@ def update_player(group_id: int, player_id: int, body: schemas.PlayerUpdate,
         player.name = data["name"]
     if "active" in data:
         player.active = data["active"]
+    if "birth_date" in body.model_fields_set:
+        player.birth_date = body.birth_date
+    if body.positions is not None:
+        players.set_positions(db, player_id, body.positions)
     db.add(player)
     db.commit()
     db.refresh(player)
-    return schemas.PlayerOut(id=player.id, name=player.name, active=player.active)
+    positions = players.positions_by_player(db, [player_id]).get(player_id, [])
+    return players.player_out(player, positions, date.today())
 
 
 @router.delete("/players/{player_id}", status_code=204)
@@ -81,6 +96,7 @@ def delete_player(group_id: int, player_id: int, _: models.User = Depends(requir
         player.active = False
         db.add(player)
     else:
+        players.delete_profiles(db, [player_id])
         db.delete(player)
     db.commit()
 

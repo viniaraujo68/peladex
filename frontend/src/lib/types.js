@@ -35,6 +35,9 @@
  * @property {number} id
  * @property {string} name
  * @property {boolean} active
+ * @property {string|null} birth_date
+ * @property {number|null} age
+ * @property {string[]} positions
  */
 
 /**
@@ -374,6 +377,8 @@
  * @typedef {object} PlayerDetail
  * @property {number} player_id
  * @property {string} name
+ * @property {number|null} age
+ * @property {string[]} positions
  * @property {Days} days
  * @property {PlayerRow} summary
  * @property {PlayerMatchdayRow[]} history

@@ -1,6 +1,6 @@
 <script>
 	import { goto } from '$app/navigation';
-	import { Copyable, Select } from '@viniaraujo68/plinth/components';
+	import { Avatar, Copyable, Select } from '@viniaraujo68/plinth/components';
 	import { confirm } from '@viniaraujo68/plinth/confirm';
 	import { toast } from '@viniaraujo68/plinth/toast';
 	import { page } from '$app/state';
@@ -8,6 +8,7 @@
 	import { localeTag, t } from '$lib/i18n.svelte.js';
 	import { groupShareLink } from '$lib/share.js';
 	import Icon from './Icon.svelte';
+	import PlayerProfileModal from './PlayerProfileModal.svelte';
 
 	/**
 	 * @type {{
@@ -47,6 +48,8 @@
 	let editingName = $state('');
 	let newVenue = $state('');
 	let loading = $state(true);
+	let positionCodes = $state(/** @type {string[]} */ ([]));
+	let profileModal = $state(/** @type {PlayerProfileModal|undefined} */ (undefined));
 
 	const shareUrl = $derived(groupShareLink(page.url.origin, group));
 
@@ -73,9 +76,10 @@
 	async function load() {
 		loading = true;
 		try {
-			[players, venues] = await Promise.all([
+			[players, venues, positionCodes] = await Promise.all([
 				get(`/groups/${group.id}/players`),
-				get(`/groups/${group.id}/venues`)
+				get(`/groups/${group.id}/venues`),
+				get(`/groups/${group.id}/positions`)
 			]);
 		} catch (e) {
 			error = errorMessage(e);
@@ -164,6 +168,11 @@
 		} catch (e) {
 			toast.error(errorMessage(e));
 		}
+	}
+
+	/** @param {import('$lib/types.js').Player} updated */
+	function profileSaved(updated) {
+		players = players.map((p) => (p.id === updated.id ? updated : p));
 	}
 
 	/** @param {HTMLInputElement} node */
@@ -408,7 +417,15 @@
 						</span>
 					{:else}
 						<span class="nchip" class:off={!player.active}>
-							{player.name}
+							<button
+								type="button"
+								class="nname"
+								aria-label={t('settings.editProfile', { name: player.name })}
+								onclick={() => profileModal?.open(player)}
+							>
+								<Avatar name={player.name} size="1.375rem" />
+								{player.name}
+							</button>
 							<button
 								type="button"
 								class="nx edit hit-44"
@@ -461,6 +478,13 @@
 			</button>
 		</div>
 	</section>
+
+	<PlayerProfileModal
+		bind:this={profileModal}
+		groupId={group.id}
+		{positionCodes}
+		onsaved={profileSaved}
+	/>
 
 	<section class="card flex flex-col gap-3 bg-base-100 p-5">
 		<h3 class="stitle">{t('settings.venues')}</h3>
@@ -629,10 +653,23 @@
 		align-items: center;
 		gap: 4px;
 		min-height: 32px;
-		padding: 4px 6px 4px 11px;
+		padding: 4px 6px 4px 5px;
 		border: 1px solid color-mix(in oklch, var(--color-base-content) 15%, transparent);
 		border-radius: var(--radius-field);
 		font-size: 0.82rem;
+	}
+	.nname {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		border: 0;
+		background: none;
+		font: inherit;
+		color: inherit;
+		cursor: pointer;
+	}
+	.nname:hover {
+		color: var(--ink-primary);
 	}
 	.nchip.off {
 		opacity: 0.55;

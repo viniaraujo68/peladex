@@ -54,9 +54,24 @@ class Player(SQLModel, table=True):
     group_id: int = Field(foreign_key="group.id", index=True)
     name: str
     active: bool = True
+    birth_date: date | None = None
     created_at: datetime = Field(default_factory=utcnow)
 
     group: Group | None = Relationship(back_populates="players")
+
+
+class Position(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    code: str = Field(unique=True)
+    sort_index: int
+
+
+class PlayerPosition(SQLModel, table=True):
+    __tablename__ = "player_position"
+    __table_args__ = (UniqueConstraint("player_id", "rank", name="uq_player_position_rank"),)
+    player_id: int = Field(foreign_key="player.id", primary_key=True)
+    position_id: int = Field(foreign_key="position.id", primary_key=True)
+    rank: int
 
 
 class Venue(SQLModel, table=True):

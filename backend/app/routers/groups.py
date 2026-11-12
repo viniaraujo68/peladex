@@ -3,7 +3,7 @@ from sqlalchemy import delete as sa_delete
 from sqlmodel import Session as DBSession
 from sqlmodel import select
 
-from .. import models, schemas, services
+from .. import models, players, schemas, services
 from ..auth import get_current_user, require_owner
 from ..db import get_session
 from ..errors import api_error
@@ -116,6 +116,9 @@ def delete_group(group_id: int, user: models.User = Depends(require_owner),
                execution_options=opts)
     db.execute(sa_delete(models.Matchday).where(models.Matchday.group_id == group_id),
                execution_options=opts)
+    players.delete_profiles(
+        db, select(models.Player.id).where(models.Player.group_id == group_id)
+    )
     db.execute(sa_delete(models.Player).where(models.Player.group_id == group_id),
                execution_options=opts)
     db.execute(sa_delete(models.Venue).where(models.Venue.group_id == group_id),

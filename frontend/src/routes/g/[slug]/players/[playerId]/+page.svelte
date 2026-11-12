@@ -84,7 +84,12 @@
 		class="mb-6"
 	/>
 	<div id="public-panel" role="tabpanel" aria-labelledby="ptab-players">
-		<PlayerTitle name={detail.name} playersHref={tabHref('players')} />
+		<PlayerTitle
+			name={detail.name}
+			age={detail.age}
+			positions={detail.positions}
+			playersHref={tabHref('players')}
+		/>
 		<div class="mb-4">
 			<DayTypeFilter days={detail.days} onchange={(value) => replaceParams({ day_type: value })} />
 		</div>

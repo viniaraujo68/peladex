@@ -14,6 +14,7 @@ OWNER_ONLY = [
     ("delete", "/api/groups/{gid}"),
     ("get", "/api/groups/{gid}/players"),
     ("post", "/api/groups/{gid}/players"),
+    ("get", "/api/groups/{gid}/positions"),
     ("get", "/api/groups/{gid}/venues"),
     ("get", "/api/groups/{gid}/matchdays"),
     ("post", "/api/groups/{gid}/matchdays"),
