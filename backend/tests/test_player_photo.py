@@ -183,3 +183,15 @@ def test_deleting_the_group_deletes_the_photos(api, group):
     _upload(api, group, player, PNG)
 
     assert api.delete(f"/api/groups/{group}").status_code == 204
+
+
+@pytest.mark.ratelimit
+def test_public_photos_have_a_limit_above_the_public_pages(api, rate_limits):
+    group = api.group(visibility="public")
+    slug = api.last_group["slug"]
+    player = api.player(group)
+
+    statuses = {api.client.get(f"/api/public/{slug}/players/{player}/photo").status_code
+                for _ in range(40)}
+
+    assert statuses == {404}
