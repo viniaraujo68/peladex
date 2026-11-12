@@ -27,6 +27,7 @@
 	import { createGroupView, replaceParams } from '$lib/groupView.svelte.js';
 	import { periodParam, periodQuery, periodUpdates } from '$lib/period.js';
 	import { groupShareLink } from '$lib/share.js';
+	import { ownerPhotoUrl } from '$lib/photo.js';
 
 	const groupId = $derived(/** @type {string} */ (page.params.id));
 
@@ -245,6 +246,7 @@
 				newHref={`/groups/${groupId}/matchdays/new`}
 				importHref={`/groups/${groupId}/matchdays/import`}
 				{playerHref}
+				photoUrl={(playerId, version) => ownerPhotoUrl(groupId, playerId, version)}
 				onEdit={(m) => goto(`/groups/${groupId}/matchdays/new?edit=${m.id}`)}
 				onDelete={deleteMatchday}
 			/>

@@ -54,6 +54,9 @@
  * @typedef {object} TeamMember
  * @property {number} player_id
  * @property {string} name
+ * @property {'goalkeeper'|'defense'|'midfield'|'attack'|'bench'} line
+ * @property {string|null} position
+ * @property {string|null} photo_version
  */
 
 /**

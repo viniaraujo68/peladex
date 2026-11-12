@@ -14,6 +14,7 @@
 	 *   newHref?: string,
 	 *   importHref?: string,
 	 *   playerHref?: (playerId: number) => string,
+	 *   photoUrl?: (playerId: number, version: string|null) => string|null,
 	 *   groupName?: string,
 	 *   shareLink?: string,
 	 *   onEdit?: (m: import('$lib/types.js').Matchday) => void,
@@ -27,6 +28,7 @@
 		newHref = '',
 		importHref = '',
 		playerHref,
+		photoUrl,
 		groupName = '',
 		shareLink = '',
 		onEdit,
@@ -272,6 +274,7 @@
 					{editable}
 					{showMismatch}
 					{playerHref}
+					{photoUrl}
 					{groupName}
 					{shareLink}
 					{onEdit}

@@ -3,10 +3,13 @@
 	import { formatMatchdayDate } from '$lib/format.svelte.js';
 	import { matchdayMessage } from '$lib/share.js';
 	import { t, teamName } from '$lib/i18n.svelte.js';
+	import { teamColor } from '$lib/teamColor.js';
 	import { getTracking } from '$lib/tracking.svelte.js';
 	import Icon from './Icon.svelte';
 	import MatchRow from './MatchRow.svelte';
+	import Pitch from './Pitch.svelte';
 	import StandingsTable from './StandingsTable.svelte';
+	import TeamCrest from './TeamCrest.svelte';
 
 	const tracking = getTracking();
 
@@ -17,6 +20,7 @@
 	 *   open?: boolean,
 	 *   showMismatch?: boolean,
 	 *   playerHref?: (playerId: number) => string,
+	 *   photoUrl?: (playerId: number, version: string|null) => string|null,
 	 *   groupName?: string,
 	 *   shareLink?: string,
 	 *   onEdit?: (m: import('$lib/types.js').Matchday) => void,
@@ -29,6 +33,7 @@
 		open = false,
 		showMismatch = true,
 		playerHref,
+		photoUrl,
 		groupName = '',
 		shareLink = '',
 		onEdit,
@@ -55,6 +60,17 @@
 	const teamColors = $derived(
 		new Map(matchday.standings.map((s) => [s.team_id, s.color ?? '']))
 	);
+
+	/** @param {import('$lib/types.js').Standing} row */
+	const pitchPlayers = (row) =>
+		row.members.map((member) => ({
+			id: member.player_id,
+			name: member.name,
+			line: member.line,
+			position: member.position,
+			photoUrl: photoUrl?.(member.player_id, member.photo_version) ?? null,
+			href: playerHref?.(member.player_id)
+		}));
 
 	async function copyAsText() {
 		const text = matchdayMessage(matchday, {
@@ -211,8 +227,19 @@
 			<StandingsTable
 				standings={matchday.standings}
 				championTeamId={matchday.champion_team_id}
-				{playerHref}
 			/>
+
+			<div class="lineups">
+				{#each matchday.standings as row (row.team_id)}
+					<section class="lineup">
+						<h4 class="lineup-team">
+							<TeamCrest name={teamName(row.name)} color={row.color} class="size-4 shrink-0" />
+							{teamName(row.name)}
+						</h4>
+						<Pitch players={pitchPlayers(row)} color={teamColor(row.name, row.color)} />
+					</section>
+				{/each}
+			</div>
 
 			<div class="matches">
 				{#each matchday.matches as match (match.id)}
@@ -339,6 +366,23 @@
 		flex-direction: column;
 		gap: 16px;
 		margin-top: 12px;
+	}
+	.lineups {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+		gap: 16px;
+	}
+	.lineup {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.lineup-team {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		font-size: 0.86rem;
+		font-weight: 700;
 	}
 	.matches {
 		display: flex;

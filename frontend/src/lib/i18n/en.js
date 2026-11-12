@@ -677,6 +677,7 @@ export default {
 	'metric.matches': 'Most matches',
 	'metric.matchesGroup': 'Matches',
 	'streaks.back': '← All streaks',
+	'pitch.bench': 'Bench',
 	'day.showDetails': 'See table, lineups and matches',
 	'day.hideDetails': 'Hide table, lineups and matches',
 	'settings.renamePlayer': 'Rename {name}',
