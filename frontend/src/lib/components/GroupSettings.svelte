@@ -49,7 +49,7 @@
 	let editingName = $state('');
 	let newVenue = $state('');
 	let loading = $state(true);
-	let positionCodes = $state(/** @type {string[]} */ ([]));
+	let positions = $state(/** @type {import('$lib/types.js').Position[]} */ ([]));
 	let profileModal = $state(/** @type {PlayerProfileModal|undefined} */ (undefined));
 
 	const shareUrl = $derived(groupShareLink(page.url.origin, group));
@@ -77,7 +77,7 @@
 	async function load() {
 		loading = true;
 		try {
-			[players, venues, positionCodes] = await Promise.all([
+			[players, venues, positions] = await Promise.all([
 				get(`/groups/${group.id}/players`),
 				get(`/groups/${group.id}/venues`),
 				get(`/groups/${group.id}/positions`)
@@ -487,7 +487,7 @@
 	<PlayerProfileModal
 		bind:this={profileModal}
 		groupId={group.id}
-		{positionCodes}
+		{positions}
 		onsaved={profileSaved}
 	/>
 

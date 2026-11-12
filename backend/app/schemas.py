@@ -13,7 +13,7 @@ from .parser import (
 )
 
 MAX_SCORE = 99
-MAX_PLAYER_POSITIONS = 6
+MAX_PLAYER_POSITIONS = 11
 MIN_BIRTH_DATE = date(1900, 1, 1)
 MAX_PASSWORD_LENGTH = 200
 MAX_DESCRIPTION_LENGTH = 500
@@ -99,6 +99,11 @@ class PlayerOut(BaseModel):
     age: int | None = None
     positions: list[str] = []
     photo_version: str | None = None
+
+
+class PositionOut(BaseModel):
+    code: str
+    line: str
 
 
 class PhotoIn(BaseModel):

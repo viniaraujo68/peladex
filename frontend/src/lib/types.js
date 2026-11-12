@@ -42,6 +42,12 @@
  */
 
 /**
+ * @typedef {object} Position
+ * @property {string} code
+ * @property {'goalkeeper'|'defense'|'midfield'|'attack'} line
+ */
+
+/**
  * @typedef {object} TeamMember
  * @property {number} player_id
  * @property {string} name

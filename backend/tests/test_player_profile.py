@@ -14,11 +14,21 @@ def _patch(api, group_id: int, player_id: int, **body):
     return api.patch(f"/api/groups/{group_id}/players/{player_id}", json=body)
 
 
-def test_positions_come_in_display_order(api, group):
+def test_positions_come_in_display_order_with_their_line(api, group):
     r = api.get(f"/api/groups/{group}/positions")
     assert r.status_code == 200
-    assert r.json() == [
-        "goalkeeper", "center_back", "full_back", "defensive_midfielder", "midfielder", "forward",
+    assert [(p["code"], p["line"]) for p in r.json()] == [
+        ("goalkeeper", "goalkeeper"),
+        ("left_back", "defense"),
+        ("center_back", "defense"),
+        ("right_back", "defense"),
+        ("left_midfielder", "midfield"),
+        ("midfielder", "midfield"),
+        ("right_midfielder", "midfield"),
+        ("defensive_midfielder", "midfield"),
+        ("left_winger", "attack"),
+        ("forward", "attack"),
+        ("right_winger", "attack"),
     ]
 
 

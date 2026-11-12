@@ -64,6 +64,7 @@ class Player(SQLModel, table=True):
 class Position(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     code: str = Field(unique=True)
+    line: str
     sort_index: int
 
 
