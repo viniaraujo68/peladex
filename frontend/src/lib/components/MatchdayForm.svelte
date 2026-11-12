@@ -915,20 +915,6 @@
 					autocapitalize="none"
 					autocomplete="off"
 				/>
-				{#if freePresets.length}
-					<div class="chips" role="group" aria-label={t('day.teamPresets')}>
-						{#each freePresets as preset (preset)}
-							<button
-								type="button"
-								class="pchip"
-								onclick={() => (teams[activeTeam].name = preset)}
-							>
-								<TeamCrest name={preset} />
-								{preset}
-							</button>
-						{/each}
-					</div>
-				{/if}
 			</div>
 
 			<div class="block">
