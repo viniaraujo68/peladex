@@ -1,5 +1,6 @@
 from datetime import date, datetime, timezone
 
+from sqlalchemy import Column, LargeBinary
 from sqlmodel import Field, Relationship, SQLModel, UniqueConstraint
 
 
@@ -72,6 +73,14 @@ class PlayerPosition(SQLModel, table=True):
     player_id: int = Field(foreign_key="player.id", primary_key=True)
     position_id: int = Field(foreign_key="position.id", primary_key=True)
     rank: int
+
+
+class PlayerPhoto(SQLModel, table=True):
+    __tablename__ = "player_photo"
+    player_id: int = Field(foreign_key="player.id", primary_key=True)
+    content: bytes = Field(sa_column=Column(LargeBinary, nullable=False))
+    content_type: str
+    updated_at: datetime = Field(default_factory=utcnow)
 
 
 class Venue(SQLModel, table=True):

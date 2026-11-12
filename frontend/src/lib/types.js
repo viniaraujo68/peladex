@@ -38,6 +38,7 @@
  * @property {string|null} birth_date
  * @property {number|null} age
  * @property {string[]} positions
+ * @property {string|null} photo_version
  */
 
 /**
@@ -379,6 +380,7 @@
  * @property {string} name
  * @property {number|null} age
  * @property {string[]} positions
+ * @property {string|null} photo_version
  * @property {Days} days
  * @property {PlayerRow} summary
  * @property {PlayerMatchdayRow[]} history

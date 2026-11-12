@@ -1,8 +1,9 @@
 <script>
-	import { Modal } from '@viniaraujo68/plinth/components';
+	import { Avatar, Modal } from '@viniaraujo68/plinth/components';
 	import { toast } from '@viniaraujo68/plinth/toast';
-	import { patch, errorMessage } from '$lib/http.js';
+	import { del, patch, put, errorMessage } from '$lib/http.js';
 	import { t } from '$lib/i18n.svelte.js';
+	import { ownerPhotoUrl, shrinkPhoto } from '$lib/photo.js';
 
 	/**
 	 * @type {{
@@ -18,7 +19,10 @@
 	let birthDate = $state('');
 	let positions = $state(/** @type {string[]} */ ([]));
 	let saving = $state(false);
+	let photoBusy = $state(false);
 	let error = $state('');
+
+	const photoUrl = $derived(player ? ownerPhotoUrl(groupId, player.id, player.photo_version) : null);
 
 	const today = new Date().toLocaleDateString('en-CA');
 
@@ -36,6 +40,53 @@
 		positions = positions.includes(code)
 			? positions.filter((c) => c !== code)
 			: [...positions, code];
+	}
+
+	/** @param {import('$lib/types.js').Player} updated */
+	function photoChanged(updated) {
+		player = updated;
+		onsaved(updated);
+	}
+
+	/** @param {Event & { currentTarget: HTMLInputElement }} event */
+	async function choosePhoto(event) {
+		const input = event.currentTarget;
+		const file = input.files?.[0];
+		input.value = '';
+		if (!file || !player) return;
+		photoBusy = true;
+		error = '';
+		try {
+			let content;
+			try {
+				content = await shrinkPhoto(file);
+			} catch {
+				error = t('settings.photoUnreadable');
+				return;
+			}
+			const updated = await put(`/groups/${groupId}/players/${player.id}/photo`, { content });
+			toast.success(t('toast.photoSaved', { name: updated.name }));
+			photoChanged(updated);
+		} catch (e) {
+			error = errorMessage(e);
+		} finally {
+			photoBusy = false;
+		}
+	}
+
+	async function removePhoto() {
+		if (!player) return;
+		photoBusy = true;
+		error = '';
+		try {
+			const updated = await del(`/groups/${groupId}/players/${player.id}/photo`);
+			toast.success(t('toast.photoRemoved', { name: updated.name }));
+			photoChanged(updated);
+		} catch (e) {
+			error = errorMessage(e);
+		} finally {
+			photoBusy = false;
+		}
 	}
 
 	/** @param {SubmitEvent} event */
@@ -68,6 +119,33 @@
 >
 	<form id="player-profile" class="flex flex-col gap-5" onsubmit={save}>
 		{#if error}<div class="alert alert-soft alert-error">{error}</div>{/if}
+		{#if player}
+			<div class="photo">
+				<Avatar name={player.name} src={photoUrl} size="4rem" />
+				<div class="flex flex-wrap gap-2">
+					<label class="btn btn-sm" class:btn-disabled={photoBusy}>
+						{player.photo_version ? t('settings.changePhoto') : t('settings.choosePhoto')}
+						<input
+							type="file"
+							accept="image/*"
+							class="sr-only"
+							disabled={photoBusy}
+							onchange={choosePhoto}
+						/>
+					</label>
+					{#if player.photo_version}
+						<button
+							type="button"
+							class="btn btn-ghost btn-sm"
+							disabled={photoBusy}
+							onclick={removePhoto}
+						>
+							{t('settings.removePhoto')}
+						</button>
+					{/if}
+				</div>
+			</div>
+		{/if}
 		<div class="flex flex-col gap-1.5">
 			<label class="text-xs font-medium text-base-content/80" for="p-birth">
 				{t('settings.birthDate')}
@@ -111,6 +189,11 @@
 </Modal>
 
 <style>
+	.photo {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+	}
 	.positions {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
