@@ -292,8 +292,12 @@ externa `data`. É lá que o usuário `peladex` e o banco dele são criados, e o
 `PELADEX_DB_PASSWORD` do `.env` daqui precisa ser a mesma senha de lá: o compose monta o
 `PELADEX_DATABASE_URL` do backend com ela.
 
+O repositório é privado: a VPS clona por SSH com a chave do usuário `vinicius`
+(`~/.ssh/id_ed25519`, cadastrada na conta do GitHub), e o checkout em `/opt/peladex` é dele,
+então `git pull` e `docker compose` rodam sem `sudo`.
+
 ```bash
-git clone https://github.com/viniaraujo68/peladex.git /opt/peladex
+git clone git@github.com:viniaraujo68/peladex.git /opt/peladex
 cd /opt/peladex
 cp .env.example .env   # preencha PELADEX_DOMAIN e PELADEX_DB_PASSWORD
 docker compose up -d --build
@@ -331,7 +335,7 @@ O backup do Postgres é feito fora deste repositório.
 ### Atualizando
 
 ```bash
-cd ~/peladex && git pull && docker compose up -d --build
+cd /opt/peladex && git pull && docker compose up -d --build
 ```
 
 As migrations pendentes rodam no startup. Tire um backup antes de subir uma versão que
