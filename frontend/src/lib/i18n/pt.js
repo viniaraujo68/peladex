@@ -675,6 +675,7 @@ export default {
 	'metric.matches': 'Mais jogos',
 	'metric.matchesGroup': 'Jogos',
 	'streaks.back': '← Todas as sequências',
+	'pitch.bench': 'Banco',
 	'day.showDetails': 'Ver tabela, escalações e jogos',
 	'day.hideDetails': 'Esconder tabela, escalações e jogos',
 	'settings.renamePlayer': 'Renomear {name}',

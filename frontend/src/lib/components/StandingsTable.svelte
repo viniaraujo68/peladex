@@ -8,11 +8,10 @@
 	 * @type {{
 	 *   standings: import('$lib/types.js').Standing[],
 	 *   championTeamId?: number|null,
-	 *   compact?: boolean,
-	 *   playerHref?: (playerId: number) => string
+	 *   compact?: boolean
 	 * }}
 	 */
-	let { standings, championTeamId = null, compact = false, playerHref } = $props();
+	let { standings, championTeamId = null, compact = false } = $props();
 </script>
 
 <div class="standings">
@@ -62,25 +61,6 @@
 			</tbody>
 		</table>
 	</div>
-
-	{#if !compact}
-		<div class="lineups">
-			{#each standings as row (row.team_id)}
-				<div class="lineup">
-					<span class="lineup-team">{teamName(row.name)}</span>
-					<span class="lineup-names">
-						{#each row.members as member, i (member.player_id)}
-							{#if playerHref}
-								<a class="pl" href={playerHref(member.player_id)}>{member.name}</a>
-							{:else}
-								<span class="pl">{member.name}</span>
-							{/if}{#if i < row.members.length - 1}<span class="sep">·</span><wbr />{/if}
-						{/each}
-					</span>
-				</div>
-			{/each}
-		</div>
-	{/if}
 </div>
 
 <style>
@@ -112,35 +92,5 @@
 	}
 	tr.champion {
 		background: color-mix(in oklch, var(--color-primary) 9%, transparent);
-	}
-	.lineups {
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-		margin-top: 14px;
-		padding-top: 12px;
-		border-top: 1px solid color-mix(in oklch, var(--color-base-content) 10%, transparent);
-	}
-	.lineup {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px 8px;
-		font-size: 0.8rem;
-		line-height: 1.5;
-	}
-	.lineup-team {
-		font-weight: 700;
-		min-width: 5.5rem;
-	}
-	.lineup-names {
-		color: color-mix(in oklch, var(--color-base-content) 78%, transparent);
-	}
-	.sep {
-		margin: 0 4px;
-		opacity: 0.45;
-	}
-	a.pl:hover {
-		color: var(--ink-primary);
-		text-decoration: underline;
 	}
 </style>

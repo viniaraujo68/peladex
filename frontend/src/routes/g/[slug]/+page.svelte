@@ -1,6 +1,7 @@
 <script>
 	import { periodParam, periodQuery, periodUpdates } from '$lib/period.js';
 	import { publicErrorMessage } from '$lib/publicApi.js';
+	import { publicPhotoUrl } from '$lib/photo.js';
 	import { page } from '$app/state';
 	import { get } from '$lib/http.js';
 	import { t } from '$lib/i18n.svelte.js';
@@ -188,6 +189,7 @@
 				matchdays={group.matchdays}
 				showMismatch={false}
 				{playerHref}
+				photoUrl={(playerId, version) => publicPhotoUrl(slug, playerId, version, token)}
 				groupName={group.name}
 				shareLink={`${shareUrl}${token ? `?t=${encodeURIComponent(token)}` : ''}`}
 			/>
