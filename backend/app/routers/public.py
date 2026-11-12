@@ -30,7 +30,8 @@ def get_public_group(request: Request, slug: str, t: str | None = None,
                      day_type: schemas.DayType | None = None,
                      db: DBSession = Depends(get_session)):
     group = visible_group(db, slug, t)
-    names = services.player_names(db, group.id)
+    players_roster = services.roster(db, group.id)
+    names = players_roster.names
     venues = services.venue_names(db, group.id)
     matchdays = services.active_matchdays(db, group.id)
     in_period = [
@@ -50,7 +51,10 @@ def get_public_group(request: Request, slug: str, t: str | None = None,
         evolution=services.compute_evolution(
             db, group, day_type=day_type, matchdays=in_period, names=names
         ),
-        matchdays=[services.serialize_matchday(db, m, group, names, venues) for m in newest_first],
+        matchdays=[
+            services.serialize_matchday(db, m, group, players_roster, venues)
+            for m in newest_first
+        ],
     )
 
 

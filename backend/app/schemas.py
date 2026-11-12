@@ -14,12 +14,14 @@ from .parser import (
 
 MAX_SCORE = 99
 MAX_PLAYER_POSITIONS = 11
+MAX_LINE_SLOTS = 10
 MIN_BIRTH_DATE = date(1900, 1, 1)
 MAX_PASSWORD_LENGTH = 200
 MAX_DESCRIPTION_LENGTH = 500
 TEAM_COLOR_PATTERN = r"^(#[0-9a-fA-F]{6})?$"
 
 StandingsOrder = Literal["points", "win_rate"]
+PitchLine = Literal["goalkeeper", "defense", "midfield", "attack", "bench"]
 
 
 class Credentials(BaseModel):
@@ -53,6 +55,9 @@ class GroupUpdate(BaseModel):
     track_scorers: bool | None = None
     track_assists: bool | None = None
     standings_order: StandingsOrder | None = None
+    defense_slots: int | None = Field(default=None, ge=0, le=MAX_LINE_SLOTS)
+    midfield_slots: int | None = Field(default=None, ge=0, le=MAX_LINE_SLOTS)
+    attack_slots: int | None = Field(default=None, ge=0, le=MAX_LINE_SLOTS)
     default_venue_id: int | None = None
 
 
@@ -69,6 +74,9 @@ class GroupOut(BaseModel):
     track_scorers: bool = True
     track_assists: bool = False
     standings_order: StandingsOrder = "points"
+    defense_slots: int = 3
+    midfield_slots: int = 3
+    attack_slots: int = 1
     default_venue_id: int | None = None
     default_venue_name: str | None = None
     matchday_count: int = 0
@@ -191,6 +199,9 @@ class MatchOut(BaseModel):
 class TeamMemberOut(BaseModel):
     player_id: int
     name: str
+    line: PitchLine
+    position: str | None = None
+    photo_version: str | None = None
 
 
 class TeamStandingOut(BaseModel):

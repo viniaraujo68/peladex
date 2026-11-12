@@ -32,11 +32,11 @@ def find_by_date(db: DBSession, group_id: int, day: date_type) -> models.Matchda
 def list_matchdays(group_id: int, _: models.User = Depends(require_owner),
                    db: DBSession = Depends(get_session)):
     group = load_group(db, group_id)
-    names = services.player_names(db, group_id)
+    players_roster = services.roster(db, group_id)
     venues = services.venue_names(db, group_id)
     matchdays = services.active_matchdays(db, group_id)
     matchdays.sort(key=lambda m: (m.date, m.id), reverse=True)
-    return [services.serialize_matchday(db, m, group, names, venues) for m in matchdays]
+    return [services.serialize_matchday(db, m, group, players_roster, venues) for m in matchdays]
 
 
 @router.post("/matchdays", response_model=schemas.MatchdayOut, status_code=201)

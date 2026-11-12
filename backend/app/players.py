@@ -26,6 +26,10 @@ def positions(db: DBSession) -> list[schemas.PositionOut]:
     return [schemas.PositionOut(code=row.code, line=row.line) for row in rows]
 
 
+def position_lines(db: DBSession) -> dict[str, str]:
+    return dict(db.exec(select(models.Position.code, models.Position.line)).all())
+
+
 def positions_by_player(db: DBSession, player_ids: Iterable[int]) -> dict[int, list[str]]:
     rows = db.exec(
         select(models.PlayerPosition.player_id, models.Position.code)

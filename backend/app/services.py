@@ -10,7 +10,7 @@ from sqlalchemy.orm import selectinload
 from sqlmodel import Session as DBSession
 from sqlmodel import func, select
 
-from . import models, parser, players, schemas
+from . import lineup, models, parser, players, schemas
 from .security import new_token
 
 MIN_PAIR_DAYS = 3
@@ -42,6 +42,39 @@ def unique_slug(db: DBSession, name: str, group_id: int | None = None) -> str:
 def player_names(db: DBSession, group_id: int) -> dict[int, str]:
     rows = db.exec(select(models.Player).where(models.Player.group_id == group_id)).all()
     return {p.id: p.name for p in rows}
+
+
+class Roster(NamedTuple):
+    names: dict[int, str]
+    preferences: dict[int, list[str]]
+    photos: dict[int, str]
+    lines: dict[str, str]
+
+
+def roster(db: DBSession, group_id: int) -> Roster:
+    names = player_names(db, group_id)
+    return Roster(
+        names=names,
+        preferences=players.positions_by_player(db, names),
+        photos=players.photo_versions(db, names),
+        lines=players.position_lines(db),
+    )
+
+
+def team_members(team: models.Team, group: models.Group,
+                 roster: Roster) -> list[schemas.TeamMemberOut]:
+    member_ids = [member.player_id for member in team.members]
+    placements = lineup.place_team(team.id, member_ids, roster.preferences, roster.lines, group)
+    return [
+        schemas.TeamMemberOut(
+            player_id=player_id,
+            name=roster.names.get(player_id, "?"),
+            line=placements[player_id].line,
+            position=placements[player_id].position,
+            photo_version=roster.photos.get(player_id),
+        )
+        for player_id in sorted(member_ids, key=lambda pid: roster.names.get(pid, ""))
+    ]
 
 
 def venue_names(db: DBSession, group_id: int) -> dict[int, str]:
@@ -256,11 +289,12 @@ def serialize_matchday(
     db: DBSession,
     matchday: models.Matchday,
     group: models.Group,
-    names: dict[int, str] | None = None,
+    players_roster: Roster | None = None,
     venues: dict[int, str] | None = None,
 ) -> schemas.MatchdayOut:
-    if names is None:
-        names = player_names(db, matchday.group_id)
+    if players_roster is None:
+        players_roster = roster(db, matchday.group_id)
+    names = players_roster.names
     if venues is None:
         venues = venue_names(db, matchday.group_id)
 
@@ -282,10 +316,7 @@ def serialize_matchday(
             goal_diff=row["goal_diff"],
             points=row["points"],
             win_rate=row["win_rate"],
-            members=[
-                schemas.TeamMemberOut(player_id=m.player_id, name=names.get(m.player_id, "?"))
-                for m in sorted(row["team"].members, key=lambda m: names.get(m.player_id, ""))
-            ],
+            members=team_members(row["team"], group, players_roster),
         )
         for row in order
     ]
