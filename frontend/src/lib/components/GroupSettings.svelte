@@ -38,6 +38,12 @@
 	// svelte-ignore state_referenced_locally
 	let standingsOrder = $state(group.standings_order);
 	// svelte-ignore state_referenced_locally
+	let defenseSlots = $state(group.defense_slots);
+	// svelte-ignore state_referenced_locally
+	let midfieldSlots = $state(group.midfield_slots);
+	// svelte-ignore state_referenced_locally
+	let attackSlots = $state(group.attack_slots);
+	// svelte-ignore state_referenced_locally
 	let defaultVenueId = $state(String(group.default_venue_id ?? ''));
 	let saving = $state(false);
 	let error = $state('');
@@ -64,6 +70,9 @@
 			trackScorers !== group.track_scorers ||
 			trackAssists !== group.track_assists ||
 			standingsOrder !== group.standings_order ||
+			defenseSlots !== group.defense_slots ||
+			midfieldSlots !== group.midfield_slots ||
+			attackSlots !== group.attack_slots ||
 			defaultVenueId !== String(group.default_venue_id ?? '')
 	);
 
@@ -103,6 +112,9 @@
 				track_scorers: trackScorers,
 				track_assists: trackAssists && trackScorers,
 				standings_order: standingsOrder,
+				defense_slots: defenseSlots,
+				midfield_slots: midfieldSlots,
+				attack_slots: attackSlots,
 				default_venue_id: defaultVenueId ? Number(defaultVenueId) : null
 			});
 			toast.success(t('toast.settingsSaved'));
@@ -326,6 +338,27 @@
 				</label>
 			</div>
 			<p class="hint">{t('settings.pointsHint')}</p>
+		</div>
+
+		<div class="block">
+			<span class="blabel">{t('settings.lineSlots')}</span>
+			<div class="points">
+				<label class="pt">
+					<span>{t('settings.defenseSlots')}</span>
+					<input class="input input-sm" type="number" min="0" max="10" bind:value={defenseSlots} />
+				</label>
+				<label class="pt">
+					<span>{t('settings.midfieldSlots')}</span>
+					<input class="input input-sm" type="number" min="0" max="10" bind:value={midfieldSlots} />
+				</label>
+				<label class="pt">
+					<span>{t('settings.attackSlots')}</span>
+					<input class="input input-sm" type="number" min="0" max="10" bind:value={attackSlots} />
+				</label>
+			</div>
+			<p class="hint">
+				{t('settings.lineSlotsHint', { count: defenseSlots + midfieldSlots + attackSlots })}
+			</p>
 		</div>
 
 		<div class="block">
