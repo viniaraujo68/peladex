@@ -14,6 +14,8 @@
 	 *   newHref?: string,
 	 *   importHref?: string,
 	 *   playerHref?: (playerId: number) => string,
+	 *   groupName?: string,
+	 *   shareLink?: string,
 	 *   onEdit?: (m: import('$lib/types.js').Matchday) => void,
 	 *   onDelete?: (m: import('$lib/types.js').Matchday) => void
 	 * }}
@@ -25,6 +27,8 @@
 		newHref = '',
 		importHref = '',
 		playerHref,
+		groupName = '',
+		shareLink = '',
 		onEdit,
 		onDelete
 	} = $props();
@@ -268,6 +272,8 @@
 					{editable}
 					{showMismatch}
 					{playerHref}
+					{groupName}
+					{shareLink}
 					{onEdit}
 					{onDelete}
 					open={index === 0}

@@ -184,7 +184,13 @@
 				{/if}
 			</div>
 		{:else if view.tab === 'matchdays'}
-			<MatchdaysList matchdays={group.matchdays} showMismatch={false} {playerHref} />
+			<MatchdaysList
+				matchdays={group.matchdays}
+				showMismatch={false}
+				{playerHref}
+				groupName={group.name}
+				shareLink={`${shareUrl}${token ? `?t=${encodeURIComponent(token)}` : ''}`}
+			/>
 		{/if}
 	</div>
 {/if}

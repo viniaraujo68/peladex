@@ -26,6 +26,7 @@
 	import { dayTypeParam, dayTypeQuery, withDayType, setDayTypeContext } from '$lib/dayType.js';
 	import { createGroupView, replaceParams } from '$lib/groupView.svelte.js';
 	import { periodParam, periodQuery, periodUpdates } from '$lib/period.js';
+	import { groupShareLink } from '$lib/share.js';
 
 	const groupId = $derived(/** @type {string} */ (page.params.id));
 
@@ -239,6 +240,8 @@
 				{matchdays}
 				editable
 				showMismatch={showMismatchBadge}
+				groupName={group.name}
+				shareLink={groupShareLink(page.url.origin, group)}
 				newHref={`/groups/${groupId}/matchdays/new`}
 				importHref={`/groups/${groupId}/matchdays/import`}
 				{playerHref}

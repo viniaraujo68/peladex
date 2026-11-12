@@ -1,5 +1,7 @@
 <script>
+	import { toast } from '@viniaraujo68/plinth/toast';
 	import { formatMatchdayDate } from '$lib/format.svelte.js';
+	import { matchdayMessage } from '$lib/share.js';
 	import { t, teamName } from '$lib/i18n.svelte.js';
 	import { getTracking } from '$lib/tracking.svelte.js';
 	import Icon from './Icon.svelte';
@@ -15,6 +17,8 @@
 	 *   open?: boolean,
 	 *   showMismatch?: boolean,
 	 *   playerHref?: (playerId: number) => string,
+	 *   groupName?: string,
+	 *   shareLink?: string,
 	 *   onEdit?: (m: import('$lib/types.js').Matchday) => void,
 	 *   onDelete?: (m: import('$lib/types.js').Matchday) => void
 	 * }}
@@ -25,6 +29,8 @@
 		open = false,
 		showMismatch = true,
 		playerHref,
+		groupName = '',
+		shareLink = '',
 		onEdit,
 		onDelete
 	} = $props();
@@ -49,6 +55,21 @@
 	const teamColors = $derived(
 		new Map(matchday.standings.map((s) => [s.team_id, s.color ?? '']))
 	);
+
+	async function copyAsText() {
+		const text = matchdayMessage(matchday, {
+			groupName,
+			link: shareLink,
+			trackScorers: tracking.trackScorers,
+			trackAssists: tracking.trackAssists
+		});
+		try {
+			await navigator.clipboard.writeText(text);
+			toast.success(t('share.copied'));
+		} catch {
+			toast.error(t('toast.copyFailed'));
+		}
+	}
 
 	/**
 	 * @param {import('$lib/types.js').Match} match
@@ -100,8 +121,16 @@
 				{/if}
 			</div>
 		</div>
-		{#if editable}
-			<div class="actions">
+		<div class="actions">
+			<button
+				class="btn btn-ghost btn-sm btn-square hit-44"
+				aria-label={t('share.copy')}
+				title={t('share.copy')}
+				onclick={copyAsText}
+			>
+				<Icon name="copy" class="size-4" />
+			</button>
+			{#if editable}
 				<button
 					class="btn btn-ghost btn-sm btn-square hit-44"
 					aria-label={t('common.edit')}
@@ -116,8 +145,8 @@
 				>
 					<Icon name="close" class="size-4" />
 				</button>
-			</div>
-		{/if}
+			{/if}
+		</div>
 	</header>
 
 	<div class="highlights">
