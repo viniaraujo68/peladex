@@ -2,6 +2,7 @@ import math
 import re
 from collections import defaultdict
 from collections.abc import Iterable
+from datetime import date
 from itertools import groupby
 from typing import NamedTuple
 
@@ -9,7 +10,7 @@ from sqlalchemy.orm import selectinload
 from sqlmodel import Session as DBSession
 from sqlmodel import func, select
 
-from . import models, parser, schemas
+from . import models, parser, players, schemas
 from .security import new_token
 
 MIN_PAIR_DAYS = 3
@@ -836,6 +837,8 @@ def compute_player_detail(db: DBSession, group: models.Group, player_id: int,
     return schemas.PlayerDetailOut(
         player_id=player_id,
         name=player.name,
+        age=players.age_on(player.birth_date, date.today()),
+        positions=players.positions_by_player(db, [player_id]).get(player_id, []),
         days=days,
         summary=summary,
         history=rows,

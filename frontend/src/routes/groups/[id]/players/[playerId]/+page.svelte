@@ -96,7 +96,12 @@
 	{:else if error}
 		<div class="alert alert-soft alert-error">{error}</div>
 	{:else if detail && evolution}
-		<PlayerTitle name={detail.name} playersHref={tabHref('players')} />
+		<PlayerTitle
+			name={detail.name}
+			age={detail.age}
+			positions={detail.positions}
+			playersHref={tabHref('players')}
+		/>
 		<div class="mb-4">
 			<DayTypeFilter days={detail.days} onchange={(value) => replaceParams({ day_type: value })} />
 		</div>

@@ -483,9 +483,7 @@
 		addingPlayer = true;
 		try {
 			const created = await post(`/groups/${groupId}/players`, { name });
-			players = [...players, { id: created.id, name: created.name, active: true }].sort((a, b) =>
-				a.name.localeCompare(b.name, localeTag())
-			);
+			players = [...players, created].sort((a, b) => a.name.localeCompare(b.name, localeTag()));
 			query = '';
 			if (!assigned.has(created.id)) togglePlayer(created.id);
 		} catch (e) {

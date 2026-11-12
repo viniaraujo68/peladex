@@ -13,6 +13,8 @@ from .parser import (
 )
 
 MAX_SCORE = 99
+MAX_PLAYER_POSITIONS = 6
+MIN_BIRTH_DATE = date(1900, 1, 1)
 MAX_PASSWORD_LENGTH = 200
 MAX_DESCRIPTION_LENGTH = 500
 TEAM_COLOR_PATTERN = r"^(#[0-9a-fA-F]{6})?$"
@@ -93,16 +95,35 @@ class PlayerOut(BaseModel):
     id: int
     name: str
     active: bool
+    birth_date: date | None = None
+    age: int | None = None
+    positions: list[str] = []
 
 
 class PlayerUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=MAX_NAME_LENGTH)
     active: bool | None = None
+    birth_date: date | None = None
+    positions: list[str] | None = Field(default=None, max_length=MAX_PLAYER_POSITIONS)
 
     @field_validator("name")
     @classmethod
     def normalize_name(cls, value: str | None) -> str | None:
         return display_name(value) if value is not None else None
+
+    @field_validator("birth_date")
+    @classmethod
+    def plausible_birth_date(cls, value: date | None) -> date | None:
+        if value is not None and not (MIN_BIRTH_DATE <= value <= date.today()):
+            raise ValueError("birth date out of range")
+        return value
+
+    @field_validator("positions")
+    @classmethod
+    def distinct_positions(cls, value: list[str] | None) -> list[str] | None:
+        if value is not None and len(set(value)) != len(value):
+            raise ValueError("positions must not repeat")
+        return value
 
 
 class GoalIn(BaseModel):
@@ -438,6 +459,8 @@ class PlayerMatchdayRow(BaseModel):
 class PlayerDetailOut(BaseModel):
     player_id: int
     name: str
+    age: int | None = None
+    positions: list[str] = []
     days: DaysOut
     summary: PlayerRow
     history: list[PlayerMatchdayRow]

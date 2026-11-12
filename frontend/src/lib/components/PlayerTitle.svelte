@@ -1,20 +1,29 @@
 <script>
 	import { t } from '$lib/i18n.svelte.js';
+	import PlayerCard from './PlayerCard.svelte';
 
-	/** @type {{ name: string, playersHref: string }} */
-	let { name, playersHref } = $props();
+	/**
+	 * @type {{
+	 *   name: string,
+	 *   playersHref: string,
+	 *   age?: number|null,
+	 *   positions?: string[],
+	 *   photoUrl?: string|null
+	 * }}
+	 */
+	let { name, playersHref, age = null, positions = [], photoUrl = null } = $props();
 </script>
 
 <div class="title">
 	<a href={playersHref} class="crumb link-hover">{t('tab.players')} ›</a>
-	<h2 class="text-2xl font-semibold tracking-tight">{name}</h2>
+	<PlayerCard {name} {age} {positions} {photoUrl} />
 </div>
 
 <style>
 	.title {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
+		gap: 8px;
 		margin-bottom: 16px;
 	}
 	.crumb {
