@@ -126,7 +126,7 @@
 	closeLabel={t('common.close')}
 	class="max-w-[460px]"
 >
-	<form id="player-profile" class="flex flex-col gap-5" onsubmit={save}>
+	<form id="player-profile" class="flex flex-col gap-4" onsubmit={save}>
 		{#if error}<div class="alert alert-soft alert-error">{error}</div>{/if}
 		{#if player}
 			<div class="photo">
@@ -204,7 +204,7 @@
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 6px;
-		padding: 10px;
+		padding: 8px;
 		border-radius: var(--radius-box);
 		background: color-mix(in oklch, var(--color-primary) 7%, transparent);
 	}
