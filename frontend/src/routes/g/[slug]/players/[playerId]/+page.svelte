@@ -12,6 +12,7 @@
 	import { publicTabs } from '$lib/groupTabs.js';
 	import { dayTypeParam, dayTypeQuery, setDayTypeContext } from '$lib/dayType.js';
 	import { replaceParams } from '$lib/groupView.svelte.js';
+	import { publicPhotoUrl } from '$lib/photo.js';
 
 	/**
 	 * @type {{ data: {
@@ -88,6 +89,7 @@
 			name={detail.name}
 			age={detail.age}
 			positions={detail.positions}
+			photoUrl={publicPhotoUrl(slug, detail.player_id, detail.photo_version, token)}
 			playersHref={tabHref('players')}
 		/>
 		<div class="mb-4">

@@ -15,6 +15,7 @@
 	import { ownerTabs } from '$lib/groupTabs.js';
 	import { dayTypeParam, dayTypeQuery, withDayType, setDayTypeContext } from '$lib/dayType.js';
 	import { replaceParams } from '$lib/groupView.svelte.js';
+	import { ownerPhotoUrl } from '$lib/photo.js';
 
 	const groupId = $derived(/** @type {string} */ (page.params.id));
 	const playerId = $derived(/** @type {string} */ (page.params.playerId));
@@ -100,6 +101,7 @@
 			name={detail.name}
 			age={detail.age}
 			positions={detail.positions}
+			photoUrl={ownerPhotoUrl(groupId, detail.player_id, detail.photo_version)}
 			playersHref={tabHref('players')}
 		/>
 		<div class="mb-4">

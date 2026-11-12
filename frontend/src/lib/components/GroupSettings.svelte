@@ -7,6 +7,7 @@
 	import { del, get, patch, post, errorMessage } from '$lib/http.js';
 	import { localeTag, t } from '$lib/i18n.svelte.js';
 	import { groupShareLink } from '$lib/share.js';
+	import { ownerPhotoUrl } from '$lib/photo.js';
 	import Icon from './Icon.svelte';
 	import PlayerProfileModal from './PlayerProfileModal.svelte';
 
@@ -423,7 +424,11 @@
 								aria-label={t('settings.editProfile', { name: player.name })}
 								onclick={() => profileModal?.open(player)}
 							>
-								<Avatar name={player.name} size="1.375rem" />
+								<Avatar
+									name={player.name}
+									src={ownerPhotoUrl(group.id, player.id, player.photo_version)}
+									size="1.375rem"
+								/>
 								{player.name}
 							</button>
 							<button

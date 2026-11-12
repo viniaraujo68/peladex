@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlmodel import Session as DBSession
 from sqlmodel import select
 
-from .. import models, schemas, services
+from .. import models, players, schemas, services
 from ..config import settings
 from ..db import get_session
 from ..errors import api_error
@@ -68,6 +68,18 @@ def get_public_player(request: Request, slug: str, player_id: int, t: str | None
     if detail is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Jogador não encontrado")
     return detail
+
+
+@router.get("/{slug}/players/{player_id}/photo")
+@limiter.limit(settings.rate_limit_public)
+def get_public_photo(request: Request, slug: str, player_id: int, t: str | None = None,
+                     db: DBSession = Depends(get_session)):
+    group = visible_group(db, slug, t)
+    player = db.get(models.Player, player_id)
+    photo = db.get(models.PlayerPhoto, player_id) if player and player.group_id == group.id else None
+    if not photo:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Foto não encontrada")
+    return players.photo_response(photo, shared=group.visibility == "public")
 
 
 @router.get("/{slug}/pairs", response_model=schemas.PairLeaderboard)

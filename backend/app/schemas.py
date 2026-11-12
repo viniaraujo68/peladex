@@ -98,6 +98,11 @@ class PlayerOut(BaseModel):
     birth_date: date | None = None
     age: int | None = None
     positions: list[str] = []
+    photo_version: str | None = None
+
+
+class PhotoIn(BaseModel):
+    content: str
 
 
 class PlayerUpdate(BaseModel):
@@ -461,6 +466,7 @@ class PlayerDetailOut(BaseModel):
     name: str
     age: int | None = None
     positions: list[str] = []
+    photo_version: str | None = None
     days: DaysOut
     summary: PlayerRow
     history: list[PlayerMatchdayRow]

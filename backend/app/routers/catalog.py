@@ -20,9 +20,11 @@ def list_players(group_id: int, _: models.User = Depends(require_owner),
         .where(models.Player.group_id == group_id)
         .order_by(models.Player.name)
     ).all()
-    positions = players.positions_by_player(db, [p.id for p in rows])
+    ids = [p.id for p in rows]
+    positions = players.positions_by_player(db, ids)
+    photos = players.photo_versions(db, ids)
     today = date.today()
-    return [players.player_out(p, positions.get(p.id, []), today) for p in rows]
+    return [players.player_out(p, positions.get(p.id, []), photos.get(p.id), today) for p in rows]
 
 
 @router.get("/positions", response_model=list[str])
@@ -47,16 +49,14 @@ def create_player(group_id: int, body: schemas.PlayerCreate,
     db.add(player)
     db.commit()
     db.refresh(player)
-    return players.player_out(player, [], date.today())
+    return players.player_out(player, [], None, date.today())
 
 
 @router.patch("/players/{player_id}", response_model=schemas.PlayerOut)
 def update_player(group_id: int, player_id: int, body: schemas.PlayerUpdate,
                   _: models.User = Depends(require_owner),
                   db: DBSession = Depends(get_session)):
-    player = db.get(models.Player, player_id)
-    if not player or player.group_id != group_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Jogador não encontrado")
+    player = _group_player(db, group_id, player_id)
     data = body.model_dump(exclude_unset=True, exclude_none=True)
     if "name" in data:
         taken = db.exec(
@@ -79,16 +79,58 @@ def update_player(group_id: int, player_id: int, body: schemas.PlayerUpdate,
     db.add(player)
     db.commit()
     db.refresh(player)
-    positions = players.positions_by_player(db, [player_id]).get(player_id, [])
-    return players.player_out(player, positions, date.today())
+    return _player_out(db, player)
+
+
+def _player_out(db: DBSession, player: models.Player) -> schemas.PlayerOut:
+    positions = players.positions_by_player(db, [player.id]).get(player.id, [])
+    photo = players.photo_versions(db, [player.id]).get(player.id)
+    return players.player_out(player, positions, photo, date.today())
+
+
+def _group_player(db: DBSession, group_id: int, player_id: int) -> models.Player:
+    player = db.get(models.Player, player_id)
+    if not player or player.group_id != group_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Jogador não encontrado")
+    return player
+
+
+@router.put("/players/{player_id}/photo", response_model=schemas.PlayerOut)
+def upload_photo(group_id: int, player_id: int, body: schemas.PhotoIn,
+                 _: models.User = Depends(require_owner),
+                 db: DBSession = Depends(get_session)):
+    player = _group_player(db, group_id, player_id)
+    content, content_type = players.decode_photo(body.content)
+    players.save_photo(db, player_id, content, content_type)
+    db.commit()
+    return _player_out(db, player)
+
+
+@router.delete("/players/{player_id}/photo", response_model=schemas.PlayerOut)
+def delete_photo(group_id: int, player_id: int, _: models.User = Depends(require_owner),
+                 db: DBSession = Depends(get_session)):
+    player = _group_player(db, group_id, player_id)
+    photo = db.get(models.PlayerPhoto, player_id)
+    if photo:
+        db.delete(photo)
+        db.commit()
+    return _player_out(db, player)
+
+
+@router.get("/players/{player_id}/photo")
+def get_photo(group_id: int, player_id: int, _: models.User = Depends(require_owner),
+              db: DBSession = Depends(get_session)):
+    _group_player(db, group_id, player_id)
+    photo = db.get(models.PlayerPhoto, player_id)
+    if not photo:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Foto não encontrada")
+    return players.photo_response(photo, shared=False)
 
 
 @router.delete("/players/{player_id}", status_code=204)
 def delete_player(group_id: int, player_id: int, _: models.User = Depends(require_owner),
                   db: DBSession = Depends(get_session)):
-    player = db.get(models.Player, player_id)
-    if not player or player.group_id != group_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Jogador não encontrado")
+    player = _group_player(db, group_id, player_id)
     has_history = db.exec(
         select(models.TeamMember).where(models.TeamMember.player_id == player_id)
     ).first()
