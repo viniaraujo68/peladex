@@ -1,9 +1,8 @@
-import base64
 from collections import defaultdict
 from collections.abc import Iterable
 from datetime import date, datetime
 
-from fastapi import Response, status
+from fastapi import Request, Response, status
 from sqlalchemy import delete
 from sqlmodel import Session as DBSession
 from sqlmodel import select
@@ -12,7 +11,6 @@ from . import models, schemas
 from .errors import api_error
 
 MAX_PHOTO_BYTES = 200 * 1024
-MAX_PHOTO_BASE64 = (MAX_PHOTO_BYTES + 2) // 3 * 4
 PHOTO_MAX_AGE = 365 * 24 * 60 * 60
 
 
@@ -71,23 +69,18 @@ def sniff_image_type(content: bytes) -> str | None:
     return None
 
 
-def decode_photo(encoded: str) -> tuple[bytes, str]:
-    too_large = api_error(status.HTTP_413_CONTENT_TOO_LARGE, "photo_too_large",
-                          "A foto passa de 200 KB")
-    if len(encoded) > MAX_PHOTO_BASE64:
-        raise too_large
-    try:
-        content = base64.b64decode(encoded, validate=True)
-    except ValueError:
-        raise api_error(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_photo",
-                        "A foto não veio em base64") from None
-    if len(content) > MAX_PHOTO_BYTES:
-        raise too_large
-    content_type = sniff_image_type(content)
+async def read_photo(request: Request) -> tuple[bytes, str]:
+    content = bytearray()
+    async for chunk in request.stream():
+        content += chunk
+        if len(content) > MAX_PHOTO_BYTES:
+            raise api_error(status.HTTP_413_CONTENT_TOO_LARGE, "photo_too_large",
+                            "A foto passa de 200 KB")
+    content_type = sniff_image_type(bytes(content))
     if content_type is None:
         raise api_error(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "unsupported_photo_type",
                         "A foto precisa ser JPEG, PNG ou WebP")
-    return content, content_type
+    return bytes(content), content_type
 
 
 def save_photo(db: DBSession, player_id: int, content: bytes, content_type: str) -> None:

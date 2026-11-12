@@ -443,7 +443,6 @@ export default {
 	'apiError.unknown_position': 'Posição desconhecida.',
 	'apiError.photo_too_large': 'A foto passa de 200 KB.',
 	'apiError.unsupported_photo_type': 'A foto precisa ser JPEG, PNG ou WebP.',
-	'apiError.invalid_photo': 'Não deu para enviar essa foto.',
 	'apiError.venue_exists': 'Já existe um local com esse nome nesta pelada.',
 	'apiError.player_in_other_group': 'Esse jogador não pertence a esta pelada.',
 	'apiError.venue_in_other_group': 'Esse local não pertence a esta pelada.',

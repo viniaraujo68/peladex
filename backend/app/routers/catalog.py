@@ -96,11 +96,12 @@ def _group_player(db: DBSession, group_id: int, player_id: int) -> models.Player
 
 
 @router.put("/players/{player_id}/photo", response_model=schemas.PlayerOut)
-def upload_photo(group_id: int, player_id: int, body: schemas.PhotoIn,
+def upload_photo(group_id: int, player_id: int,
                  _: models.User = Depends(require_owner),
-                 db: DBSession = Depends(get_session)):
+                 db: DBSession = Depends(get_session),
+                 photo: tuple[bytes, str] = Depends(players.read_photo)):
     player = _group_player(db, group_id, player_id)
-    content, content_type = players.decode_photo(body.content)
+    content, content_type = photo
     players.save_photo(db, player_id, content, content_type)
     db.commit()
     return _player_out(db, player)

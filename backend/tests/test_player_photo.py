@@ -1,5 +1,3 @@
-import base64
-
 import pytest
 
 from app.players import MAX_PHOTO_BYTES
@@ -10,12 +8,9 @@ WEBP = b"RIFF\x00\x00\x00\x00WEBPVP8 " + b"\x00" * 64
 SVG = b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
 
 
-def _encoded(content: bytes) -> dict:
-    return {"content": base64.b64encode(content).decode()}
-
-
 def _upload(api, group_id: int, player_id: int, content: bytes):
-    return api.put(f"/api/groups/{group_id}/players/{player_id}/photo", json=_encoded(content))
+    return api.put(f"/api/groups/{group_id}/players/{player_id}/photo", content=content,
+                   headers={"Content-Type": "application/octet-stream"})
 
 
 @pytest.mark.parametrize("content,content_type", [
@@ -85,7 +80,7 @@ def test_a_photo_at_the_limit_is_accepted(api, group):
     assert r.status_code == 200, r.text
 
 
-@pytest.mark.parametrize("content", [SVG, b"GIF89a" + b"\x00" * 16, b"not an image"])
+@pytest.mark.parametrize("content", [SVG, b"GIF89a" + b"\x00" * 16, b"not an image", b""])
 def test_anything_but_jpeg_png_or_webp_is_refused(api, group, content):
     player = api.player(group)
 
@@ -95,13 +90,21 @@ def test_anything_but_jpeg_png_or_webp_is_refused(api, group, content):
     assert r.json()["detail"]["code"] == "unsupported_photo_type"
 
 
-def test_content_that_is_not_base64_is_refused(api, group):
+def test_the_declared_content_type_is_ignored_in_favour_of_the_bytes(api, group):
     player = api.player(group)
 
-    r = api.put(f"/api/groups/{group}/players/{player}/photo", json={"content": "não é base64!"})
+    r = api.put(f"/api/groups/{group}/players/{player}/photo", content=SVG,
+                headers={"Content-Type": "image/png"})
 
-    assert r.status_code == 422
-    assert r.json()["detail"]["code"] == "invalid_photo"
+    assert r.status_code == 415
+
+
+def test_a_stranger_is_refused_before_the_photo_is_read(api, other_api, group):
+    player = api.player(group)
+
+    r = _upload(other_api, group, player, PNG + b"\x00" * MAX_PHOTO_BYTES)
+
+    assert r.status_code == 403
 
 
 def test_only_the_owner_uploads_or_removes(api, other_api, group):

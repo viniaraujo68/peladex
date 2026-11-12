@@ -18,19 +18,9 @@ async function encode(canvas, quality) {
 	return toBlob(canvas, 'image/jpeg', quality);
 }
 
-/** @param {Blob} blob */
-async function toBase64(blob) {
-	const bytes = new Uint8Array(await blob.arrayBuffer());
-	let binary = '';
-	for (let i = 0; i < bytes.length; i += 0x8000) {
-		binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-	}
-	return btoa(binary);
-}
-
 /**
  * @param {Blob} file
- * @returns {Promise<string>} the encoded image, in base64
+ * @returns {Promise<Blob>}
  */
 export async function shrinkPhoto(file) {
 	const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
@@ -54,7 +44,7 @@ export async function shrinkPhoto(file) {
 	bitmap.close();
 	for (const quality of QUALITIES) {
 		const blob = await encode(canvas, quality);
-		if (blob && blob.size <= MAX_PHOTO_BYTES) return toBase64(blob);
+		if (blob && blob.size <= MAX_PHOTO_BYTES) return blob;
 	}
 	throw new Error('photo_too_large');
 }

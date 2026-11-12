@@ -66,14 +66,14 @@
 		photoBusy = true;
 		error = '';
 		try {
-			let content;
+			let photo;
 			try {
-				content = await shrinkPhoto(file);
+				photo = await shrinkPhoto(file);
 			} catch {
 				error = t('settings.photoUnreadable');
 				return;
 			}
-			const updated = await put(`/groups/${groupId}/players/${player.id}/photo`, { content });
+			const updated = await put(`/groups/${groupId}/players/${player.id}/photo`, photo);
 			toast.success(t('toast.photoSaved', { name: updated.name }));
 			photoChanged(updated);
 		} catch (e) {
