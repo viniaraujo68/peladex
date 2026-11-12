@@ -22,11 +22,16 @@
 	let photoBusy = $state(false);
 	let error = $state('');
 
-	const lines = $derived(
-		Object.entries(Object.groupBy(positions, (position) => position.line)).map(
-			([line, items]) => ({ line, codes: (items ?? []).map((position) => position.code) })
+	const FIELD_LINES = ['attack', 'midfield', 'defense', 'goalkeeper'];
+
+	const field = $derived(
+		FIELD_LINES.flatMap((line) =>
+			positions.filter((position) => position.line === line).map((position) => position.code)
 		)
 	);
+
+	/** @param {string} code */
+	const fieldColumn = (code) => (code.startsWith('left_') ? 1 : code.startsWith('right_') ? 3 : 2);
 
 	const photoUrl = $derived(player ? ownerPhotoUrl(groupId, player.id, player.photo_version) : null);
 
@@ -156,30 +161,26 @@
 			</label>
 			<input id="p-birth" type="date" class="input w-full" max={today} bind:value={birthDate} />
 		</div>
-		<fieldset class="flex flex-col gap-3">
+		<fieldset>
 			<legend class="mb-1.5 text-xs font-medium text-base-content/80">
 				{t('settings.positions')}
 			</legend>
-			{#each lines as { line, codes } (line)}
-				<div class="flex flex-col gap-1.5">
-					{#if line !== 'goalkeeper'}<span class="line">{t(`positionLine.${line}`)}</span>{/if}
-					<div class="positions">
-						{#each codes as code (code)}
-							{@const rank = chosen.indexOf(code) + 1}
-							<button
-								type="button"
-								class="pos"
-								class:on={rank > 0}
-								aria-pressed={rank > 0}
-								onclick={() => toggle(code)}
-							>
-								{#if rank > 0}<span class="rank">{rank}</span>{/if}
-								{t(`position.${code}`)}
-							</button>
-						{/each}
-					</div>
-				</div>
-			{/each}
+			<div class="field">
+				{#each field as code (code)}
+					{@const rank = chosen.indexOf(code) + 1}
+					<button
+						type="button"
+						class="pos"
+						class:on={rank > 0}
+						aria-pressed={rank > 0}
+						style:grid-column={fieldColumn(code)}
+						onclick={() => toggle(code)}
+					>
+						{#if rank > 0}<span class="rank">{rank}</span>{/if}
+						{t(`position.${code}`)}
+					</button>
+				{/each}
+			</div>
 		</fieldset>
 	</form>
 
@@ -199,17 +200,13 @@
 		align-items: center;
 		gap: 14px;
 	}
-	.line {
-		font-size: 0.72rem;
-		color: var(--ink-muted);
-	}
-	.positions {
+	.field {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 6px;
-	}
-	.pos:last-child:nth-child(3n + 1) {
-		grid-column: 2;
+		padding: 10px;
+		border-radius: var(--radius-box);
+		background: color-mix(in oklch, var(--color-primary) 7%, transparent);
 	}
 	.pos {
 		position: relative;
@@ -220,7 +217,7 @@
 		padding: 6px 8px;
 		border: 1px solid color-mix(in oklch, var(--color-base-content) 15%, transparent);
 		border-radius: var(--radius-field);
-		background: none;
+		background: var(--color-base-100);
 		font-size: 0.84rem;
 		line-height: 1.2;
 		text-align: center;
