@@ -238,10 +238,10 @@ def matchday_assists(matchday: models.Matchday) -> dict[int, int]:
     return counts
 
 
-def _goal_mismatch(matchday: models.Matchday) -> bool:
+def _goal_mismatch(matchday: models.Matchday, group: models.Group) -> bool:
+    if not group.track_scorers:
+        return False
     for match in matchday.matches:
-        if not match.goals:
-            continue
         credited = defaultdict(int)
         for goal in match.goals:
             credited[goal.team_id] += 1
@@ -344,7 +344,7 @@ def serialize_matchday(
         ],
         total_goals=sum(m.home_score + m.away_score for m in matchday.matches),
         total_assists=sum(assists.values()),
-        goal_mismatch=_goal_mismatch(matchday),
+        goal_mismatch=_goal_mismatch(matchday, group),
         single_game=is_single_game(matchday),
     )
 

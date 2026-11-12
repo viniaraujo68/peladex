@@ -90,6 +90,23 @@ def test_warns_when_scorers_do_not_add_up_but_still_parses():
     assert any(i.code == "goal_count_mismatch" for i in result.issues)
 
 
+def test_warns_when_a_scored_match_has_no_scorers_at_all():
+    text = "2026-09-16\nBRANCO: golin\nAZUL: ney\nBRANCO 1x0 AZUL\n"
+    result = parser.parse(text)
+    assert result.ok
+    assert any(i.code == "goal_count_mismatch" for i in result.issues)
+
+
+def test_a_goalless_draw_without_scorers_raises_no_warning():
+    text = "2026-09-16\nBRANCO: golin\nAZUL: ney\nBRANCO 0x0 AZUL\n"
+    assert parser.parse(text).issues == []
+
+
+def test_no_scorer_warning_for_a_group_that_does_not_track_scorers():
+    text = "2026-09-16\nBRANCO: golin\nAZUL: ney\nBRANCO 1x0 AZUL\n"
+    assert parser.parse(text, track_scorers=False).issues == []
+
+
 def test_several_matchdays_in_one_text_inherit_the_year():
     text = (
         "2026-09-16\nBRANCO: a\nAZUL: b\nBRANCO 1x0 AZUL: a\n"

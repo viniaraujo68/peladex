@@ -74,7 +74,8 @@ def preview_import(request: Request, group_id: int, body: schemas.ImportPreviewI
                    _: models.User = Depends(require_owner),
                    db: DBSession = Depends(get_session)):
     group = load_group(db, group_id)
-    result = parser.parse(body.text, _known_names(db, group_id))
+    result = parser.parse(body.text, _known_names(db, group_id),
+                          track_scorers=group.track_scorers)
     matchdays = [
         schemas.ImportMatchdayPreview(
             date=day.date,
@@ -111,7 +112,8 @@ def commit_import(request: Request, group_id: int, body: schemas.ImportCommitIn,
                   _: models.User = Depends(require_owner),
                   db: DBSession = Depends(get_session)):
     group = load_group(db, group_id)
-    result = parser.parse(body.text, _known_names(db, group_id))
+    result = parser.parse(body.text, _known_names(db, group_id),
+                          track_scorers=group.track_scorers)
     if not result.ok:
         raise api_error(status.HTTP_400_BAD_REQUEST, "import_invalid",
                         "O texto tem erros que precisam ser corrigidos antes de importar.")

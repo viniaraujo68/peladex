@@ -70,6 +70,34 @@ def test_scores_stay_authoritative_when_scorers_are_missing(api, group):
     assert day["standings"][0]["goals_for"] == 3
 
 
+def test_a_scored_match_without_any_scorer_is_incomplete(api, group):
+    a, b = api.player(group), api.player(group)
+    day = api.matchday(
+        group, "2026-09-16", teams(("BRANCO", [a]), ("AZUL", [b])),
+        [{"home_team_index": 0, "away_team_index": 1, "home_score": 1, "away_score": 0}],
+    )
+    assert day["goal_mismatch"] is True
+
+
+def test_a_goalless_draw_without_scorers_is_complete(api, group):
+    a, b = api.player(group), api.player(group)
+    day = api.matchday(
+        group, "2026-09-16", teams(("BRANCO", [a]), ("AZUL", [b])),
+        [{"home_team_index": 0, "away_team_index": 1, "home_score": 0, "away_score": 0}],
+    )
+    assert day["goal_mismatch"] is False
+
+
+def test_a_group_that_does_not_track_scorers_is_never_incomplete(api, group):
+    assert api.patch(f"/api/groups/{group}", json={"track_scorers": False}).status_code == 200
+    a, b = api.player(group), api.player(group)
+    day = api.matchday(
+        group, "2026-09-16", teams(("BRANCO", [a]), ("AZUL", [b])),
+        [{"home_team_index": 0, "away_team_index": 1, "home_score": 2, "away_score": 1}],
+    )
+    assert day["goal_mismatch"] is False
+
+
 def test_a_team_cannot_play_itself(api, group):
     a = api.player(group)
     r = api.post(f"/api/groups/{group}/matchdays", json={

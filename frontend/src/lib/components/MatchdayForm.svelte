@@ -460,7 +460,7 @@
 
 	/** @param {MatchDraft} match */
 	function mismatched(match) {
-		if (match.goals.length === 0) return false;
+		if (!trackScorers) return false;
 		const tally = goalTally(match);
 		return tally.home !== match.homeScore || tally.away !== match.awayScore;
 	}

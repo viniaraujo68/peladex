@@ -243,9 +243,10 @@ def _score_params(match: ParsedMatch) -> dict[str, str | int]:
 
 
 class _MatchdayBuilder:
-    def __init__(self, line: int, known_players: dict[str, str]):
+    def __init__(self, line: int, known_players: dict[str, str], track_scorers: bool):
         self.day = ParsedMatchday(line=line)
         self.known = known_players
+        self.track_scorers = track_scorers
         self.roster: dict[str, str] = {}
         self.team_of: dict[str, str] = {}
         self.issues: list[ParseIssue] = []
@@ -452,7 +453,8 @@ class _MatchdayBuilder:
                 if goal.team in scored:
                     scored[goal.team] += 1
             expected = match.home_score + match.away_score
-            if match.goals and len(match.goals) != expected:
+            scorers_expected = bool(match.goals) or self.track_scorers
+            if scorers_expected and len(match.goals) != expected:
                 self.issue(match.line, SEVERITY_WARNING, "goal_count_mismatch",
                            **_score_params(match), expected=expected, scored=len(match.goals))
             elif match.goals and (scored[match.home_team] != match.home_score
@@ -470,7 +472,7 @@ class _MatchdayBuilder:
 
 
 def parse(text: str, known_players: list[str] | None = None,
-          default_year: int | None = None) -> ParseResult:
+          default_year: int | None = None, track_scorers: bool = True) -> ParseResult:
     known = {normalize(name): name for name in (known_players or [])}
     result = ParseResult()
     builder: _MatchdayBuilder | None = None
@@ -506,7 +508,7 @@ def parse(text: str, known_players: list[str] | None = None,
         as_date = parse_date_token(tokens[0], year_hint) if tokens else None
         if as_date is not None and ":" not in date_part:
             close()
-            builder = _MatchdayBuilder(index, known)
+            builder = _MatchdayBuilder(index, known, track_scorers)
             builder.day.date = as_date
             builder.day.raw_date = date_part.strip()
             if venue_match:
@@ -518,7 +520,7 @@ def parse(text: str, known_players: list[str] | None = None,
 
         if sep and head_key in RESERVED:
             if builder is None:
-                builder = _MatchdayBuilder(index, known)
+                builder = _MatchdayBuilder(index, known, track_scorers)
             value = tail.strip()
             if head_key in RESERVED_VENUE:
                 builder.set_venue(index, value, line)
@@ -540,7 +542,7 @@ def parse(text: str, known_players: list[str] | None = None,
 
         if sep and match_on_head is None:
             if builder is None:
-                builder = _MatchdayBuilder(index, known)
+                builder = _MatchdayBuilder(index, known, track_scorers)
             builder.add_team(index, head, tail, line)
             last_match = None
             continue
@@ -548,7 +550,7 @@ def parse(text: str, known_players: list[str] | None = None,
         hit = match_on_head or match_on_line
         if hit:
             if builder is None:
-                builder = _MatchdayBuilder(index, known)
+                builder = _MatchdayBuilder(index, known, track_scorers)
             last_match = builder.add_match(
                 index, hit.group("home"), int(hit.group("hs")),
                 hit.group("away"), int(hit.group("as")),

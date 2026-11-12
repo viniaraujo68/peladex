@@ -18,6 +18,16 @@ def test_preview_reports_the_day_without_writing(api, group):
     assert api.get(f"/api/groups/{group}/matchdays").json() == []
 
 
+@pytest.mark.parametrize("track_scorers", [True, False])
+def test_preview_warns_about_missing_scorers_only_when_the_group_tracks_them(
+        api, group, track_scorers):
+    api.patch(f"/api/groups/{group}", json={"track_scorers": track_scorers})
+    text = "2026-09-16\nBRANCO: golin\nAZUL: ney\nBRANCO 1x0 AZUL\n"
+    body = api.post(f"/api/groups/{group}/import/preview", json={"text": text}).json()
+    codes = [i["code"] for i in body["issues"]]
+    assert ("goal_count_mismatch" in codes) is track_scorers
+
+
 def test_commit_creates_players_venue_and_the_matchday(api, group):
     r = api.import_text(group, PELADA_TEXT)
     assert r.status_code == 200, r.text
