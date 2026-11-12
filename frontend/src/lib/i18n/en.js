@@ -442,7 +442,6 @@ export default {
 	'apiError.unknown_position': 'Unknown position.',
 	'apiError.photo_too_large': 'The photo is over 200 KB.',
 	'apiError.unsupported_photo_type': 'The photo must be JPEG, PNG or WebP.',
-	'apiError.invalid_photo': 'Could not send that photo.',
 	'apiError.venue_exists': 'A venue with that name already exists in this group.',
 	'apiError.player_in_other_group': 'That player does not belong to this group.',
 	'apiError.venue_in_other_group': 'That venue does not belong to this group.',

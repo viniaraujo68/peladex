@@ -106,10 +106,6 @@ class PositionOut(BaseModel):
     line: str
 
 
-class PhotoIn(BaseModel):
-    content: str
-
-
 class PlayerUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=MAX_NAME_LENGTH)
     active: bool | None = None
