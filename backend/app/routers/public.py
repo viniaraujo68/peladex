@@ -75,7 +75,7 @@ def get_public_player(request: Request, slug: str, player_id: int, t: str | None
 
 
 @router.get("/{slug}/players/{player_id}/photo")
-@limiter.limit(settings.rate_limit_public)
+@limiter.limit(settings.rate_limit_photo)
 def get_public_photo(request: Request, slug: str, player_id: int, t: str | None = None,
                      db: DBSession = Depends(get_session)):
     group = visible_group(db, slug, t)
