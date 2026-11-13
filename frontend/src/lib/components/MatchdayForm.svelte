@@ -978,7 +978,7 @@
 
 				<div class="block">
 					<label class="blabel" for="player-search">
-						{t('day.roster', { name: teamLabel(activeTeam) })}
+						{t('day.roster')}
 					</label>
 					<label class="input w-full">
 						<Icon name="search" class="size-4 opacity-60" />

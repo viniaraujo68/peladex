@@ -101,7 +101,7 @@ export default {
 	'day.addTeam': '+ Time',
 	'day.teamName': 'Nome do time',
 	'day.removeTeam': 'Remover o time {name}',
-	'day.roster': 'Quem jogou em {name}?',
+	'day.roster': 'Jogadores',
 	'day.noPlayersYet': 'Nenhum jogador ainda — digite um nome acima pra cadastrar o primeiro.',
 	'day.matches': 'Jogos',
 	'day.removeMatch': 'Remover jogo',
