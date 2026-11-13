@@ -13,6 +13,7 @@
 	import GoalMark from './GoalMark.svelte';
 	import Icon from './Icon.svelte';
 	import TeamCrest from './TeamCrest.svelte';
+	import TeamPicker, { newPicker, restorePicker } from './TeamPicker.svelte';
 
 	/**
 	 * @type {{
@@ -157,6 +158,9 @@
 	let editingGoal = $state(/** @type {{ match: number, goal: number }|null} */ (null));
 	let formError = $state('');
 	let submitting = $state(false);
+	let picker = $state(
+		/** @type {import('./TeamPicker.svelte').PickerState|null} */ (null)
+	);
 
 	const nameById = $derived(new Map(players.map((p) => [p.id, p.name])));
 	const assigned = $derived.by(() => {
@@ -236,6 +240,42 @@
 	/** @param {number} index */
 	function tidyTeamName(index) {
 		if (teams[index]) teams[index].name = tidyName(teams[index].name);
+	}
+
+	/** @param {number} index */
+	function pickerTeam(index) {
+		if (teams[index]) return { name: teamLabel(index), color: teams[index].color };
+		return { name: freePresets[index - teams.length] ?? `#${index + 1}`, color: '' };
+	}
+
+	function openPicker() {
+		picker = newPicker(teams.map((team) => team.playerIds));
+	}
+
+	/** @param {number[][]} picked */
+	async function applyPicked(picked) {
+		if (
+			matches.length &&
+			!(await confirm({
+				title: t('picker.replaceTitle'),
+				description: t('picker.replaceBody'),
+				confirmLabel: t('picker.apply')
+			}))
+		) {
+			return;
+		}
+		const looks = picked.map((_, index) => pickerTeam(index));
+		teams = picked.map((playerIds, index) => ({
+			key: nextTeamKey(),
+			name: teams[index]?.name ?? looks[index].name,
+			color: looks[index].color,
+			playerIds
+		}));
+		matches = matches.filter((m) => m.home < teams.length && m.away < teams.length);
+		picker = null;
+		activeTeam = 0;
+		openMatches = [];
+		editingGoal = null;
 	}
 
 	/** @param {string} value */
@@ -513,6 +553,7 @@
 	const problems = $derived.by(() => {
 		/** @type {string[]} */
 		const found = [];
+		if (picker) found.push(t('picker.unfinished'));
 		if (teams.length < 2) found.push(t('day.needTwoTeams'));
 		if (teams.some((team) => !team.name.trim())) found.push(t('day.needTeamName'));
 		const names = teams.map((team) => tidyName(team.name)).filter(Boolean);
@@ -558,7 +599,8 @@
 				color: team.color,
 				playerIds: [...team.playerIds]
 			})),
-			matches: matches.map((m) => ({ ...m, goals: m.goals.map((g) => ({ ...g })) }))
+			matches: matches.map((m) => ({ ...m, goals: m.goals.map((g) => ({ ...g })) })),
+			picker
 		};
 	}
 
@@ -628,6 +670,7 @@
 				assistId: g.assistId ?? null
 			}))
 		}));
+		picker = restorePicker(s.picker);
 		activeTeam = 0;
 		openMatches = [];
 		editingGoal = null;
@@ -855,128 +898,147 @@
 	<section class="card flex flex-col gap-4 bg-base-100 p-5">
 		<div class="sec-head">
 			<h2 class="stitle">{t('day.teams')}</h2>
-			<button
-				type="button"
-				class="btn btn-sm"
-				disabled={teams.length >= MAX_TEAMS}
-				onclick={addTeam}
-			>
-				{t('day.addTeam')}
-			</button>
-		</div>
-
-		<div
-			class="teamtabs"
-			role="group"
-			aria-label={t('day.teams')}
-			{@attach sortable({ onmove: moveTeam })}
-		>
-			{#each teams as team, index (team.key)}
-				<div class="teamtab" class:sel={activeTeam === index} data-sortable-item>
-					{#if teams.length > 1}
-						<DragHandle label={t('day.moveTeam', { name: teamLabel(index) })} />
-					{/if}
-					<button
-						type="button"
-						class="teamtab-pick"
-						class:after-grip={teams.length > 1}
-						aria-pressed={activeTeam === index}
-						onclick={() => (activeTeam = index)}
-					>
-						<TeamCrest name={teamLabel(index)} color={team.color} />
-						<span class="tname">{teamLabel(index)}</span>
-						<span class="tcount">{team.playerIds.length}</span>
-					</button>
-					{#if teams.length > 2}
-						<button
-							type="button"
-							class="teamtab-x hit-44"
-							aria-label={t('day.removeTeam', { name: teamLabel(index) })}
-							onclick={() => removeTeam(index)}
-						>
-							<Icon name="close" class="size-3" />
+			{#if !picker}
+				<span class="flex items-center gap-2">
+					{#if !editing}
+						<button type="button" class="btn btn-sm btn-soft btn-primary" onclick={openPicker}>
+							{t('picker.open')}
 						</button>
 					{/if}
-				</div>
-			{/each}
-		</div>
-
-		{#if teams[activeTeam]}
-			<div class="block">
-				<label class="blabel" for="team-name">{t('day.teamName')}</label>
-				<input
-					id="team-name"
-					class="input w-full teamname"
-					bind:value={teams[activeTeam].name}
-					onblur={() => tidyTeamName(activeTeam)}
-					maxlength="40"
-					autocapitalize="none"
-					autocomplete="off"
-				/>
-			</div>
-
-			<div class="block">
-				<label class="blabel" for="player-search">
-					{t('day.roster', { name: teamLabel(activeTeam) })}
-				</label>
-				<label class="input w-full">
-					<Icon name="search" class="size-4 opacity-60" />
-					<input
-						id="player-search"
-						type="search"
-						class="grow"
-						placeholder={t('day.playerSearch')}
-						bind:value={query}
-						onkeydown={onSearchKeydown}
-						autocapitalize="none"
-						autocomplete="off"
-						enterkeyhint="done"
-					/>
-				</label>
-				{#if rosterPlayers.length === 0 && !foldedQuery}
-					<p class="hint">{t('day.noPlayersYet')}</p>
-				{:else if shownPlayers.length}
-					<div class="roster">
-						{#each shownPlayers as player (player.id)}
-							{@const teamIndex = assigned.get(player.id)}
-							<button
-								type="button"
-								class="pchip"
-								class:mine={teamIndex === activeTeam}
-								class:taken={teamIndex !== undefined && teamIndex !== activeTeam}
-								class:target={pickTarget?.id === player.id}
-								aria-pressed={teamIndex === activeTeam}
-								onclick={() => pickPlayer(player.id)}
-							>
-								{player.name}
-								{#if teamIndex !== undefined && teamIndex !== activeTeam}
-									<span class="ptag">{teamLabel(teamIndex)}</span>
-								{/if}
-							</button>
-						{/each}
-					</div>
-				{:else}
-					<p class="hint">{t('day.playerNoMatch')}</p>
-				{/if}
-				{#if canCreate}
 					<button
 						type="button"
-						class="btn btn-sm btn-soft self-start"
-						disabled={addingPlayer}
-						onclick={addPlayer}
+						class="btn btn-sm"
+						disabled={teams.length >= MAX_TEAMS}
+						onclick={addTeam}
 					>
-						<Icon name="plus" class="size-4" />
-						{t('day.createPlayer', { name: tidyName(query) })}
+						{t('day.addTeam')}
 					</button>
-				{/if}
-				{#if pickTarget && assigned.get(pickTarget.id) === activeTeam}
-					<p class="tiphint">{t('day.enterRemoves', { name: pickTarget.name })}</p>
-				{:else if pickTarget}
-					<p class="tiphint">{t('day.enterPicks', { name: pickTarget.name })}</p>
-				{:else if enterCreates}
-					<p class="tiphint">{t('day.enterCreates')}</p>
-				{/if}
+				</span>
+			{/if}
+		</div>
+
+		{#if picker}
+			<TeamPicker
+				bind:picker
+				players={rosterPlayers}
+				teamLook={pickerTeam}
+				onapply={applyPicked}
+				oncancel={() => (picker = null)}
+			/>
+		{:else}
+			<div
+				class="teamtabs"
+				role="group"
+				aria-label={t('day.teams')}
+				{@attach sortable({ onmove: moveTeam })}
+			>
+				{#each teams as team, index (team.key)}
+					<div class="teamtab" class:sel={activeTeam === index} data-sortable-item>
+						{#if teams.length > 1}
+							<DragHandle label={t('day.moveTeam', { name: teamLabel(index) })} />
+						{/if}
+						<button
+							type="button"
+							class="teamtab-pick"
+							class:after-grip={teams.length > 1}
+							aria-pressed={activeTeam === index}
+							onclick={() => (activeTeam = index)}
+						>
+							<TeamCrest name={teamLabel(index)} color={team.color} />
+							<span class="tname">{teamLabel(index)}</span>
+							<span class="tcount">{team.playerIds.length}</span>
+						</button>
+						{#if teams.length > 2}
+							<button
+								type="button"
+								class="teamtab-x hit-44"
+								aria-label={t('day.removeTeam', { name: teamLabel(index) })}
+								onclick={() => removeTeam(index)}
+							>
+								<Icon name="close" class="size-3" />
+							</button>
+						{/if}
+					</div>
+				{/each}
 			</div>
+	
+			{#if teams[activeTeam]}
+				<div class="block">
+					<label class="blabel" for="team-name">{t('day.teamName')}</label>
+					<input
+						id="team-name"
+						class="input w-full teamname"
+						bind:value={teams[activeTeam].name}
+						onblur={() => tidyTeamName(activeTeam)}
+						maxlength="40"
+						autocapitalize="none"
+						autocomplete="off"
+					/>
+				</div>
+	
+				<div class="block">
+					<label class="blabel" for="player-search">
+						{t('day.roster', { name: teamLabel(activeTeam) })}
+					</label>
+					<label class="input w-full">
+						<Icon name="search" class="size-4 opacity-60" />
+						<input
+							id="player-search"
+							type="search"
+							class="grow"
+							placeholder={t('day.playerSearch')}
+							bind:value={query}
+							onkeydown={onSearchKeydown}
+							autocapitalize="none"
+							autocomplete="off"
+							enterkeyhint="done"
+						/>
+					</label>
+					{#if rosterPlayers.length === 0 && !foldedQuery}
+						<p class="hint">{t('day.noPlayersYet')}</p>
+					{:else if shownPlayers.length}
+						<div class="roster">
+							{#each shownPlayers as player (player.id)}
+								{@const teamIndex = assigned.get(player.id)}
+								<button
+									type="button"
+									class="pchip"
+									class:mine={teamIndex === activeTeam}
+									class:taken={teamIndex !== undefined && teamIndex !== activeTeam}
+									class:target={pickTarget?.id === player.id}
+									aria-pressed={teamIndex === activeTeam}
+									onclick={() => pickPlayer(player.id)}
+								>
+									{player.name}
+									{#if teamIndex !== undefined && teamIndex !== activeTeam}
+										<span class="ptag">{teamLabel(teamIndex)}</span>
+									{/if}
+								</button>
+							{/each}
+						</div>
+					{:else}
+						<p class="hint">{t('day.playerNoMatch')}</p>
+					{/if}
+					{#if canCreate}
+						<button
+							type="button"
+							class="btn btn-sm btn-soft self-start"
+							disabled={addingPlayer}
+							onclick={addPlayer}
+						>
+							<Icon name="plus" class="size-4" />
+							{t('day.createPlayer', { name: tidyName(query) })}
+						</button>
+					{/if}
+					{#if pickTarget && assigned.get(pickTarget.id) === activeTeam}
+						<p class="tiphint">{t('day.enterRemoves', { name: pickTarget.name })}</p>
+					{:else if pickTarget}
+						<p class="tiphint">{t('day.enterPicks', { name: pickTarget.name })}</p>
+					{:else if enterCreates}
+						<p class="tiphint">{t('day.enterCreates')}</p>
+					{/if}
+				</div>
+			{/if}
 		{/if}
 	</section>
 
