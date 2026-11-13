@@ -38,9 +38,7 @@ class Group(SQLModel, table=True):
     track_scorers: bool = True
     track_assists: bool = False
     standings_order: str = "points"
-    defense_slots: int = 3
-    midfield_slots: int = 3
-    attack_slots: int = 1
+    outfield_players: int = 7
     default_venue_id: int | None = Field(default=None, foreign_key="venue.id")
     created_at: datetime = Field(default_factory=utcnow)
 

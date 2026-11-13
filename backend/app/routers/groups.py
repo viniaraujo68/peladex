@@ -3,7 +3,7 @@ from sqlalchemy import delete as sa_delete
 from sqlmodel import Session as DBSession
 from sqlmodel import select
 
-from .. import lineup, models, players, schemas, services
+from .. import models, players, schemas, services
 from ..auth import get_current_user, require_owner
 from ..db import get_session
 from ..errors import api_error
@@ -21,8 +21,7 @@ def _out(g: models.Group, matchday_counts: dict[int, int],
         win_points=g.win_points, draw_points=g.draw_points, loss_points=g.loss_points,
         track_scorers=g.track_scorers, track_assists=g.track_assists,
         standings_order=g.standings_order,
-        defense_slots=g.defense_slots, midfield_slots=g.midfield_slots,
-        attack_slots=g.attack_slots,
+        outfield_players=g.outfield_players,
         default_venue_id=g.default_venue_id,
         default_venue_name=venue_names.get(g.default_venue_id) if g.default_venue_id else None,
         matchday_count=matchday_counts.get(g.id, 0),
@@ -86,10 +85,6 @@ def update_group(group_id: int, body: schemas.GroupUpdate,
                             "Local não pertence a esta pelada")
     for key in [k for k, v in data.items() if v is None and k != "default_venue_id"]:
         data.pop(key)
-    line_slots = sum(data.get(field, getattr(group, field)) for field in lineup.SLOT_FIELDS)
-    if not 1 <= line_slots <= schemas.MAX_LINE_SLOTS:
-        raise api_error(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_line_slots",
-                        "O time precisa de 1 a 10 jogadores de linha")
     for key, value in data.items():
         setattr(group, key, value)
     if "name" in data:
