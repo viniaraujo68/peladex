@@ -61,6 +61,23 @@
 		new Map(matchday.standings.map((s) => [s.team_id, s.color ?? '']))
 	);
 
+	let lineupsOpen = $state(false);
+
+	/** @param {(goal: import('$lib/types.js').Goal) => number|null} pick */
+	const countBy = (pick) => {
+		/** @type {Map<number, number>} */
+		const counts = new Map();
+		for (const match of matchday.matches) {
+			for (const goal of match.goals) {
+				const playerId = pick(goal);
+				if (playerId !== null) counts.set(playerId, (counts.get(playerId) ?? 0) + 1);
+			}
+		}
+		return counts;
+	};
+	const goalCounts = $derived(countBy((goal) => (goal.own_goal ? null : goal.player_id)));
+	const assistCounts = $derived(countBy((goal) => goal.assist_player_id ?? null));
+
 	/** @param {import('$lib/types.js').Standing} row */
 	const pitchPlayers = (row) =>
 		row.members.map((member) => ({
@@ -69,7 +86,9 @@
 			line: member.line,
 			position: member.position,
 			photoUrl: photoUrl?.(member.player_id, member.photo_version) ?? null,
-			href: playerHref?.(member.player_id)
+			href: playerHref?.(member.player_id),
+			goals: tracking.trackScorers ? goalCounts.get(member.player_id) : 0,
+			assists: tracking.trackAssists ? assistCounts.get(member.player_id) : 0
 		}));
 
 	async function copyAsText() {
@@ -229,16 +248,29 @@
 				championTeamId={matchday.champion_team_id}
 			/>
 
-			<div class="lineups">
-				{#each matchday.standings as row (row.team_id)}
-					<section class="lineup">
-						<h4 class="lineup-team">
-							<TeamCrest name={teamName(row.name)} color={row.color} class="size-4 shrink-0" />
-							{teamName(row.name)}
-						</h4>
-						<Pitch players={pitchPlayers(row)} color={teamColor(row.name, row.color)} />
-					</section>
-				{/each}
+			<div class="lineups-block">
+				<button
+					type="button"
+					class="expander lineups-toggle"
+					aria-expanded={lineupsOpen}
+					onclick={() => (lineupsOpen = !lineupsOpen)}
+				>
+					<span>{t('day.lineups')}</span>
+					<span class="caret" class:open={lineupsOpen}><Icon name="chevron" class="size-4" /></span>
+				</button>
+				{#if lineupsOpen}
+					<div class="lineups">
+						{#each matchday.standings as row (row.team_id)}
+							<section class="lineup">
+								<h4 class="lineup-team">
+									<TeamCrest name={teamName(row.name)} color={row.color} class="size-4 shrink-0" />
+									{teamName(row.name)}
+								</h4>
+								<Pitch players={pitchPlayers(row)} color={teamColor(row.name, row.color)} />
+							</section>
+						{/each}
+					</div>
+				{/if}
 			</div>
 
 			<div class="matches">
@@ -367,9 +399,17 @@
 		gap: 16px;
 		margin-top: 12px;
 	}
+	.lineups-block {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+	.lineups-toggle {
+		margin-top: 0;
+	}
 	.lineups {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
 		gap: 16px;
 	}
 	.lineup {
