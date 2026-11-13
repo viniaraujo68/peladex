@@ -20,6 +20,7 @@
 			<thead>
 				<tr>
 					<th class="team-col">{t('standings.team')}</th>
+					<th class="num">{t('standings.points')}</th>
 					<th class="num">{t('standings.played')}</th>
 					<th class="num">{t('standings.wins')}</th>
 					<th class="num">{t('standings.draws')}</th>
@@ -29,7 +30,6 @@
 						<th class="num">{t('standings.goalsAgainst')}</th>
 					{/if}
 					<th class="num">{t('standings.goalDiff')}</th>
-					<th class="num">{t('standings.points')}</th>
 					<th class="num rate" title={t('standings.winRateHint')}>{t('standings.winRate')}</th>
 				</tr>
 			</thead>
@@ -45,6 +45,7 @@
 								{teamName(row.name)}
 							</span>
 						</td>
+						<td class="num font-semibold">{row.points}</td>
 						<td class="num">{row.played}</td>
 						<td class="num">{row.wins}</td>
 						<td class="num">{row.draws}</td>
@@ -54,7 +55,6 @@
 							<td class="num">{row.goals_against}</td>
 						{/if}
 						<td class="num">{row.goal_diff > 0 ? `+${row.goal_diff}` : row.goal_diff}</td>
-						<td class="num font-semibold">{row.points}</td>
 						<td class="num rate">{formatRate(row.win_rate)}</td>
 					</tr>
 				{/each}
