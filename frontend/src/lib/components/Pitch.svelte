@@ -1,6 +1,8 @@
 <script>
 	import { Avatar } from '@viniaraujo68/plinth/components';
 	import { localeTag, t } from '$lib/i18n.svelte.js';
+	import Icon from './Icon.svelte';
+	import PitchField from './PitchField.svelte';
 
 	/**
 	 * @typedef {object} PitchPlayer
@@ -10,6 +12,8 @@
 	 * @property {string|null} position
 	 * @property {string|null} [photoUrl]
 	 * @property {string} [href]
+	 * @property {number} [goals]
+	 * @property {number} [assists]
 	 */
 
 	/** @type {{ players: PitchPlayer[], color: string }} */
@@ -41,29 +45,44 @@
 
 {#snippet person(/** @type {PitchPlayer} */ player)}
 	<svelte:element this={player.href ? 'a' : 'span'} href={player.href} class="player">
-		<span class="ring"><Avatar name={player.name} src={player.photoUrl} size="2.25rem" /></span>
+		<span class="ring"><Avatar name={player.name} src={player.photoUrl} size="var(--avatar)" /></span>
 		<span class="name">{player.name}</span>
+		{#if player.goals || player.assists}
+			<span class="tally">
+				{#if player.goals}
+					<span class="count">
+						<Icon name="ball" label={t('records.totalGoals')} />({player.goals})
+					</span>
+				{/if}
+				{#if player.assists}
+					<span class="count">
+						<Icon name="boot" label={t('day.assist')} />({player.assists})
+					</span>
+				{/if}
+			</span>
+		{/if}
 	</svelte:element>
 {/snippet}
 
 <div class="pitch" style:--team={color}>
-	<div class="field">
-		<span class="box" aria-hidden="true"></span>
-		{#each outfield as band (band.line)}
-			<div class="band">
-				{#each band.players as player (player.id)}{@render person(player)}{/each}
+	<div class="main">
+		<PitchField {color}>
+			<div class="lines">
+				{#each outfield as band (band.line)}
+					<div class="band {band.line}">
+						{#each band.players as player (player.id)}{@render person(player)}{/each}
+					</div>
+				{/each}
+				<div class="band goalkeeper">
+					{#each goalkeepers as player (player.id)}{@render person(player)}{/each}
+				</div>
 			</div>
-		{/each}
-		<div class="band goal">
-			{#each goalkeepers as player (player.id)}{@render person(player)}{/each}
-		</div>
+		</PitchField>
 	</div>
 	{#if bench.length}
 		<div class="bench">
-			<span class="bench-label">{t('pitch.bench')}</span>
-			<div class="band">
-				{#each bench as player (player.id)}{@render person(player)}{/each}
-			</div>
+			<span class="label">{t('pitch.bench')}</span>
+			{#each bench as player (player.id)}{@render person(player)}{/each}
 		</div>
 	{/if}
 </div>
@@ -71,32 +90,24 @@
 <style>
 	.pitch {
 		--team-edge: color-mix(in oklab, var(--team) 65%, var(--color-base-content));
-		--marking: color-mix(in oklab, var(--team-edge) 30%, transparent);
+		--avatar: 2.25rem;
+		flex: 1;
+		display: flex;
+		align-items: stretch;
+		gap: 6px;
+	}
+	.main {
+		flex: 1;
+		min-width: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
 	}
-	.field {
-		position: relative;
-		display: flex;
-		flex-direction: column;
-		justify-content: space-between;
-		gap: 14px;
-		padding: 14px 6px 10px;
-		overflow: hidden;
-		border: 1.5px solid var(--team-edge);
-		border-radius: var(--radius-box);
-		background: color-mix(in oklab, var(--team) 14%, var(--color-base-100));
-	}
-	.box {
-		position: absolute;
-		bottom: -1.5px;
-		left: 50%;
-		width: 52%;
-		height: 72px;
-		border: 1.5px solid var(--marking);
-		border-bottom: 0;
-		transform: translateX(-50%);
+	.label {
+		font-size: 0.58rem;
+		font-weight: 600;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--ink-muted);
 	}
 	.band {
 		position: relative;
@@ -105,15 +116,43 @@
 		justify-content: space-evenly;
 		gap: 10px 4px;
 	}
-	.goal {
-		min-height: 58px;
+	.lines {
+		position: relative;
+		flex: 1;
+		display: grid;
+		grid-template-rows: 76px 1fr 0 1fr 76px;
+		min-height: 440px;
+	}
+	.attack {
+		grid-row: 2;
+		margin-bottom: 30px;
+	}
+	.midfield {
+		position: absolute;
+		top: 50%;
+		left: 0;
+		right: 0;
+		transform: translateY(calc(var(--avatar) / -2));
+	}
+	.defense {
+		grid-row: 4;
+		margin-top: 64px;
+	}
+	.attack,
+	.defense {
+		align-self: center;
+	}
+	.goalkeeper {
+		grid-row: 5;
+		align-self: end;
+		padding-bottom: 8px;
 	}
 	.player {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 4px;
-		width: 72px;
+		gap: 3px;
+		width: clamp(56px, 30%, 70px);
 	}
 	.ring {
 		display: flex;
@@ -124,6 +163,7 @@
 	}
 	.name {
 		max-width: 100%;
+		margin-top: 1px;
 		font-size: 0.72rem;
 		font-weight: 600;
 		line-height: 1.15;
@@ -134,19 +174,43 @@
 		color: var(--ink-primary);
 		text-decoration: underline;
 	}
+	.tally {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 0 5px;
+		font-size: 0.66rem;
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+		color: color-mix(in oklab, var(--color-base-content) 80%, transparent);
+	}
+	.count {
+		display: inline-flex;
+		align-items: center;
+		gap: 1px;
+		white-space: nowrap;
+	}
 	.bench {
+		--avatar: 1.6rem;
+		flex: none;
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
+		align-items: center;
+		gap: 10px;
+		width: 54px;
+		padding: 8px 0;
+		border-radius: var(--radius-box);
+		background: color-mix(in oklab, var(--team) 7%, var(--color-base-100));
 	}
-	.bench .band {
-		justify-content: flex-start;
+	.bench .player {
+		width: 54px;
 	}
-	.bench-label {
-		font-size: 0.64rem;
-		font-weight: 500;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
-		color: var(--ink-muted);
+	.bench .ring {
+		box-shadow:
+			0 0 0 1.5px var(--color-base-100),
+			0 0 0 3px var(--team-edge);
+	}
+	.bench .name {
+		font-size: 0.62rem;
 	}
 </style>
