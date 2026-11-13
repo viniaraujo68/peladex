@@ -156,7 +156,7 @@ export default {
 	'picker.open': 'Pick teams',
 	'picker.free': 'Free pick',
 	'picker.snake': 'Captains',
-	'picker.present': 'Who came',
+	'picker.present': 'Present',
 	'picker.search': 'Search player…',
 	'picker.captains': 'Captains',
 	'picker.draw': 'Draw who starts',
@@ -187,6 +187,10 @@ export default {
 	'picker.showPlayer': 'Show {name}',
 	'picker.fullProfile': 'Full profile',
 	'picker.chooseFor': 'Pick for {team}',
+	'picker.fewDays': {
+		one: 'Below the ranking minimum of {count} day',
+		other: 'Below the ranking minimum of {count} days'
+	},
 	'picker.statsFailed': 'Could not load the stats: {message}',
 	'line.short.goalkeeper': 'GK',
 	'line.short.defense': 'DEF',

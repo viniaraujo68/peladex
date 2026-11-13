@@ -156,7 +156,7 @@ export default {
 	'picker.open': 'Montar times',
 	'picker.free': 'Escolha livre',
 	'picker.snake': 'Capitães',
-	'picker.present': 'Quem veio',
+	'picker.present': 'Presentes',
 	'picker.search': 'Buscar jogador…',
 	'picker.captains': 'Capitães',
 	'picker.draw': 'Sortear quem começa',
@@ -187,6 +187,10 @@ export default {
 	'picker.showPlayer': 'Ver {name}',
 	'picker.fullProfile': 'Perfil completo',
 	'picker.chooseFor': 'Escolher para {team}',
+	'picker.fewDays': {
+		one: 'Abaixo do mínimo de {count} dia do ranking',
+		other: 'Abaixo do mínimo de {count} dias do ranking'
+	},
 	'picker.statsFailed': 'Não deu para carregar as estatísticas: {message}',
 	'line.short.goalkeeper': 'GOL',
 	'line.short.defense': 'DEF',
