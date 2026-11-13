@@ -578,14 +578,14 @@
 	.teams {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
-		gap: 8px;
+		gap: 6px;
 	}
 	.team {
 		position: relative;
 		display: flex;
 		flex-direction: column;
 		gap: 4px;
-		padding: 8px 6px;
+		padding: 8px 4px;
 		border: 1px solid color-mix(in oklch, var(--color-base-content) 14%, transparent);
 		border-radius: var(--radius-field);
 		transition:
@@ -600,7 +600,7 @@
 	.thead {
 		display: flex;
 		align-items: center;
-		gap: 5px;
+		gap: 4px;
 		min-height: 32px;
 		padding: 0 2px;
 		background: none;
