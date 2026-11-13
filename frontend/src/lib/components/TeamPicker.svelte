@@ -137,6 +137,7 @@
 	let rows = $state(/** @type {Map<number, import('$lib/types.js').PlayerRow>} */ (new Map()));
 	let lineByCode = $state(/** @type {Map<string, string>} */ (new Map()));
 	let statsError = $state('');
+	let minMatchdays = $state(0);
 	let sortBy = $state(/** @type {'rate'|'goals'|'line'} */ ('rate'));
 	let cardId = $state(/** @type {number|null} */ (null));
 	let cardModal = $state(/** @type {import('@viniaraujo68/plinth/components').Modal|undefined} */ (undefined));
@@ -149,6 +150,7 @@
 			get(`/groups/${groupId}/positions`)
 		]);
 		if (stats.status === 'fulfilled') {
+			minMatchdays = stats.value.min_matchdays;
 			rows = new Map(
 				stats.value.ranking.map((/** @type {import('$lib/types.js').PlayerRow} */ row) => [
 					row.player_id,
@@ -180,7 +182,13 @@
 	/** @param {number} id */
 	function statOf(id) {
 		const row = rows.get(id);
-		return row?.qualified ? row : null;
+		return row?.matchdays ? row : null;
+	}
+
+	/** @param {number} id */
+	function fewDays(id) {
+		const row = statOf(id);
+		return row !== null && !row.qualified;
 	}
 	const byName = (/** @type {number} */ a, /** @type {number} */ b) =>
 		(nameById.get(a) ?? '').localeCompare(nameById.get(b) ?? '', localeTag());
@@ -221,7 +229,7 @@
 	const focusTeam = $derived(snake ? turn : activeTeam);
 	const missing = $derived(
 		new Set(
-			focusTeam === null
+			focusTeam === null || !teams[focusTeam]?.length
 				? []
 				: (summaries[focusTeam]?.lines ?? []).filter((l) => !l.count).map((l) => l.line)
 		)
@@ -240,6 +248,7 @@
 		return [...pool].sort(
 			(a, b) =>
 				(sortBy === 'line' ? lineRank(a) - lineRank(b) : 0) ||
+				Number(fewDays(a)) - Number(fewDays(b)) ||
 				score(b) - score(a) ||
 				(rows.get(b)?.matchdays ?? 0) - (rows.get(a)?.matchdays ?? 0) ||
 				byName(a, b)
@@ -583,8 +592,7 @@
 							{@const player = playerById.get(id)}
 							{@const row = rows.get(id)}
 							{@const stat = statOf(id)}
-							{@const line = lineOf(id)}
-							<li class="prow" class:need={line !== null && missing.has(line)}>
+							<li class="prow">
 								<button
 									type="button"
 									class="pick"
@@ -594,7 +602,10 @@
 									<span class="pline">
 										<span class="pname">{player?.name ?? '?'}</span>
 										{#each player?.positions ?? [] as code (code)}
-											<span class="ptag">{t(`position.short.${code}`)}</span>
+											{@const codeLine = lineByCode.get(code)}
+											<span class="ptag" class:need={codeLine !== undefined && missing.has(codeLine)}>
+												{t(`position.short.${code}`)}
+											</span>
 										{/each}
 									</span>
 									<span class="pline pstats">
@@ -607,7 +618,13 @@
 											</span>
 										{/if}
 										<span aria-hidden="true"><FormDots form={row?.recent_form ?? []} /></span>
-										<span class="pdays">{t('common.days', { count: row?.matchdays ?? 0 })}</span>
+										<span class="pdays" class:few={fewDays(id)}>
+											{#if fewDays(id)}
+												<Icon name="warning" class="size-3.5" />
+												<span class="sr-only">{t('picker.fewDays', { count: minMatchdays })}</span>
+											{/if}
+											{t('common.days', { count: row?.matchdays ?? 0 })}
+										</span>
 									</span>
 								</button>
 								<button
@@ -707,6 +724,12 @@
 					<dd><FormDots form={cardRow?.recent_form ?? []} /></dd>
 				</div>
 			</dl>
+			{#if cardId !== null && fewDays(cardId)}
+				<p class="cfew">
+					<Icon name="warning" class="size-4" />
+					{t('picker.fewDays', { count: minMatchdays })}
+				</p>
+			{/if}
 		</div>
 	{/if}
 
@@ -865,14 +888,9 @@
 	.prow {
 		display: flex;
 		align-items: stretch;
-		border-left: 3px solid transparent;
 	}
 	.prow + .prow {
 		border-top: 1px solid color-mix(in oklch, var(--color-base-content) 10%, transparent);
-	}
-	.prow.need {
-		border-left-color: var(--color-primary);
-		background: color-mix(in oklch, var(--color-primary) 7%, transparent);
 	}
 	.pick {
 		display: flex;
@@ -913,7 +931,7 @@
 		line-height: 1.5;
 		color: var(--ink-muted);
 	}
-	.prow.need .pname + .ptag {
+	.ptag.need {
 		background: color-mix(in oklch, var(--color-primary) 22%, transparent);
 		color: var(--ink-primary);
 	}
@@ -928,7 +946,20 @@
 		color: var(--color-base-content);
 	}
 	.pdays {
+		display: inline-flex;
+		align-items: center;
+		gap: 3px;
 		margin-left: auto;
+	}
+	.pdays.few,
+	.cfew {
+		color: var(--color-warning);
+	}
+	.cfew {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		font-size: 0.8rem;
 	}
 	.info {
 		display: grid;
@@ -1040,6 +1071,12 @@
 	button.thead {
 		cursor: pointer;
 	}
+	button.thead::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+	}
 	.tname {
 		flex: 1;
 		min-width: 0;
@@ -1064,6 +1101,7 @@
 		font-variant-numeric: tabular-nums;
 	}
 	.members {
+		position: relative;
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
