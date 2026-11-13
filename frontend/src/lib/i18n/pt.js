@@ -174,6 +174,8 @@ export default {
 	'picker.restartTitle': 'Recomeçar a escolha?',
 	'picker.restartBody': 'Mudar os capitães apaga as escolhas feitas e pede um novo sorteio.',
 	'picker.restartAction': 'Recomeçar',
+	'picker.unpickTitle': 'Desfazer escolhas?',
+	'picker.unpickBody': 'As escolhas feitas depois de {name} voltam para quem está sem time.',
 	'picker.replaceTitle': 'Trocar os times?',
 	'picker.replaceBody': 'Os jogos lançados ficam; os de times que deixarem de existir saem.',
 	'day.loadFailed': 'Não foi possível carregar este dia: {message}',

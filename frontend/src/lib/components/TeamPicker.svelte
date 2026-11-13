@@ -39,22 +39,36 @@
 		};
 	}
 
-	/** @param {any} raw @returns {PickerState|null} */
-	export function restorePicker(raw) {
+	/** @param {any} raw @param {Set<number>} knownIds @returns {PickerState|null} */
+	export function restorePicker(raw, knownIds) {
 		if (!raw || typeof raw !== 'object') return null;
 		const teamCount = Math.min(MAX_TEAMS, Math.max(2, Number(raw.teamCount) || 2));
-		const captainIds = ids(raw.captainIds);
+		const presentIds = [...new Set(ids(raw.presentIds))].filter((id) => knownIds.has(id));
+		const present = new Set(presentIds);
+		const captainIds = [...new Set(ids(raw.captainIds))].filter((id) => present.has(id));
 		const order = ids(raw.order);
-		const drawn = order.length === captainIds.length;
+		const drawn =
+			captainIds.length >= 2 &&
+			order.length === captainIds.length &&
+			captainIds.every((_, index) => order.includes(index));
+		const placed = new Set(captainIds);
+		const picks = drawn
+			? ids(raw.picks).filter((id) => present.has(id) && !placed.has(id) && placed.add(id))
+			: [];
+		const assigned = new Set();
+		const rawTeams = Array.isArray(raw.freeTeams) ? raw.freeTeams : [];
+		const freeTeams = rawTeams.map((/** @type {unknown} */ team) =>
+			ids(team).filter((id) => present.has(id) && !assigned.has(id) && assigned.add(id))
+		);
 		return {
 			step: raw.step === 'pick' ? 'pick' : 'setup',
 			mode: raw.mode === 'snake' ? 'snake' : 'free',
-			presentIds: ids(raw.presentIds),
+			presentIds,
 			teamCount,
 			captainIds,
 			order: drawn ? order : [],
-			picks: drawn ? ids(raw.picks) : [],
-			freeTeams: fit(Array.isArray(raw.freeTeams) ? raw.freeTeams.map(ids) : [], teamCount)
+			picks,
+			freeTeams: fit(freeTeams, teamCount)
 		};
 	}
 
@@ -160,6 +174,18 @@
 			return;
 		}
 		if (snake && picker.captainIds.includes(id) && picker.picks.length && !(await confirmRestart()))
+			return;
+		const pickIndex = picker.picks.indexOf(id);
+		if (
+			pickIndex !== -1 &&
+			pickIndex < picker.picks.length - 1 &&
+			!(await confirm({
+				title: t('picker.unpickTitle'),
+				description: t('picker.unpickBody', { name: nameById.get(id) ?? '?' }),
+				confirmLabel: t('picker.restartAction'),
+				danger: true
+			}))
+		)
 			return;
 		dropPlayer(id);
 	}

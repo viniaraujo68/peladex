@@ -174,6 +174,8 @@ export default {
 	'picker.restartTitle': 'Restart the pick?',
 	'picker.restartBody': 'Changing the captains clears the picks so far and asks for a new draw.',
 	'picker.restartAction': 'Restart',
+	'picker.unpickTitle': 'Undo picks?',
+	'picker.unpickBody': 'The picks made after {name} go back to the players with no team.',
 	'picker.replaceTitle': 'Replace the teams?',
 	'picker.replaceBody': 'Matches already entered stay; those of teams that no longer exist are removed.',
 	'day.loadFailed': 'Could not load this matchday: {message}',
