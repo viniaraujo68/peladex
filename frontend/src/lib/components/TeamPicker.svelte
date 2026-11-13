@@ -144,23 +144,28 @@
 	$effect(() => () => clearInterval(drawTimer));
 
 	onMount(async () => {
-		try {
-			const [stats, positions] = await Promise.all([
-				get(`/groups/${groupId}/stats`),
-				get(`/groups/${groupId}/positions`)
-			]);
+		const [stats, positions] = await Promise.allSettled([
+			get(`/groups/${groupId}/stats`),
+			get(`/groups/${groupId}/positions`)
+		]);
+		if (stats.status === 'fulfilled') {
 			rows = new Map(
-				stats.ranking.map((/** @type {import('$lib/types.js').PlayerRow} */ row) => [
+				stats.value.ranking.map((/** @type {import('$lib/types.js').PlayerRow} */ row) => [
 					row.player_id,
 					row
 				])
 			);
-			lineByCode = new Map(
-				positions.map((/** @type {import('$lib/types.js').Position} */ p) => [p.code, p.line])
-			);
-		} catch (e) {
-			statsError = t('picker.statsFailed', { message: errorMessage(e) });
 		}
+		if (positions.status === 'fulfilled') {
+			lineByCode = new Map(
+				positions.value.map((/** @type {import('$lib/types.js').Position} */ p) => [
+					p.code,
+					p.line
+				])
+			);
+		}
+		const failed = [stats, positions].find((result) => result.status === 'rejected');
+		if (failed?.status === 'rejected') statsError = errorMessage(failed.reason);
 	});
 
 	const nameById = $derived(new Map(players.map((p) => [p.id, p.name])));
@@ -506,9 +511,9 @@
 							</button>
 						{/if}
 						<div class="tsum">
-							<span>{formatRate(sum.rate)}</span>
+							<span title={t('metric.win_rate')}>{formatRate(sum.rate)}</span>
 							{#if trackScorers}
-								<span>
+								<span title={t('picker.goalsPerMatchLabel')}>
 									{sum.goals === null ? '—' : t('picker.goalsPerMatch', { n: formatAverage(sum.goals) })}
 								</span>
 							{/if}
@@ -569,7 +574,9 @@
 						</div>
 					</div>
 					{#if statsError}
-						<p class="alert alert-soft alert-warning text-sm">{statsError}</p>
+						<p class="alert alert-soft alert-warning text-sm">
+							{t('picker.statsFailed', { message: statsError })}
+						</p>
 					{/if}
 					<ul class="plist" aria-labelledby="pool-label">
 						{#each sortedPool as id (id)}
@@ -599,7 +606,7 @@
 													: '—'}
 											</span>
 										{/if}
-										<FormDots form={row?.recent_form ?? []} />
+										<span aria-hidden="true"><FormDots form={row?.recent_form ?? []} /></span>
 										<span class="pdays">{t('common.days', { count: row?.matchdays ?? 0 })}</span>
 									</span>
 								</button>
