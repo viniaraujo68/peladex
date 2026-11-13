@@ -101,7 +101,7 @@ export default {
 	'day.addTeam': '+ Team',
 	'day.teamName': 'Team name',
 	'day.removeTeam': 'Remove team {name}',
-	'day.roster': 'Who played for {name}?',
+	'day.roster': 'Players',
 	'day.noPlayersYet': 'No players yet — type a name above to add the first one.',
 	'day.matches': 'Matches',
 	'day.removeMatch': 'Remove match',
