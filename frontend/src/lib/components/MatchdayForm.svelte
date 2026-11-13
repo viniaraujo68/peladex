@@ -670,7 +670,7 @@
 				assistId: g.assistId ?? null
 			}))
 		}));
-		picker = restorePicker(s.picker);
+		picker = restorePicker(s.picker, new Set(rosterPlayers.map((p) => p.id)));
 		activeTeam = 0;
 		openMatches = [];
 		editingGoal = null;
@@ -901,7 +901,12 @@
 			{#if !picker}
 				<span class="flex items-center gap-2">
 					{#if !editing}
-						<button type="button" class="btn btn-sm btn-soft btn-primary" onclick={openPicker}>
+						<button
+							type="button"
+							class="btn btn-sm btn-soft btn-primary"
+							disabled={!!draftPrompt}
+							onclick={openPicker}
+						>
 							{t('picker.open')}
 						</button>
 					{/if}
@@ -961,7 +966,7 @@
 					</div>
 				{/each}
 			</div>
-	
+
 			{#if teams[activeTeam]}
 				<div class="block">
 					<label class="blabel" for="team-name">{t('day.teamName')}</label>
@@ -975,7 +980,7 @@
 						autocomplete="off"
 					/>
 				</div>
-	
+
 				<div class="block">
 					<label class="blabel" for="player-search">
 						{t('day.roster', { name: teamLabel(activeTeam) })}
