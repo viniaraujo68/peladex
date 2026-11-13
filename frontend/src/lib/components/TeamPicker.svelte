@@ -90,24 +90,42 @@
 </script>
 
 <script>
-	import { tick } from 'svelte';
+	import { onMount, tick } from 'svelte';
+	import { Avatar, Modal } from '@viniaraujo68/plinth/components';
 	import { confirm } from '@viniaraujo68/plinth/confirm';
 	import { localeTag, t } from '$lib/i18n.svelte.js';
 	import { fold } from '$lib/fold.js';
+	import { errorMessage, get } from '$lib/http.js';
+	import { formatAverage, formatRate } from '$lib/format.svelte.js';
+	import { ownerPhotoUrl } from '$lib/photo.js';
+	import FormDots from './FormDots.svelte';
 	import Icon from './Icon.svelte';
 	import TeamCrest from './TeamCrest.svelte';
+
+	const LINES = ['goalkeeper', 'defense', 'midfield', 'attack'];
 
 	/**
 	 * @type {{
 	 *   picker: PickerState,
+	 *   groupId: number|string,
 	 *   players: import('$lib/types.js').Player[],
 	 *   teamCount: number,
+	 *   trackScorers: boolean,
 	 *   teamLook: (index: number) => { name: string, color: string },
 	 *   onapply: (teams: number[][]) => unknown,
 	 *   oncancel: () => void
 	 * }}
 	 */
-	let { picker = $bindable(), players, teamCount, teamLook, onapply, oncancel } = $props();
+	let {
+		picker = $bindable(),
+		groupId,
+		players,
+		teamCount,
+		trackScorers,
+		teamLook,
+		onapply,
+		oncancel
+	} = $props();
 
 	let query = $state('');
 	let activeTeam = $state(0);
@@ -116,10 +134,49 @@
 	let root = $state();
 	/** @type {ReturnType<typeof setInterval>|undefined} */
 	let drawTimer;
+	let rows = $state(/** @type {Map<number, import('$lib/types.js').PlayerRow>} */ (new Map()));
+	let lineByCode = $state(/** @type {Map<string, string>} */ (new Map()));
+	let statsError = $state('');
+	let sortBy = $state(/** @type {'rate'|'goals'|'line'} */ ('rate'));
+	let cardId = $state(/** @type {number|null} */ (null));
+	let cardModal = $state(/** @type {import('@viniaraujo68/plinth/components').Modal|undefined} */ (undefined));
 
 	$effect(() => () => clearInterval(drawTimer));
 
+	onMount(async () => {
+		try {
+			const [stats, positions] = await Promise.all([
+				get(`/groups/${groupId}/stats`),
+				get(`/groups/${groupId}/positions`)
+			]);
+			rows = new Map(
+				stats.ranking.map((/** @type {import('$lib/types.js').PlayerRow} */ row) => [
+					row.player_id,
+					row
+				])
+			);
+			lineByCode = new Map(
+				positions.map((/** @type {import('$lib/types.js').Position} */ p) => [p.code, p.line])
+			);
+		} catch (e) {
+			statsError = t('picker.statsFailed', { message: errorMessage(e) });
+		}
+	});
+
 	const nameById = $derived(new Map(players.map((p) => [p.id, p.name])));
+	const playerById = $derived(new Map(players.map((p) => [p.id, p])));
+
+	/** @param {number} id */
+	function lineOf(id) {
+		const code = playerById.get(id)?.positions[0];
+		return (code && lineByCode.get(code)) || null;
+	}
+
+	/** @param {number} id */
+	function statOf(id) {
+		const row = rows.get(id);
+		return row?.qualified ? row : null;
+	}
 	const byName = (/** @type {number} */ a, /** @type {number} */ b) =>
 		(nameById.get(a) ?? '').localeCompare(nameById.get(b) ?? '', localeTag());
 
@@ -140,6 +197,53 @@
 			? snakeTeam(picker.picks.length, picker.order)
 			: null
 	);
+	const shownLines = $derived(
+		LINES.filter((line) => picker.presentIds.some((id) => lineOf(id) === line))
+	);
+	const summaries = $derived(
+		teams.map((ids) => {
+			const rated = ids.flatMap((id) => statOf(id) ?? []);
+			return {
+				rate: rated.length ? rated.reduce((sum, r) => sum + r.win_rate, 0) / rated.length : null,
+				goals: rated.length ? rated.reduce((sum, r) => sum + r.goals_per_match, 0) : null,
+				lines: shownLines.map((line) => ({
+					line,
+					count: ids.filter((id) => lineOf(id) === line).length
+				}))
+			};
+		})
+	);
+	const focusTeam = $derived(snake ? turn : activeTeam);
+	const missing = $derived(
+		new Set(
+			focusTeam === null
+				? []
+				: (summaries[focusTeam]?.lines ?? []).filter((l) => !l.count).map((l) => l.line)
+		)
+	);
+	const sortedPool = $derived.by(() => {
+		/** @param {number} id */
+		const score = (id) => {
+			const stat = statOf(id);
+			return (sortBy === 'goals' ? stat?.goals_per_match : stat?.win_rate) ?? -1;
+		};
+		/** @param {number} id */
+		const lineRank = (id) => {
+			const line = lineOf(id);
+			return line ? LINES.indexOf(line) : LINES.length;
+		};
+		return [...pool].sort(
+			(a, b) =>
+				(sortBy === 'line' ? lineRank(a) - lineRank(b) : 0) ||
+				score(b) - score(a) ||
+				(rows.get(b)?.matchdays ?? 0) - (rows.get(a)?.matchdays ?? 0) ||
+				byName(a, b)
+		);
+	});
+	const canChoose = $derived(!drawing && !(snake && turn === null));
+	const cardPlayer = $derived(cardId === null ? null : (playerById.get(cardId) ?? null));
+	const cardRow = $derived(cardId === null ? null : (rows.get(cardId) ?? null));
+	const cardStat = $derived(cardId === null ? null : statOf(cardId));
 	const captainsFull = $derived(picker.captainIds.length >= teamCount);
 	const canStart = $derived(
 		snake ? picker.captainIds.length === teamCount : picker.presentIds.length > 0
@@ -261,6 +365,17 @@
 	function undo() {
 		picker.picks = picker.picks.slice(0, -1);
 	}
+
+	/** @param {number} id */
+	function openCard(id) {
+		cardId = id;
+		cardModal?.show();
+	}
+
+	function chooseFromCard() {
+		if (cardId !== null) choose(cardId);
+		cardModal?.close();
+	}
 </script>
 
 <div class="picker" bind:this={root}>
@@ -361,79 +476,146 @@
 			</p>
 		{/if}
 
-		{#if pool.length}
-			<div class="block">
-				<span class="blabel" id="pool-label">
-					{t('picker.pool')} <span class="tcount">{pool.length}</span>
-				</span>
-				<div class="roster" role="group" aria-labelledby="pool-label">
-					{#each pool as id (id)}
-						<button
-							type="button"
-							class="pchip big"
-							disabled={snake && turn === null}
-							onclick={() => choose(id)}
-						>
-							{nameById.get(id) ?? '?'}
-						</button>
-					{/each}
-				</div>
-			</div>
-		{/if}
-
-		<div class="teams">
-			{#each teams as ids, team (team)}
-				{@const look = teamLook(team)}
-				<div
-					class="team"
-					class:sel={!snake && activeTeam === team}
-					class:now={turn === team || spotlight === team}
-				>
-					{#if snake}
-						{#if !drawing && picker.order.length}
-							<span class="seat">{picker.order.indexOf(team) + 1}º</span>
+		<div class="board" class:solo={!pool.length}>
+			<div class="teams">
+				{#each teams as ids, team (team)}
+					{@const look = teamLook(team)}
+					{@const sum = summaries[team]}
+					<div
+						class="team"
+						class:sel={!snake && activeTeam === team}
+						class:now={turn === team || spotlight === team}
+					>
+						{#if snake}
+							{#if !drawing && picker.order.length}
+								<span class="seat">{picker.order.indexOf(team) + 1}º</span>
+							{/if}
+							<div class="thead">
+								<TeamCrest name={look.name} color={look.color} />
+								<span class="tname">{look.name}</span>
+							</div>
+						{:else}
+							<button
+								type="button"
+								class="thead"
+								aria-pressed={activeTeam === team}
+								onclick={() => (activeTeam = team)}
+							>
+								<TeamCrest name={look.name} color={look.color} />
+								<span class="tname">{look.name}</span>
+							</button>
 						{/if}
-						<div class="thead">
-							<TeamCrest name={look.name} color={look.color} />
-							<span class="tname">{look.name}</span>
+						<div class="tsum">
+							<span>{formatRate(sum.rate)}</span>
+							{#if trackScorers}
+								<span>
+									{sum.goals === null ? '—' : t('picker.goalsPerMatch', { n: formatAverage(sum.goals) })}
+								</span>
+							{/if}
 						</div>
-					{:else}
-						<button
-							type="button"
-							class="thead"
-							aria-pressed={activeTeam === team}
-							onclick={() => (activeTeam = team)}
-						>
-							<TeamCrest name={look.name} color={look.color} />
-							<span class="tname">{look.name}</span>
-						</button>
+						{#if sum.lines.length}
+							<div class="tlines">
+								{#each sum.lines as l (l.line)}
+									<span class="tline" class:zero={!l.count}>{l.count} {t(`line.short.${l.line}`)}</span>
+								{/each}
+							</div>
+						{/if}
+						<ul class="members">
+							{#each ids as id, index (id)}
+								<li>
+									{#if snake}
+										<span class="member">
+											{nameById.get(id) ?? '?'}
+											{#if index === 0}
+												<span class="cap" title={t('picker.captain')}>C</span>
+											{/if}
+										</span>
+									{:else}
+										<button
+											type="button"
+											class="member"
+											aria-label={t('picker.release', { name: nameById.get(id) ?? '?' })}
+											onclick={() => release(id)}
+										>
+											{nameById.get(id) ?? '?'}
+											<Icon name="close" class="size-3 opacity-60" />
+										</button>
+									{/if}
+								</li>
+							{/each}
+						</ul>
+					</div>
+				{/each}
+			</div>
+
+			{#if pool.length}
+				<div class="pool">
+					<div class="phead">
+						<span class="blabel" id="pool-label">
+							{t('picker.pool')} <span class="tcount">{pool.length}</span>
+						</span>
+						<div class="sorts" role="group" aria-label={t('picker.sortBy')}>
+							{#each trackScorers ? ['rate', 'goals', 'line'] : ['rate', 'line'] as key (key)}
+								<button
+									type="button"
+									class="sort"
+									class:on={sortBy === key}
+									aria-pressed={sortBy === key}
+									onclick={() => (sortBy = /** @type {'rate'|'goals'|'line'} */ (key))}
+								>
+									{t(`picker.sort.${key}`)}
+								</button>
+							{/each}
+						</div>
+					</div>
+					{#if statsError}
+						<p class="alert alert-soft alert-warning text-sm">{statsError}</p>
 					{/if}
-					<ul class="members">
-						{#each ids as id, index (id)}
-							<li>
-								{#if snake}
-									<span class="member">
-										{nameById.get(id) ?? '?'}
-										{#if index === 0}
-											<span class="cap" title={t('picker.captain')}>C</span>
-										{/if}
+					<ul class="plist" aria-labelledby="pool-label">
+						{#each sortedPool as id (id)}
+							{@const player = playerById.get(id)}
+							{@const row = rows.get(id)}
+							{@const stat = statOf(id)}
+							{@const line = lineOf(id)}
+							<li class="prow" class:need={line !== null && missing.has(line)}>
+								<button
+									type="button"
+									class="pick"
+									disabled={!canChoose}
+									onclick={() => choose(id)}
+								>
+									<span class="pline">
+										<span class="pname">{player?.name ?? '?'}</span>
+										{#each player?.positions ?? [] as code (code)}
+											<span class="ptag">{t(`position.short.${code}`)}</span>
+										{/each}
 									</span>
-								{:else}
-									<button
-										type="button"
-										class="member"
-										aria-label={t('picker.release', { name: nameById.get(id) ?? '?' })}
-										onclick={() => release(id)}
-									>
-										{nameById.get(id) ?? '?'}
-										<Icon name="close" class="size-3 opacity-60" />
-									</button>
-								{/if}
+									<span class="pline pstats">
+										<span class="prate">{formatRate(stat?.win_rate)}</span>
+										{#if trackScorers}
+											<span>
+												{stat
+													? t('picker.goalsPerMatch', { n: formatAverage(stat.goals_per_match) })
+													: '—'}
+											</span>
+										{/if}
+										<FormDots form={row?.recent_form ?? []} />
+										<span class="pdays">{t('common.days', { count: row?.matchdays ?? 0 })}</span>
+									</span>
+								</button>
+								<button
+									type="button"
+									class="info"
+									aria-label={t('picker.showPlayer', { name: player?.name ?? '?' })}
+									onclick={() => openCard(id)}
+								>
+									<Icon name="info" class="size-5" />
+								</button>
 							</li>
 						{/each}
 					</ul>
 				</div>
-			{/each}
+			{/if}
 		</div>
 
 		<div class="actions">
@@ -462,6 +644,83 @@
 		</div>
 	{/if}
 </div>
+
+<Modal
+	bind:this={cardModal}
+	title={cardPlayer?.name ?? ''}
+	closeLabel={t('common.close')}
+	class="max-w-[420px]"
+>
+	{#if cardPlayer}
+		<div class="pcard">
+			<div class="chead">
+				<Avatar
+					name={cardPlayer.name}
+					src={ownerPhotoUrl(groupId, cardPlayer.id, cardPlayer.photo_version)}
+					size="3.5rem"
+				/>
+				<div class="flex min-w-0 flex-col gap-1">
+					{#if cardPlayer.age !== null}
+						<span class="cage">{t('player.age', { count: cardPlayer.age })}</span>
+					{/if}
+					{#if cardPlayer.positions.length}
+						<div class="flex flex-wrap gap-1.5">
+							{#each cardPlayer.positions as code (code)}
+								<span class="badge badge-soft badge-sm">{t(`position.${code}`)}</span>
+							{/each}
+						</div>
+					{/if}
+				</div>
+			</div>
+			<dl class="cstats">
+				<div>
+					<dt>{t('metric.win_rate')}</dt>
+					<dd>{formatRate(cardStat?.win_rate)}</dd>
+				</div>
+				{#if trackScorers}
+					<div>
+						<dt>{t('picker.goalsPerMatchLabel')}</dt>
+						<dd>{formatAverage(cardStat?.goals_per_match)}</dd>
+					</div>
+				{/if}
+				<div>
+					<dt>{t('player.days')}</dt>
+					<dd>{cardRow?.matchdays ?? 0}</dd>
+				</div>
+				<div>
+					<dt>{t('metric.titlesGroup')}</dt>
+					<dd>{cardRow?.titles ?? 0}</dd>
+				</div>
+				<div>
+					<dt>{t('metric.mvp_count')}</dt>
+					<dd>{cardRow?.mvp_count ?? 0}</dd>
+				</div>
+				<div>
+					<dt>{t('picker.form')}</dt>
+					<dd><FormDots form={cardRow?.recent_form ?? []} /></dd>
+				</div>
+			</dl>
+		</div>
+	{/if}
+
+	{#snippet footer()}
+		{#if cardPlayer}
+			<a
+				class="btn"
+				href={`/groups/${groupId}/players/${cardPlayer.id}`}
+				target="_blank"
+				rel="noopener"
+			>
+				{t('picker.fullProfile')}
+			</a>
+			{#if canChoose && cardId !== null && pool.includes(cardId) && focusTeam !== null}
+				<button type="button" class="btn btn-primary" onclick={chooseFromCard}>
+					{t('picker.chooseFor', { team: label(focusTeam) })}
+				</button>
+			{/if}
+		{/if}
+	{/snippet}
+</Modal>
 
 <style>
 	.picker {
@@ -510,11 +769,6 @@
 		color: var(--ink-primary);
 		font-weight: 600;
 	}
-	.pchip.big {
-		min-height: 40px;
-		font-size: 0.9rem;
-		font-weight: 600;
-	}
 	.pchip:disabled {
 		opacity: 0.5;
 		cursor: default;
@@ -537,6 +791,209 @@
 		gap: 10px;
 		font-size: 1.25rem;
 		font-weight: 700;
+	}
+	.board {
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+	}
+	@media (min-width: 900px) {
+		.board {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+			align-items: start;
+		}
+		.board.solo {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.board .teams {
+			position: sticky;
+			top: 80px;
+			order: 2;
+		}
+	}
+	.pool {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.phead {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 6px;
+	}
+	.sorts {
+		display: inline-flex;
+		border: 1px solid color-mix(in oklch, var(--color-base-content) 15%, transparent);
+		border-radius: var(--radius-field);
+		overflow: hidden;
+	}
+	.sort {
+		min-height: 32px;
+		padding: 0 10px;
+		background: none;
+		border: 0;
+		color: inherit;
+		font: inherit;
+		font-size: 0.78rem;
+		cursor: pointer;
+	}
+	.sort + .sort {
+		border-left: 1px solid color-mix(in oklch, var(--color-base-content) 15%, transparent);
+	}
+	.sort.on {
+		background: color-mix(in oklch, var(--color-primary) 16%, transparent);
+		color: var(--ink-primary);
+		font-weight: 600;
+	}
+	.plist {
+		display: flex;
+		flex-direction: column;
+		border: 1px solid color-mix(in oklch, var(--color-base-content) 14%, transparent);
+		border-radius: var(--radius-field);
+		overflow: hidden;
+	}
+	.prow {
+		display: flex;
+		align-items: stretch;
+		border-left: 3px solid transparent;
+	}
+	.prow + .prow {
+		border-top: 1px solid color-mix(in oklch, var(--color-base-content) 10%, transparent);
+	}
+	.prow.need {
+		border-left-color: var(--color-primary);
+		background: color-mix(in oklch, var(--color-primary) 7%, transparent);
+	}
+	.pick {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		gap: 4px;
+		min-width: 0;
+		padding: 8px 6px 8px 9px;
+		background: none;
+		border: 0;
+		color: inherit;
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+	.pick:hover:not(:disabled) {
+		background: color-mix(in oklch, var(--color-base-content) 5%, transparent);
+	}
+	.pick:disabled {
+		cursor: default;
+	}
+	.pline {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px 8px;
+	}
+	.pname {
+		font-size: 1rem;
+		font-weight: 700;
+	}
+	.ptag {
+		padding: 0 5px;
+		border-radius: 4px;
+		background: color-mix(in oklch, var(--color-base-content) 9%, transparent);
+		font-size: 0.68rem;
+		font-weight: 700;
+		line-height: 1.5;
+		color: var(--ink-muted);
+	}
+	.prow.need .pname + .ptag {
+		background: color-mix(in oklch, var(--color-primary) 22%, transparent);
+		color: var(--ink-primary);
+	}
+	.pstats {
+		font-size: 0.8rem;
+		color: var(--ink-muted);
+		font-variant-numeric: tabular-nums;
+	}
+	.prate {
+		min-width: 3ch;
+		font-weight: 700;
+		color: var(--color-base-content);
+	}
+	.pdays {
+		margin-left: auto;
+	}
+	.info {
+		display: grid;
+		place-items: center;
+		width: 44px;
+		background: none;
+		border: 0;
+		color: var(--ink-muted);
+		cursor: pointer;
+	}
+	.info:hover {
+		color: var(--color-base-content);
+	}
+	.tsum {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 2px 8px;
+		padding: 0 4px;
+		font-size: 0.74rem;
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+	}
+	.tlines {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 2px;
+		padding: 0 4px 2px;
+	}
+	.tline {
+		padding: 0 3px;
+		border: 1px solid transparent;
+		border-radius: 4px;
+		background: color-mix(in oklch, var(--color-base-content) 9%, transparent);
+		font-size: 0.62rem;
+		font-weight: 700;
+		line-height: 1.5;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+	.tline.zero {
+		border-style: dashed;
+		border-color: color-mix(in oklch, var(--color-base-content) 30%, transparent);
+		background: none;
+		color: var(--ink-muted);
+	}
+	.pcard {
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+	}
+	.chead {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+	}
+	.cage {
+		font-size: 0.86rem;
+		color: var(--ink-muted);
+	}
+	.cstats {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+		gap: 10px;
+	}
+	.cstats dt {
+		font-size: 0.72rem;
+		color: var(--ink-muted);
+	}
+	.cstats dd {
+		font-size: 1.05rem;
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
 	}
 	.teams {
 		display: grid;
