@@ -64,7 +64,7 @@ def roster(db: DBSession, group_id: int) -> Roster:
 def team_members(team: models.Team, group: models.Group,
                  roster: Roster) -> list[schemas.TeamMemberOut]:
     member_ids = [member.player_id for member in team.members]
-    placements = lineup.place_team(team.id, member_ids, roster.preferences, roster.lines, group)
+    placements = lineup.place_team(team.matchday_id, member_ids, roster.preferences, roster.lines, group)
     return [
         schemas.TeamMemberOut(
             player_id=player_id,
