@@ -1,5 +1,4 @@
 import random
-import secrets
 import sys
 from datetime import date, timedelta
 from pathlib import Path
@@ -13,7 +12,8 @@ from app.db import engine, init_db  # noqa: E402
 from app.security import hash_password  # noqa: E402
 from app.services import unique_slug  # noqa: E402
 
-OWNER_USERNAME = "vini"
+OWNER_USERNAME = "teste"
+OWNER_PASSWORD = "teste123"
 GROUP_NAME = "Pelada da Quinta"
 GROUP_DESCRIPTION = "Toda quinta, 19h, campo do Ze"
 VISIBILITY = "public"
@@ -210,8 +210,7 @@ def main() -> None:
         if db.exec(select(func.count()).select_from(models.User)).one():
             sys.exit("the database already has users; the demo seed only runs on an empty database")
 
-        password = secrets.token_urlsafe(16)
-        owner = models.User(username=OWNER_USERNAME, password_hash=hash_password(password))
+        owner = models.User(username=OWNER_USERNAME, password_hash=hash_password(OWNER_PASSWORD))
         db.add(owner)
         db.flush()
 
@@ -289,8 +288,7 @@ def main() -> None:
 
         db.commit()
         print(f"{len(result.matchdays)} matchdays written to '{group.name}' (slug: {group.slug})")
-        print(f"login: {OWNER_USERNAME} / {password}")
-        print("this password is shown only once")
+        print(f"login: {OWNER_USERNAME} / {OWNER_PASSWORD}")
 
 
 if __name__ == "__main__":
