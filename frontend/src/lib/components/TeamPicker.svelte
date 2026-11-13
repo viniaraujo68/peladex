@@ -4,15 +4,12 @@
 	 *   step: 'setup'|'pick',
 	 *   mode: 'free'|'snake',
 	 *   presentIds: number[],
-	 *   teamCount: number,
 	 *   captainIds: number[],
 	 *   order: number[],
 	 *   picks: number[],
 	 *   freeTeams: number[][]
 	 * }} PickerState
 	 */
-
-	const MAX_TEAMS = 20;
 
 	/** @param {number[][]} teams @param {number} count */
 	function fit(teams, count) {
@@ -26,23 +23,23 @@
 
 	/** @param {number[][]} teams @returns {PickerState} */
 	export function newPicker(teams) {
-		const teamCount = Math.min(MAX_TEAMS, Math.max(2, teams.length));
 		return {
 			step: 'setup',
 			mode: 'free',
 			presentIds: teams.flat(),
-			teamCount,
 			captainIds: [],
 			order: [],
 			picks: [],
-			freeTeams: fit(teams, teamCount)
+			freeTeams: teams.map((ids) => [...ids])
 		};
 	}
 
-	/** @param {any} raw @param {Set<number>} knownIds @returns {PickerState|null} */
-	export function restorePicker(raw, knownIds) {
+	/**
+	 * @param {any} raw @param {Set<number>} knownIds @param {number} teamCount
+	 * @returns {PickerState|null}
+	 */
+	export function restorePicker(raw, knownIds, teamCount) {
 		if (!raw || typeof raw !== 'object') return null;
-		const teamCount = Math.min(MAX_TEAMS, Math.max(2, Number(raw.teamCount) || 2));
 		const presentIds = [...new Set(ids(raw.presentIds))].filter((id) => knownIds.has(id));
 		const present = new Set(presentIds);
 		const captainIds = [...new Set(ids(raw.captainIds))].filter((id) => present.has(id));
@@ -64,7 +61,6 @@
 			step: raw.step === 'pick' ? 'pick' : 'setup',
 			mode: raw.mode === 'snake' ? 'snake' : 'free',
 			presentIds,
-			teamCount,
 			captainIds,
 			order: drawn ? order : [],
 			picks,
@@ -142,7 +138,6 @@
 	);
 	const canStart = $derived(snake ? picker.captainIds.length >= 2 : picker.presentIds.length > 0);
 	const canApply = $derived(!drawing && teams.filter((ids) => ids.length).length >= 2);
-	const maxTeams = $derived(Math.min(MAX_TEAMS, Math.max(2, picker.presentIds.length)));
 
 	/** @param {number} team */
 	function label(team) {
@@ -207,14 +202,6 @@
 			: [...picker.captainIds, id];
 		picker.order = [];
 		picker.picks = [];
-	}
-
-	/** @param {number} delta */
-	function bumpTeams(delta) {
-		const count = Math.min(maxTeams, Math.max(2, picker.teamCount + delta));
-		picker.teamCount = count;
-		picker.freeTeams = fit(picker.freeTeams, count);
-		activeTeam = Math.min(activeTeam, count - 1);
 	}
 
 	async function start() {
@@ -296,7 +283,7 @@
 
 		<div class="block">
 			<label class="blabel" for="picker-search">
-				{t('picker.present', { n: picker.presentIds.length })}
+				{t('picker.present')} <span class="tcount">{picker.presentIds.length}</span>
 			</label>
 			<label class="input w-full">
 				<Icon name="search" class="size-4 opacity-60" />
@@ -329,7 +316,7 @@
 		{#if snake}
 			<div class="block">
 				<span class="blabel" id="captains-label">
-					{t('picker.captains', { n: picker.captainIds.length })}
+					{t('picker.captains')} <span class="tcount">{picker.captainIds.length}</span>
 				</span>
 				<div class="roster" role="group" aria-labelledby="captains-label">
 					{#each presentSorted as id (id)}
@@ -343,27 +330,6 @@
 							{nameById.get(id) ?? '?'}
 						</button>
 					{/each}
-				</div>
-			</div>
-		{:else}
-			<div class="block">
-				<span class="blabel" id="team-count-label">{t('picker.teamCount')}</span>
-				<div class="stepper" role="group" aria-labelledby="team-count-label">
-					<button
-						type="button"
-						class="stepbtn"
-						aria-label="-"
-						disabled={picker.teamCount <= 2}
-						onclick={() => bumpTeams(-1)}>−</button
-					>
-					<span class="count">{picker.teamCount}</span>
-					<button
-						type="button"
-						class="stepbtn"
-						aria-label="+"
-						disabled={picker.teamCount >= maxTeams}
-						onclick={() => bumpTeams(1)}>+</button
-					>
 				</div>
 			</div>
 		{/if}
@@ -388,7 +354,9 @@
 
 		{#if pool.length}
 			<div class="block">
-				<span class="blabel" id="pool-label">{t('picker.pool', { n: pool.length })}</span>
+				<span class="blabel" id="pool-label">
+					{t('picker.pool')} <span class="tcount">{pool.length}</span>
+				</span>
 				<div class="roster" role="group" aria-labelledby="pool-label">
 					{#each pool as id (id)}
 						<button
@@ -542,30 +510,15 @@
 		opacity: 0.5;
 		cursor: default;
 	}
-	.stepper {
-		display: inline-flex;
-		align-items: center;
-		align-self: flex-start;
-		border: 1px solid color-mix(in oklch, var(--color-base-content) 16%, transparent);
-		border-radius: var(--radius-field);
-	}
-	.stepbtn {
-		width: 40px;
-		height: 40px;
-		background: none;
-		border: 0;
-		color: inherit;
-		font-size: 1.1rem;
-		cursor: pointer;
-	}
-	.stepbtn:disabled {
-		opacity: 0.35;
-		cursor: default;
-	}
-	.count {
-		min-width: 2ch;
-		text-align: center;
-		font-weight: 700;
+	.tcount {
+		display: inline-grid;
+		place-items: center;
+		min-width: 1.5em;
+		height: 1.5em;
+		margin-left: 2px;
+		border-radius: 999px;
+		background: color-mix(in oklch, var(--color-base-content) 10%, transparent);
+		font-size: 0.7rem;
 		font-variant-numeric: tabular-nums;
 	}
 	.turn {
