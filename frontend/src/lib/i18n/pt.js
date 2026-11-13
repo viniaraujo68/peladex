@@ -176,7 +176,7 @@ export default {
 	'picker.unpickTitle': 'Desfazer escolhas?',
 	'picker.unpickBody': 'As escolhas feitas depois de {name} voltam para quem está sem time.',
 	'picker.replaceTitle': 'Trocar os times?',
-	'picker.replaceBody': 'Os jogos lançados ficam; os de times que deixarem de existir saem.',
+	'picker.replaceBody': 'Os jogos lançados ficam. Gol de quem mudou de time aparece no aviso de placar.',
 	'day.loadFailed': 'Não foi possível carregar este dia: {message}',
 	'day.needTwoTeams': 'Um dia de pelada precisa de pelo menos dois times.',
 	'day.needTeamName': 'Todo time precisa de um nome.',

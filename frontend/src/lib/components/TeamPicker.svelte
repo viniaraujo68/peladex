@@ -42,11 +42,13 @@
 		if (!raw || typeof raw !== 'object') return null;
 		const presentIds = [...new Set(ids(raw.presentIds))].filter((id) => knownIds.has(id));
 		const present = new Set(presentIds);
-		const captainIds = [...new Set(ids(raw.captainIds))].filter((id) => present.has(id));
+		const captainIds = [...new Set(ids(raw.captainIds))]
+			.filter((id) => present.has(id))
+			.slice(0, teamCount);
 		const order = ids(raw.order);
 		const drawn =
-			captainIds.length >= 2 &&
-			order.length === captainIds.length &&
+			captainIds.length === teamCount &&
+			order.length === teamCount &&
 			captainIds.every((_, index) => order.includes(index));
 		const placed = new Set(captainIds);
 		const picks = drawn
@@ -57,9 +59,10 @@
 		const freeTeams = rawTeams.map((/** @type {unknown} */ team) =>
 			ids(team).filter((id) => present.has(id) && !assigned.has(id) && assigned.add(id))
 		);
+		const mode = raw.mode === 'snake' ? 'snake' : 'free';
 		return {
-			step: raw.step === 'pick' ? 'pick' : 'setup',
-			mode: raw.mode === 'snake' ? 'snake' : 'free',
+			step: raw.step === 'pick' && (mode === 'free' || drawn) ? 'pick' : 'setup',
+			mode,
 			presentIds,
 			captainIds,
 			order: drawn ? order : [],
@@ -98,12 +101,13 @@
 	 * @type {{
 	 *   picker: PickerState,
 	 *   players: import('$lib/types.js').Player[],
+	 *   teamCount: number,
 	 *   teamLook: (index: number) => { name: string, color: string },
 	 *   onapply: (teams: number[][]) => unknown,
 	 *   oncancel: () => void
 	 * }}
 	 */
-	let { picker = $bindable(), players, teamLook, onapply, oncancel } = $props();
+	let { picker = $bindable(), players, teamCount, teamLook, onapply, oncancel } = $props();
 
 	let query = $state('');
 	let activeTeam = $state(0);
@@ -136,7 +140,10 @@
 			? snakeTeam(picker.picks.length, picker.order)
 			: null
 	);
-	const canStart = $derived(snake ? picker.captainIds.length >= 2 : picker.presentIds.length > 0);
+	const captainsFull = $derived(picker.captainIds.length >= teamCount);
+	const canStart = $derived(
+		snake ? picker.captainIds.length === teamCount : picker.presentIds.length > 0
+	);
 	const canApply = $derived(!drawing && teams.filter((ids) => ids.length).length >= 2);
 
 	/** @param {number} team */
@@ -205,7 +212,7 @@
 	}
 
 	async function start() {
-		if (snake && picker.order.length !== picker.captainIds.length) draw();
+		if (snake && picker.order.length !== teamCount) draw();
 		picker.step = 'pick';
 		await tick();
 		root?.scrollIntoView({ block: 'start' });
@@ -316,7 +323,8 @@
 		{#if snake}
 			<div class="block">
 				<span class="blabel" id="captains-label">
-					{t('picker.captains')} <span class="tcount">{picker.captainIds.length}</span>
+					{t('picker.captains')}
+					<span class="tcount">{picker.captainIds.length}/{teamCount}</span>
 				</span>
 				<div class="roster" role="group" aria-labelledby="captains-label">
 					{#each presentSorted as id (id)}
@@ -325,6 +333,7 @@
 							class="pchip"
 							class:on={picker.captainIds.includes(id)}
 							aria-pressed={picker.captainIds.includes(id)}
+							disabled={captainsFull && !picker.captainIds.includes(id)}
 							onclick={() => toggleCaptain(id)}
 						>
 							{nameById.get(id) ?? '?'}
@@ -337,7 +346,7 @@
 		<div class="actions">
 			<button type="button" class="btn btn-sm" onclick={oncancel}>{t('common.cancel')}</button>
 			<button type="button" class="btn btn-sm btn-primary" disabled={!canStart} onclick={start}>
-				{snake && picker.order.length !== picker.captainIds.length
+				{snake && picker.order.length !== teamCount
 					? t('picker.draw')
 					: t('picker.next')}
 			</button>
@@ -516,6 +525,7 @@
 		min-width: 1.5em;
 		height: 1.5em;
 		margin-left: 2px;
+		padding: 0 0.4em;
 		border-radius: 999px;
 		background: color-mix(in oklch, var(--color-base-content) 10%, transparent);
 		font-size: 0.7rem;
