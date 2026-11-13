@@ -176,7 +176,7 @@ export default {
 	'picker.unpickTitle': 'Undo picks?',
 	'picker.unpickBody': 'The picks made after {name} go back to the players with no team.',
 	'picker.replaceTitle': 'Replace the teams?',
-	'picker.replaceBody': 'Matches already entered stay; those of teams that no longer exist are removed.',
+	'picker.replaceBody': 'Matches already entered stay. Goals by players who changed teams show up in the score warning.',
 	'day.loadFailed': 'Could not load this matchday: {message}',
 	'day.needTwoTeams': 'A matchday needs at least two teams.',
 	'day.needTeamName': 'Every team needs a name.',

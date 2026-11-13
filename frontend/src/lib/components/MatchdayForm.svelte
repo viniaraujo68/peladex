@@ -244,8 +244,7 @@
 
 	/** @param {number} index */
 	function pickerTeam(index) {
-		if (teams[index]) return { name: teamLabel(index), color: teams[index].color };
-		return { name: freePresets[index - teams.length] ?? `#${index + 1}`, color: '' };
+		return { name: teamLabel(index), color: teams[index]?.color ?? '' };
 	}
 
 	function openPicker() {
@@ -264,14 +263,7 @@
 		) {
 			return;
 		}
-		const looks = picked.map((_, index) => pickerTeam(index));
-		teams = picked.map((playerIds, index) => ({
-			key: nextTeamKey(),
-			name: teams[index]?.name ?? looks[index].name,
-			color: looks[index].color,
-			playerIds
-		}));
-		matches = matches.filter((m) => m.home < teams.length && m.away < teams.length);
+		teams = teams.map((team, index) => ({ ...team, playerIds: picked[index] ?? [] }));
 		picker = null;
 		activeTeam = 0;
 		openMatches = [];
@@ -926,6 +918,7 @@
 			<TeamPicker
 				bind:picker
 				players={rosterPlayers}
+				teamCount={teams.length}
 				teamLook={pickerTeam}
 				onapply={applyPicked}
 				oncancel={() => (picker = null)}
