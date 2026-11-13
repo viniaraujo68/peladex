@@ -4,6 +4,7 @@
 	import { del, patch, put, errorMessage } from '$lib/http.js';
 	import { t } from '$lib/i18n.svelte.js';
 	import { ownerPhotoUrl, shrinkPhoto } from '$lib/photo.js';
+	import PitchField from './PitchField.svelte';
 
 	/**
 	 * @type {{
@@ -162,25 +163,25 @@
 			<input id="p-birth" type="date" class="input w-full" max={today} bind:value={birthDate} />
 		</div>
 		<fieldset>
-			<legend class="mb-1.5 text-xs font-medium text-base-content/80">
-				{t('settings.positions')}
-			</legend>
-			<div class="field">
-				{#each field as code (code)}
-					{@const rank = chosen.indexOf(code) + 1}
-					<button
-						type="button"
-						class="pos"
-						class:on={rank > 0}
-						aria-pressed={rank > 0}
-						style:grid-column={fieldColumn(code)}
-						onclick={() => toggle(code)}
-					>
-						{#if rank > 0}<span class="rank">{rank}</span>{/if}
-						{t(`position.${code}`)}
-					</button>
-				{/each}
-			</div>
+			<legend class="sr-only">{t('settings.positions')}</legend>
+			<PitchField color="var(--color-primary)" --pitch-box-height="46px">
+				<div class="spots">
+					{#each field as code (code)}
+						{@const rank = chosen.indexOf(code) + 1}
+						<button
+							type="button"
+							class="spot"
+							class:on={rank > 0}
+							aria-pressed={rank > 0}
+							style:grid-column={fieldColumn(code)}
+							onclick={() => toggle(code)}
+						>
+							<span class="dot">{rank > 0 ? rank : ''}</span>
+							<span class="spot-name">{t(`position.${code}`)}</span>
+						</button>
+					{/each}
+				</div>
+			</PitchField>
 		</fieldset>
 	</form>
 
@@ -200,45 +201,52 @@
 		align-items: center;
 		gap: 14px;
 	}
-	.field {
+	.spots {
+		position: relative;
+		flex: 1;
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 6px;
-		padding: 8px;
-		border-radius: var(--radius-box);
-		background: color-mix(in oklch, var(--color-primary) 7%, transparent);
+		align-content: space-between;
+		gap: 2px 6px;
+		padding: 52px 0 4px;
 	}
-	.pos {
-		position: relative;
+	.spot {
 		display: flex;
+		flex-direction: column;
 		align-items: center;
-		justify-content: center;
+		gap: 2px;
 		min-height: 44px;
-		padding: 6px 8px;
-		border: 1px solid color-mix(in oklch, var(--color-base-content) 15%, transparent);
-		border-radius: var(--radius-field);
-		background: var(--color-base-100);
-		font-size: 0.84rem;
-		line-height: 1.2;
-		text-align: center;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
 		cursor: pointer;
 	}
-	.pos.on {
-		border-color: var(--color-primary);
-		color: var(--ink-primary);
-	}
-	.rank {
-		position: absolute;
-		top: -7px;
-		right: -7px;
+	.dot {
 		display: grid;
 		place-items: center;
-		width: 20px;
-		height: 20px;
+		width: 30px;
+		height: 30px;
+		border: 2px dashed color-mix(in oklab, var(--color-primary) 55%, var(--color-base-content));
 		border-radius: 999px;
+		background: var(--color-base-100);
+		font-size: 0.86rem;
+		font-weight: 700;
+	}
+	.spot.on .dot {
+		border: 2px solid var(--color-base-100);
 		background: var(--color-primary);
 		color: var(--color-primary-content);
+		box-shadow: 0 0 0 2px var(--color-primary);
+	}
+	.spot-name {
 		font-size: 0.72rem;
 		font-weight: 600;
+		line-height: 1.15;
+		text-align: center;
+	}
+	.spot.on .spot-name {
+		color: var(--ink-primary);
 	}
 </style>
