@@ -670,7 +670,7 @@
 				assistId: g.assistId ?? null
 			}))
 		}));
-		picker = restorePicker(s.picker, new Set(rosterPlayers.map((p) => p.id)));
+		picker = restorePicker(s.picker, new Set(rosterPlayers.map((p) => p.id)), teams.length);
 		activeTeam = 0;
 		openMatches = [];
 		editingGoal = null;
