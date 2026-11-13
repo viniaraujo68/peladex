@@ -1,5 +1,3 @@
-import re
-
 import pytest
 from sqlmodel import Session, SQLModel, create_engine, func, select
 
@@ -33,8 +31,7 @@ def test_it_refuses_a_database_that_already_has_users(api, output, monkeypatch):
     assert user_count(engine) == users
 
 
-def test_an_empty_database_gets_a_random_password_printed_once(tmp_path, output, monkeypatch,
-                                                                capsys):
+def test_an_empty_database_gets_the_test_login(tmp_path, output, monkeypatch, capsys):
     fresh = create_engine(f"sqlite:///{tmp_path / 'seed.db'}")
     monkeypatch.setattr(seed_demo, "engine", fresh)
     monkeypatch.setattr(seed_demo, "init_db", lambda: SQLModel.metadata.create_all(fresh))
@@ -42,12 +39,9 @@ def test_an_empty_database_gets_a_random_password_printed_once(tmp_path, output,
 
     seed_demo.main()
 
-    out = capsys.readouterr().out
-    password = re.search(rf"login: {seed_demo.OWNER_USERNAME} / (\S+)", out).group(1)
-    assert password != "pelada123"
-    assert len(password) >= 16
-    assert out.count(password) == 1
+    assert "login: teste / teste123" in capsys.readouterr().out
     with Session(fresh) as db:
         owner = db.exec(select(models.User)).one()
-        assert verify_password(password, owner.password_hash)
+        assert owner.username == "teste"
+        assert verify_password("teste123", owner.password_hash)
         assert db.exec(select(func.count()).select_from(models.Matchday)).one() > 0
