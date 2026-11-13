@@ -917,8 +917,10 @@
 		{#if picker}
 			<TeamPicker
 				bind:picker
+				{groupId}
 				players={rosterPlayers}
 				teamCount={teams.length}
+				{trackScorers}
 				teamLook={pickerTeam}
 				onapply={applyPicked}
 				oncancel={() => (picker = null)}
