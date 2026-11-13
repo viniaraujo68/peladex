@@ -12,18 +12,21 @@
 	 */
 	let { name, age = null, positions = [], photoUrl = null } = $props();
 
-	const facts = $derived([
-		...(age === null ? [] : [t('player.age', { count: age })]),
-		...positions.map((code) => t(`position.${code}`))
-	]);
 </script>
 
 <div class="player-card">
 	<Avatar {name} src={photoUrl} size="3.5rem" />
 	<div class="flex min-w-0 flex-col gap-0.5">
 		<h2 class="text-2xl font-semibold tracking-tight">{name}</h2>
-		{#if facts.length}
-			<p class="facts">{facts.join(' · ')}</p>
+		{#if age !== null}
+			<p class="age">{t('player.age', { count: age })}</p>
+		{/if}
+		{#if positions.length}
+			<div class="positions">
+				{#each positions as code (code)}
+					<span class="badge badge-soft badge-sm">{t(`position.${code}`)}</span>
+				{/each}
+			</div>
 		{/if}
 	</div>
 </div>
@@ -34,8 +37,14 @@
 		align-items: center;
 		gap: 14px;
 	}
-	.facts {
+	.age {
 		font-size: 0.86rem;
 		color: var(--ink-muted);
+	}
+	.positions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin-top: 4px;
 	}
 </style>
