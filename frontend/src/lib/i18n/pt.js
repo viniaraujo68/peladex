@@ -191,6 +191,8 @@ export default {
 		one: 'Abaixo do mínimo de {count} dia do ranking',
 		other: 'Abaixo do mínimo de {count} dias do ranking'
 	},
+	'picker.enterMarks': 'Enter marca {name}.',
+	'picker.enterUnmarks': 'Enter desmarca {name}.',
 	'picker.statsFailed': 'Não deu para carregar as estatísticas: {message}',
 	'line.short.goalkeeper': 'GOL',
 	'line.short.defense': 'DEF',

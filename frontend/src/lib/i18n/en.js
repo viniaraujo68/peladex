@@ -191,6 +191,8 @@ export default {
 		one: 'Below the ranking minimum of {count} day',
 		other: 'Below the ranking minimum of {count} days'
 	},
+	'picker.enterMarks': 'Enter marks {name}.',
+	'picker.enterUnmarks': 'Enter unmarks {name}.',
 	'picker.statsFailed': 'Could not load the stats: {message}',
 	'line.short.goalkeeper': 'GK',
 	'line.short.defense': 'DEF',
