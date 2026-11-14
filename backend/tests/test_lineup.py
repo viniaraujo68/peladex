@@ -24,8 +24,9 @@ def _group(outfield_players=7) -> models.Group:
     return models.Group(owner_id=1, name="g", slug="g", outfield_players=outfield_players)
 
 
-def _place(preferences: dict[int, list[str]], matchday_id=1, group=None):
-    return place_team(matchday_id, list(preferences), preferences, LINES, group or _group())
+def _place(preferences: dict[int, list[str]], matchday_id=1, group=None, rates=None):
+    return place_team(matchday_id, list(preferences), preferences, LINES, group or _group(),
+                      rates or {})
 
 
 def _lines(placements) -> dict[int, str]:
@@ -108,6 +109,40 @@ def test_the_side_of_the_preferred_position_is_kept():
     assert placed[2] == ("attack", "right_winger")
 
 
+def _positions(placements, *player_ids) -> list[str | None]:
+    return [placements[player_id].position for player_id in player_ids]
+
+
+def test_a_full_back_moves_to_the_free_side_instead_of_doubling_one():
+    placed = _place(_squad(
+        ["center_back", "right_back", "left_back"],
+        ["right_back", "left_back"],
+        ["right_back", "left_back"],
+        ["midfielder"], ["midfielder"], ["midfielder"], ["forward"],
+    ))
+
+    assert placed[1] == ("defense", "center_back")
+    assert sorted(_positions(placed, 2, 3)) == ["left_back", "right_back"]
+
+
+def test_a_side_is_shared_when_nobody_can_move():
+    placed = _place(_squad(
+        ["right_back"], ["right_back"], ["center_back"],
+        ["midfielder"], ["midfielder"], ["midfielder"], ["forward"],
+    ))
+
+    assert _positions(placed, 1, 2, 3) == ["right_back", "right_back", "center_back"]
+
+
+def test_the_centre_takes_more_than_one_player():
+    placed = _place(_squad(
+        ["center_back", "left_back"], ["center_back", "right_back"], ["center_back"],
+        ["midfielder"], ["midfielder"], ["midfielder"], ["forward"],
+    ))
+
+    assert _positions(placed, 1, 2, 3) == ["center_back"] * 3
+
+
 def test_the_goal_stays_empty_when_nobody_plays_there():
     lines = _lines(_place(_squad(*[[]] * 8)))
 
@@ -146,6 +181,38 @@ def test_the_bench_takes_whoever_fits_worst():
 
     assert lines[3] == "defense" and lines[4] == "midfield"
     assert sorted([lines[1], lines[2]]) == ["attack", BENCH]
+
+
+@pytest.mark.parametrize("matchday_id", range(1, 9))
+def test_between_equal_fits_the_worst_win_rate_goes_to_the_bench(matchday_id):
+    squad = _squad(*[[]] * 9)
+    rates = {1: 0.9, 2: 0.2, 3: 0.8, 4: 0.7, 5: 0.1, 6: 0.6, 7: 0.5, 8: 0.4, 9: 0.3}
+
+    lines = _lines(_place(squad, matchday_id=matchday_id, rates=rates))
+
+    assert sorted(pid for pid, line in lines.items() if line == BENCH) == [2, 5]
+
+
+@pytest.mark.parametrize("matchday_id", range(1, 9))
+def test_a_player_without_history_goes_to_the_bench_before_the_worst_win_rate(matchday_id):
+    squad = _squad(*[[]] * 8)
+    rates = {pid: 0.1 * pid for pid in range(1, 8)}
+
+    lines = _lines(_place(squad, matchday_id=matchday_id, rates=rates))
+
+    assert [pid for pid, line in lines.items() if line == BENCH] == [8]
+
+
+@pytest.mark.parametrize("matchday_id", range(1, 9))
+def test_the_win_rate_never_beats_the_fit_on_the_bench(matchday_id):
+    squad = _squad(["forward"], ["midfielder"], ["midfielder"], ["center_back"], ["center_back"],
+                   [], [])
+    rates = {1: 0.1, 2: 0.1, 3: 0.1, 4: 0.1, 5: 0.1, 6: 0.9, 7: 0.9}
+
+    lines = _lines(_place(squad, matchday_id=matchday_id, group=_group(outfield_players=5),
+                          rates=rates))
+
+    assert [lines[6], lines[7]] == [BENCH, BENCH]
 
 
 def test_the_draw_is_the_same_every_time_for_the_same_team():
@@ -265,3 +332,19 @@ def test_editing_a_day_keeps_the_lineup(api, group):
 
     after = {m["player_id"]: m["line"] for s in edited["standings"] for m in s["members"]}
     assert after == before
+
+
+def test_the_bench_follows_the_win_rate_from_the_days_before(api, group):
+    winners = [api.player(group) for _ in range(4)]
+    losers = [api.player(group) for _ in range(4)]
+    api.matchday(group, "2026-09-09", _teams(("BRANCO", winners), ("AZUL", losers)),
+                 [{"home_team_index": 0, "away_team_index": 1,
+                   "home_score": 2, "away_score": 0, "goals": []}])
+    newcomer = api.player(group)
+    api.patch(f"/api/groups/{group}", json={"outfield_players": 3})
+
+    day = _day(api, group, [*winners[:3], losers[0]], [newcomer, *losers[1:3], winners[3]])
+
+    benched = {team["name"]: [m["player_id"] for m in team["members"] if m["line"] == BENCH]
+               for team in day["standings"]}
+    assert benched == {"branco": [losers[0]], "azul": [newcomer]}
