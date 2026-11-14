@@ -190,6 +190,12 @@
 		const row = statOf(id);
 		return row !== null && !row.qualified;
 	}
+
+	/** @param {number} id */
+	function historyTier(id) {
+		const row = statOf(id);
+		return row === null ? 2 : row.qualified ? 0 : 1;
+	}
 	const byName = (/** @type {number} */ a, /** @type {number} */ b) =>
 		(nameById.get(a) ?? '').localeCompare(nameById.get(b) ?? '', localeTag());
 
@@ -255,7 +261,7 @@
 		return [...pool].sort(
 			(a, b) =>
 				(sortBy === 'line' ? lineRank(a) - lineRank(b) : 0) ||
-				Number(fewDays(a)) - Number(fewDays(b)) ||
+				historyTier(a) - historyTier(b) ||
 				score(b) - score(a) ||
 				(rows.get(b)?.matchdays ?? 0) - (rows.get(a)?.matchdays ?? 0) ||
 				byName(a, b)

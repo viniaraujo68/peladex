@@ -30,10 +30,10 @@ def get_public_group(request: Request, slug: str, t: str | None = None,
                      day_type: schemas.DayType | None = None,
                      db: DBSession = Depends(get_session)):
     group = visible_group(db, slug, t)
-    players_roster = services.roster(db, group)
+    matchdays = services.active_matchdays(db, group.id)
+    players_roster = services.roster(db, group, matchdays)
     names = players_roster.names
     venues = services.venue_names(db, group.id)
-    matchdays = services.active_matchdays(db, group.id)
     in_period = [
         m for m in matchdays
         if (date_from is None or m.date >= date_from) and (date_to is None or m.date <= date_to)
