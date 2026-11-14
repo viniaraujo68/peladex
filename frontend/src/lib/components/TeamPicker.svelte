@@ -195,10 +195,17 @@
 
 	const present = $derived(new Set(picker.presentIds));
 	const presentSorted = $derived([...picker.presentIds].sort(byName));
-	const shownPlayers = $derived.by(() => {
-		const folded = fold(query);
-		return folded ? players.filter((p) => fold(p.name).includes(folded)) : players;
-	});
+	const foldedQuery = $derived(fold(query));
+	const shownPlayers = $derived(
+		foldedQuery ? players.filter((p) => fold(p.name).includes(foldedQuery)) : players
+	);
+	const searchTarget = $derived(
+		foldedQuery
+			? (shownPlayers.find((p) => fold(p.name) === foldedQuery) ??
+					shownPlayers.find((p) => !present.has(p.id)) ??
+					null)
+			: null
+	);
 
 	const snake = $derived(picker.mode === 'snake');
 	const teams = $derived(pickedTeams(picker));
@@ -285,6 +292,19 @@
 		}
 		const pickIndex = picker.picks.indexOf(id);
 		if (pickIndex !== -1) picker.picks = picker.picks.slice(0, pickIndex);
+	}
+
+	/** @param {KeyboardEvent} ev */
+	function onSearchKeydown(ev) {
+		if (ev.key === 'Escape' && query) {
+			ev.preventDefault();
+			query = '';
+			return;
+		}
+		if (ev.key !== 'Enter' || !searchTarget) return;
+		ev.preventDefault();
+		togglePresent(searchTarget.id);
+		query = '';
 	}
 
 	/** @param {number} id */
@@ -429,17 +449,26 @@
 					class="grow"
 					placeholder={t('picker.search')}
 					bind:value={query}
+					onkeydown={onSearchKeydown}
 					autocapitalize="none"
 					autocomplete="off"
 					enterkeyhint="done"
 				/>
 			</label>
+			{#if searchTarget}
+				<p class="tiphint">
+					{t(present.has(searchTarget.id) ? 'picker.enterUnmarks' : 'picker.enterMarks', {
+						name: searchTarget.name
+					})}
+				</p>
+			{/if}
 			<div class="roster">
 				{#each shownPlayers as player (player.id)}
 					<button
 						type="button"
 						class="pchip"
 						class:on={present.has(player.id)}
+						class:target={searchTarget?.id === player.id}
 						aria-pressed={present.has(player.id)}
 						onclick={() => togglePresent(player.id)}
 					>
@@ -792,6 +821,14 @@
 		color: var(--color-base-content);
 		font-size: 0.82rem;
 		cursor: pointer;
+	}
+	.pchip.target {
+		outline: 2px solid var(--color-primary);
+		outline-offset: 1px;
+	}
+	.tiphint {
+		font-size: 0.7rem;
+		color: var(--ink-muted);
 	}
 	.pchip.on {
 		border-color: var(--color-primary);
