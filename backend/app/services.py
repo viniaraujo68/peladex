@@ -52,14 +52,17 @@ class Roster(NamedTuple):
     rates_before: dict[int, dict[int, float]]
 
 
-def roster(db: DBSession, group: models.Group) -> Roster:
+def roster(db: DBSession, group: models.Group,
+           matchdays: list[models.Matchday] | None = None) -> Roster:
     names = player_names(db, group.id)
+    if matchdays is None:
+        matchdays = active_matchdays(db, group.id)
     return Roster(
         names=names,
         preferences=players.positions_by_player(db, names),
         photos=players.photo_versions(db, names),
         lines=players.position_lines(db),
-        rates_before=rates_before_each_day(active_matchdays(db, group.id), group),
+        rates_before=rates_before_each_day(matchdays, group),
     )
 
 
@@ -314,7 +317,7 @@ def serialize_matchday(
     venues: dict[int, str] | None = None,
 ) -> schemas.MatchdayOut:
     if players_roster is None:
-        players_roster = roster(db, group)
+        players_roster = roster(db, group, active_matchdays(db, group.id, date_to=matchday.date))
     names = players_roster.names
     if venues is None:
         venues = venue_names(db, matchday.group_id)
