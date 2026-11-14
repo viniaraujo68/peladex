@@ -1,4 +1,6 @@
+import itertools
 import random
+from collections import Counter
 from collections.abc import Iterable
 from functools import cache
 from typing import NamedTuple
@@ -18,6 +20,9 @@ NO_POSITION = OFF_PREFERENCE + 1
 RANK_COST = 100
 BENT_FORMATION_COST = 150
 BENCHED_COST = 10**9
+BENCH_TIE_SPREAD = 40
+SIDES = ("left_", "right_")
+SIDE_CLASH_COST = 1000
 IMPOSSIBLE = 10**12
 
 
@@ -49,10 +54,15 @@ def _line_costs(preferences: list[str],
 
 
 def place_team(matchday_id: int, player_ids: Iterable[int], preferences: dict[int, list[str]],
-               lines: dict[str, str], group: models.Group) -> dict[int, Placement]:
+               lines: dict[str, str], group: models.Group,
+               rates: dict[int, float]) -> dict[int, Placement]:
     order = sorted(player_ids)
     random.Random(f"{matchday_id}:{order}").shuffle(order)
     costs = [_line_costs(preferences.get(player_id, []), lines) for player_id in order]
+    by_rate = sorted(range(len(order)), key=lambda index: (order[index] in rates,
+                                                           rates.get(order[index], 0.0)))
+    bench_bias = {index: rank * BENCH_TIE_SPREAD / len(order) ** 2
+                  for rank, index in enumerate(by_rate)}
     keepers = min(GOALKEEPER_SLOTS, sum("goalkeeper" in cost for cost in costs))
     outfield = min(group.outfield_players, len(order) - keepers)
     formation = default_formation(outfield)
@@ -62,11 +72,11 @@ def place_team(matchday_id: int, player_ids: Iterable[int], preferences: dict[in
                   for line in OUTFIELD_LINES))
 
     @cache
-    def cheapest(index: int, placed: tuple[int, ...]) -> tuple[int, tuple[str, ...]]:
+    def cheapest(index: int, placed: tuple[int, ...]) -> tuple[float, tuple[str, ...]]:
         if index == len(order):
             short = any(count < minimum for count, minimum in zip(placed, least))
             return (IMPOSSIBLE if short else 0), ()
-        best: tuple[int, tuple[str, ...]] | None = None
+        best: tuple[float, tuple[str, ...]] | None = None
         for slot, line in enumerate(FIELD_LINES):
             if line not in costs[index] or placed[slot] == most[slot]:
                 continue
@@ -79,12 +89,36 @@ def place_team(matchday_id: int, player_ids: Iterable[int], preferences: dict[in
             if best is None or cost < best[0]:
                 best = (cost, (line, *rest))
         rest_cost, rest = cheapest(index + 1, placed)
-        if best is None or BENCHED_COST + rest_cost < best[0]:
-            best = (BENCHED_COST + rest_cost, (BENCH, *rest))
+        benched = BENCHED_COST + bench_bias[index] + rest_cost
+        if best is None or benched < best[0]:
+            best = (benched, (BENCH, *rest))
         return best
 
     _, chosen = cheapest(0, (0,) * len(FIELD_LINES))
-    return {
-        player_id: Placement(line, None if line == BENCH else costs[index][line][1])
-        for index, (player_id, line) in enumerate(zip(order, chosen))
-    }
+    placements: dict[int, Placement] = {}
+    for line in set(chosen) - {BENCH}:
+        player_ids = [player_id for player_id, placed in zip(order, chosen) if placed == line]
+        positions = _spread_sides([
+            [code for code in preferences.get(player_id, []) if lines[code] == line]
+            for player_id in player_ids
+        ])
+        placements.update(
+            (player_id, Placement(line, position))
+            for player_id, position in zip(player_ids, positions)
+        )
+    placements.update((player_id, Placement(BENCH, None))
+                      for player_id, placed in zip(order, chosen) if placed == BENCH)
+    return placements
+
+
+def _side(code: str | None) -> str | None:
+    return next((side for side in SIDES if code and code.startswith(side)), None)
+
+
+def _spread_sides(choices: list[list[str]]) -> list[str | None]:
+    def cost(picked: tuple[str | None, ...]) -> int:
+        ranks = sum(options.index(code) for options, code in zip(choices, picked) if code)
+        crowd = Counter(side for side in map(_side, picked) if side)
+        return ranks + SIDE_CLASH_COST * sum(count - 1 for count in crowd.values())
+
+    return list(min(itertools.product(*(options or [None] for options in choices)), key=cost))

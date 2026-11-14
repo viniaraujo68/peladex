@@ -34,9 +34,16 @@
 					side(a.position) - side(b.position) || a.name.localeCompare(b.name, localeTag())
 			);
 
+	/** @param {PitchPlayer[]} band */
+	const withOpenSides = (band) => {
+		const sides = new Set(band.map((player) => side(player.position)));
+		if (!sides.has(0) && !sides.has(2)) return band;
+		return [...(sides.has(0) ? [] : [null]), ...band, ...(sides.has(2) ? [] : [null])];
+	};
+
 	const outfield = $derived(
-		OUTFIELD_LINES.map((line) => ({ line, players: onLine(line) })).filter(
-			(band) => band.players.length > 0
+		OUTFIELD_LINES.map((line) => ({ line, slots: withOpenSides(onLine(line)) })).filter(
+			(band) => band.slots.length > 0
 		)
 	);
 	const goalkeepers = $derived(onLine('goalkeeper'));
@@ -70,7 +77,9 @@
 			<div class="lines">
 				{#each outfield as band (band.line)}
 					<div class="band {band.line}">
-						{#each band.players as player (player.id)}{@render person(player)}{/each}
+						{#each band.slots as player, index (player?.id ?? `open-${index}`)}
+							{#if player}{@render person(player)}{:else}<span class="player" aria-hidden="true"></span>{/if}
+						{/each}
 					</div>
 				{/each}
 				<div class="band goalkeeper">

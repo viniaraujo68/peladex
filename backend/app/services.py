@@ -49,22 +49,43 @@ class Roster(NamedTuple):
     preferences: dict[int, list[str]]
     photos: dict[int, str]
     lines: dict[str, str]
+    rates_before: dict[int, dict[int, float]]
 
 
-def roster(db: DBSession, group_id: int) -> Roster:
-    names = player_names(db, group_id)
+def roster(db: DBSession, group: models.Group) -> Roster:
+    names = player_names(db, group.id)
     return Roster(
         names=names,
         preferences=players.positions_by_player(db, names),
         photos=players.photo_versions(db, names),
         lines=players.position_lines(db),
+        rates_before=rates_before_each_day(active_matchdays(db, group.id), group),
     )
+
+
+def rates_before_each_day(matchdays: list[models.Matchday],
+                          group: models.Group) -> dict[int, dict[int, float]]:
+    points: dict[int, int] = defaultdict(int)
+    played: dict[int, int] = defaultdict(int)
+    rates: dict[int, dict[int, float]] = {}
+    for matchday in sorted(matchdays, key=lambda m: (m.date, m.id)):
+        members = [(team, member.player_id) for team in matchday.teams for member in team.members]
+        rates[matchday.id] = {
+            pid: rate for _, pid in members
+            if (rate := _win_rate(points[pid], played[pid], group)) is not None
+        }
+        tallies = tally(matchday, group)
+        for team, pid in members:
+            points[pid] += tallies[team.id]["points"]
+            played[pid] += tallies[team.id]["played"]
+    return rates
 
 
 def team_members(team: models.Team, group: models.Group,
                  roster: Roster) -> list[schemas.TeamMemberOut]:
     member_ids = [member.player_id for member in team.members]
-    placements = lineup.place_team(team.matchday_id, member_ids, roster.preferences, roster.lines, group)
+    placements = lineup.place_team(team.matchday_id, member_ids, roster.preferences, roster.lines,
+                                   group, roster.rates_before.get(team.matchday_id, {}))
     return [
         schemas.TeamMemberOut(
             player_id=player_id,
@@ -293,7 +314,7 @@ def serialize_matchday(
     venues: dict[int, str] | None = None,
 ) -> schemas.MatchdayOut:
     if players_roster is None:
-        players_roster = roster(db, matchday.group_id)
+        players_roster = roster(db, group)
     names = players_roster.names
     if venues is None:
         venues = venue_names(db, matchday.group_id)
