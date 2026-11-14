@@ -209,6 +209,7 @@
 		foldedQuery
 			? (shownPlayers.find((p) => fold(p.name) === foldedQuery) ??
 					shownPlayers.find((p) => !present.has(p.id)) ??
+					shownPlayers[0] ??
 					null)
 			: null
 	);
