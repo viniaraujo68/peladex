@@ -187,7 +187,11 @@
 	const pickTarget = $derived.by(() => {
 		if (!foldedQuery) return null;
 		if (exactPlayer) return exactPlayer;
-		return shownPlayers.find((p) => !assigned.has(p.id)) ?? null;
+		return (
+			shownPlayers.find((p) => !assigned.has(p.id)) ??
+			shownPlayers.find((p) => assigned.get(p.id) === activeTeam) ??
+			null
+		);
 	});
 	const canCreate = $derived(!!foldedQuery && !exactPlayer);
 	const enterCreates = $derived(canCreate && shownPlayers.length === 0);
