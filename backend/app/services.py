@@ -27,6 +27,22 @@ def result_points(scored: int, conceded: int, group: models.Group) -> int:
     return group.draw_points
 
 
+def _outcome(ours: int, theirs: int) -> str:
+    return "wins" if ours > theirs else "losses" if ours < theirs else "draws"
+
+
+def _scores(match: models.Match, at_home: bool) -> tuple[int, int]:
+    return (match.home_score, match.away_score) if at_home else (match.away_score, match.home_score)
+
+
+def _total_goals(matches: Iterable[models.Match]) -> int:
+    return sum(match.home_score + match.away_score for match in matches)
+
+
+def _total_assists(matches: Iterable[models.Match]) -> int:
+    return sum(1 for match in matches for goal in match.goals if goal.assist_player_id is not None)
+
+
 def unique_slug(db: DBSession, name: str, group_id: int | None = None) -> str:
     base = re.sub(r"[^a-z0-9]+", "-", parser.normalize(name)).strip("-") or "pelada"
     slug = base
@@ -189,39 +205,23 @@ def _blank_tally() -> dict:
     }
 
 
-def _credit_head_to_head(row: dict, opponent_key: Hashable, scored: int, conceded: int,
-                         group: models.Group) -> None:
-    record = row["head_to_head"].setdefault(opponent_key, [0, 0])
-    record[0] += result_points(scored, conceded, group)
-    record[1] += scored - conceded
-
-
 def tally_results(team_keys: Iterable[Hashable],
                   results: Iterable[tuple[Hashable, Hashable, int, int]],
                   group: models.Group) -> dict[Hashable, dict]:
     tallies = {key: _blank_tally() for key in team_keys}
     for home_key, away_key, home_score, away_score in results:
-        home = tallies.get(home_key)
-        away = tallies.get(away_key)
-        if home is None or away is None:
+        if home_key not in tallies or away_key not in tallies:
             continue
-        home["played"] += 1
-        away["played"] += 1
-        home["goals_for"] += home_score
-        home["goals_against"] += away_score
-        away["goals_for"] += away_score
-        away["goals_against"] += home_score
-        if home_score > away_score:
-            home["wins"] += 1
-            away["losses"] += 1
-        elif home_score < away_score:
-            home["losses"] += 1
-            away["wins"] += 1
-        else:
-            home["draws"] += 1
-            away["draws"] += 1
-        _credit_head_to_head(home, away_key, home_score, away_score, group)
-        _credit_head_to_head(away, home_key, away_score, home_score, group)
+        for key, opponent_key, scored, conceded in ((home_key, away_key, home_score, away_score),
+                                                    (away_key, home_key, away_score, home_score)):
+            row = tallies[key]
+            row["played"] += 1
+            row["goals_for"] += scored
+            row["goals_against"] += conceded
+            row[_outcome(scored, conceded)] += 1
+            record = row["head_to_head"].setdefault(opponent_key, [0, 0])
+            record[0] += result_points(scored, conceded, group)
+            record[1] += scored - conceded
     for key, row in tallies.items():
         row["key"] = key
         row["points"] = _record_points(row, group)
@@ -406,7 +406,7 @@ def serialize_matchday(
             schemas.AssisterOut(player_id=pid, name=names.get(pid, "?"), assists=count)
             for pid, count in top_assists
         ],
-        total_goals=sum(m.home_score + m.away_score for m in matchday.matches),
+        total_goals=_total_goals(matchday.matches),
         total_assists=sum(assists.values()),
         goal_mismatch=_goal_mismatch(matchday, group),
         single_game=is_single_game(matchday),
@@ -723,10 +723,8 @@ def compute_stats(db: DBSession, group: models.Group, date_from=None, date_to=No
         total_matchdays=total,
         min_matchdays=min_qualifying_matchdays(total),
         total_matches=len(matches),
-        total_goals=sum(match.home_score + match.away_score for match in matches),
-        total_assists=sum(
-            1 for match in matches for goal in match.goals if goal.assist_player_id is not None
-        ),
+        total_goals=_total_goals(matches),
+        total_assists=_total_assists(matches),
         draw_rate=(draws / len(matches)) if matches else 0.0,
         first_date=matchdays[0].date if matchdays else None,
         last_date=matchdays[-1].date if matchdays else None,
@@ -805,8 +803,7 @@ def _player_pair_stats(matchdays: list[models.Matchday], group: models.Group, pl
                 continue
             at_home = match.home_team_id == my_team
             foe = match.away_team_id if at_home else match.home_team_id
-            mine = match.home_score if at_home else match.away_score
-            theirs = match.away_score if at_home else match.home_score
+            mine, theirs = _scores(match, at_home)
             bucket = per_team[foe]
             bucket["played"] += 1
             bucket["points"] += result_points(mine, theirs, group)
@@ -911,10 +908,6 @@ def compute_player_detail(db: DBSession, group: models.Group, player_id: int,
     )
 
 
-def _outcome(ours: int, theirs: int) -> str:
-    return "wins" if ours > theirs else "losses" if ours < theirs else "draws"
-
-
 def _flipped(record: dict) -> dict:
     return {"wins": record["losses"], "draws": record["draws"], "losses": record["wins"]}
 
@@ -1005,8 +998,7 @@ def _head_to_heads(matchdays: list[models.Matchday]) -> dict[tuple[int, int], di
                 for away_player in members.get(match.away_team_id, []):
                     flipped = home_player > away_player
                     key = (away_player, home_player) if flipped else (home_player, away_player)
-                    ours, theirs = (match.away_score, match.home_score) if flipped else (
-                        match.home_score, match.away_score)
+                    ours, theirs = _scores(match, at_home=not flipped)
                     row = table[key]
                     row["matches"] += 1
                     row["days"].add(matchday.id)
@@ -1116,9 +1108,7 @@ def _combo_tally(matchdays: list[models.Matchday], group: models.Group,
         our_team, their_team = sides
         played = [m for m in matchday.matches if _is_combo_match(m, our_team, their_team)]
         for match in played:
-            at_home = match.home_team_id == our_team
-            ours = match.home_score if at_home else match.away_score
-            theirs = match.away_score if at_home else match.home_score
+            ours, theirs = _scores(match, at_home=match.home_team_id == our_team)
             _credit_side(records, together, ours, theirs)
             _credit_side(records, against, theirs, ours)
             _credit_combo_goals(records, match)
@@ -1180,10 +1170,8 @@ def compute_timeline(db: DBSession, group: models.Group, date_from=None, date_to
     total_assists = 0
 
     for matchday in matchdays:
-        goals = sum(m.home_score + m.away_score for m in matchday.matches)
-        assists = sum(
-            1 for m in matchday.matches for g in m.goals if g.assist_player_id is not None
-        )
+        goals = _total_goals(matchday.matches)
+        assists = _total_assists(matchday.matches)
         matches = len(matchday.matches)
         players = sum(len(team.members) for team in matchday.teams)
         for match in matchday.matches:
