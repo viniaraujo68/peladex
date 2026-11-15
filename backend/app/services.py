@@ -689,12 +689,12 @@ def _snapshot(matchdays: list[models.Matchday], group: models.Group,
     return _Snapshot(days, agg, history, _win_rate_ranks(agg, len(days), group))
 
 
-def _ranking(current: _Snapshot, previous: _Snapshot, group: models.Group,
+def _ranking(current: _Snapshot, previous_ranks: dict[int, int], group: models.Group,
              names: dict[int, str]) -> list[schemas.PlayerRow]:
     total = len(current.matchdays)
     ranking = [
         _player_row(pid, names.get(pid, "?"), bucket, group, current.history.get(pid, []), total,
-                    (current.ranks.get(pid), previous.ranks.get(pid)))
+                    (current.ranks.get(pid), previous_ranks.get(pid)))
         for pid, bucket in current.agg.items()
     ]
     ranking.sort(key=lambda r: (r.qualified, r.win_rate, r.points, r.goals), reverse=True)
@@ -711,16 +711,15 @@ def compute_stats(db: DBSession, group: models.Group, date_from=None, date_to=No
     if names is None:
         names = player_names(db, group.id)
     total = len(matchdays)
-    snapshots = [_snapshot(matchdays, group, dropped) for dropped in range(3)]
-    ranking = _ranking(snapshots[0], snapshots[1], group, names)
-    previous = _ranking(snapshots[1], snapshots[2], group, names) if total > 1 else []
+    current = _snapshot(matchdays, group)
+    previous = _snapshot(matchdays, group, dropped=1)
     matches = [match for m in matchdays for match in m.matches]
     draws = sum(1 for match in matches if match.home_score == match.away_score)
 
     return schemas.StatsOut(
         days=days,
-        ranking=ranking,
-        previous_ranking=previous,
+        ranking=_ranking(current, previous.ranks, group, names),
+        previous_ranking=_ranking(previous, {}, group, names) if total > 1 else [],
         total_matchdays=total,
         min_matchdays=min_qualifying_matchdays(total),
         total_matches=len(matches),
