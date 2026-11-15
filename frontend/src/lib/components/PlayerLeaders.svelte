@@ -1,6 +1,7 @@
 <script>
 	import { SINGLE_GAME_UNITS, getDayTypeView, visibleUnit } from '$lib/dayType.js';
 	import { SegmentedControl } from '@viniaraujo68/plinth/components';
+	import { fold } from '$lib/fold.js';
 	import { localeTag, t } from '$lib/i18n.svelte.js';
 	import {
 		VARIANT_GROUPS,
@@ -103,9 +104,9 @@
 		if (!focused) return null;
 		const { ranked, ranks, unranked } = rankRows(ranking, focused, unit, localeTag());
 		const before = previousRanks(focused);
-		const term = query.trim().toLowerCase();
+		const term = fold(query);
 		const matches = (/** @type {import('$lib/types.js').PlayerRow} */ row) =>
-			!term || row.name.toLowerCase().includes(term);
+			!term || fold(row.name).includes(term);
 		return {
 			ranked: ranked
 				.map((row, index) => ({

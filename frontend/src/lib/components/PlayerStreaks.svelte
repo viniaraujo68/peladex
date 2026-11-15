@@ -1,4 +1,5 @@
 <script>
+	import { fold } from '$lib/fold.js';
 	import { localeTag, t } from '$lib/i18n.svelte.js';
 	import { competitionRanks } from '@viniaraujo68/plinth/table';
 	import { getTracking } from '$lib/tracking.svelte.js';
@@ -109,8 +110,8 @@
 
 	const full = $derived.by(() => {
 		if (!focused) return [];
-		const term = query.trim().toLowerCase();
-		return focused.all().filter(({ row }) => !term || row.name.toLowerCase().includes(term));
+		const term = fold(query);
+		return focused.all().filter(({ row }) => !term || fold(row.name).includes(term));
 	});
 
 	/** @param {string|null} id */
