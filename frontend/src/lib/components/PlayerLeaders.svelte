@@ -91,7 +91,7 @@
 					rank: ranks[index],
 					previous: before.get(row.player_id) ?? null
 				}))
-				.filter(({ row }) => (metricValue(row, metric, unit) ?? 0) > 0);
+				.filter(({ row }) => metric.lowerWins || (metricValue(row, metric, unit) ?? 0) > 0);
 			const shown = scoring.slice(0, PREVIEW_COUNT);
 			const last = shown.at(-1);
 			const tiedOut = last ? scoring.slice(PREVIEW_COUNT).filter((e) => e.rank === last.rank).length : 0;

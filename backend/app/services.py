@@ -423,6 +423,10 @@ def _credit_teams(agg: dict[int, dict], history: dict[int, list[dict]], index: i
                   goals: dict[int, int], assists: dict[int, int]) -> None:
     tallies = tally(matchday, group)
     champion = champion_team_id(tallies, group)
+    conceded: dict[int, list[int]] = defaultdict(list)
+    for match in sorted(matchday.matches, key=lambda m: (m.sort_index, m.id or 0)):
+        conceded[match.home_team_id].append(match.away_score)
+        conceded[match.away_team_id].append(match.home_score)
     positions = {
         row["team"].id: position
         for position, row in enumerate(ranked_tallies(tallies, group), start=1)
@@ -460,6 +464,7 @@ def _credit_teams(agg: dict[int, dict], history: dict[int, list[dict]], index: i
                 "assists": assists.get(member.player_id, 0),
                 "mvp": matchday.mvp_player_id == member.player_id,
                 "single_game": is_single_game(matchday),
+                "conceded": conceded[team.id],
             })
 
 
@@ -509,6 +514,15 @@ def _streaks(entries: list[dict]) -> tuple[int, int]:
         run = run + 1 if entry["champion"] else 0
         best = max(best, run)
     return current, best
+
+
+def _best_clean_sheet_streak(entries: list[dict]) -> int:
+    best = run = 0
+    for entry in entries:
+        for conceded in entry["conceded"]:
+            run = run + 1 if conceded == 0 else 0
+            best = max(best, run)
+    return best
 
 
 def _current_run(entries: list[dict], hit) -> int:
@@ -612,6 +626,7 @@ def _player_row(pid: int, name: str, bucket: dict, group: models.Group,
         recent_form=_recent_form(entries),
         goal_streak=_current_run(entries, lambda e: e["goals"] > 0),
         goal_drought=_current_run(entries, lambda e: e["goals"] == 0),
+        best_clean_sheet_streak=_best_clean_sheet_streak(entries),
         presence_streak=_presence_streak(entries, total_matchdays),
         absent_matchdays=(total_matchdays - 1 - entries[-1]["index"]) if entries else total_matchdays,
         rank=ranks[0],
