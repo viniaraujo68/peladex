@@ -1,10 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlmodel import Session as DBSession
 
-from .. import models, schemas, services, writes
+from .. import matchday_view, models, player_stats, schemas, writes
 from ..auth import require_owner
 from ..db import get_session
-from .groups import load_group
+from .groups import load_group, venue_names
 
 router = APIRouter(prefix="/api/groups/{group_id}", tags=["matchdays"])
 
@@ -20,11 +20,12 @@ def get_matchday(db: DBSession, group_id: int, matchday_id: int) -> models.Match
 def list_matchdays(group_id: int, _: models.User = Depends(require_owner),
                    db: DBSession = Depends(get_session)):
     group = load_group(db, group_id)
-    matchdays = services.active_matchdays(db, group_id)
-    players_roster = services.roster(db, group, matchdays)
-    venues = services.venue_names(db, group_id)
+    matchdays = player_stats.active_matchdays(db, group_id)
+    players_roster = matchday_view.roster(db, group, matchdays)
+    venues = venue_names(db, group_id)
     matchdays.sort(key=lambda m: (m.date, m.id), reverse=True)
-    return [services.serialize_matchday(db, m, group, players_roster, venues) for m in matchdays]
+    return [matchday_view.serialize_matchday(db, m, group, players_roster, venues)
+            for m in matchdays]
 
 
 @router.post("/matchdays", response_model=schemas.MatchdayOut, status_code=201)
@@ -37,14 +38,14 @@ def create_matchday(group_id: int, body: schemas.MatchdayCreate,
     writes.apply_payload(db, matchday, body)
     db.commit()
     db.refresh(matchday)
-    return services.serialize_matchday(db, matchday, group)
+    return matchday_view.serialize_matchday(db, matchday, group)
 
 
 @router.get("/matchdays/{matchday_id}", response_model=schemas.MatchdayOut)
 def read_matchday(group_id: int, matchday_id: int, _: models.User = Depends(require_owner),
                   db: DBSession = Depends(get_session)):
     group = load_group(db, group_id)
-    return services.serialize_matchday(db, get_matchday(db, group_id, matchday_id), group)
+    return matchday_view.serialize_matchday(db, get_matchday(db, group_id, matchday_id), group)
 
 
 @router.put("/matchdays/{matchday_id}", response_model=schemas.MatchdayOut)
@@ -59,7 +60,7 @@ def update_matchday(group_id: int, matchday_id: int, body: schemas.MatchdayCreat
     writes.apply_payload(db, matchday, body)
     db.commit()
     db.refresh(matchday)
-    return services.serialize_matchday(db, matchday, group)
+    return matchday_view.serialize_matchday(db, matchday, group)
 
 
 @router.delete("/matchdays/{matchday_id}", status_code=204)

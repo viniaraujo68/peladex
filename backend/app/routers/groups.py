@@ -1,14 +1,64 @@
+import re
+from collections.abc import Iterable
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import delete as sa_delete
 from sqlmodel import Session as DBSession
-from sqlmodel import select
+from sqlmodel import func, select
 
-from .. import models, players, schemas, services
+from .. import models, parser, players, schemas
 from ..auth import get_current_user, require_owner
 from ..db import get_session
 from ..errors import api_error
+from ..security import new_token
 
 router = APIRouter(prefix="/api/groups", tags=["groups"])
+
+
+def unique_slug(db: DBSession, name: str, group_id: int | None = None) -> str:
+    base = re.sub(r"[^a-z0-9]+", "-", parser.normalize(name)).strip("-") or "pelada"
+    slug = base
+    i = 2
+    while True:
+        taken = db.exec(select(models.Group).where(models.Group.slug == slug)).first()
+        if not taken or taken.id == group_id:
+            return slug
+        slug = f"{base}-{i}"
+        i += 1
+
+
+def venue_names(db: DBSession, group_id: int) -> dict[int, str]:
+    rows = db.exec(select(models.Venue).where(models.Venue.group_id == group_id)).all()
+    return {v.id: v.name for v in rows}
+
+
+def group_counts(db: DBSession, group_ids: Iterable[int]) -> tuple[dict[int, int], dict[int, int]]:
+    ids = list(group_ids)
+    if not ids:
+        return {}, {}
+    matchdays = dict(
+        db.exec(
+            select(models.Matchday.group_id, func.count(models.Matchday.id))
+            .where(models.Matchday.group_id.in_(ids))
+            .group_by(models.Matchday.group_id)
+        ).all()
+    )
+    players = dict(
+        db.exec(
+            select(models.Player.group_id, func.count(models.Player.id))
+            .where(models.Player.group_id.in_(ids), models.Player.active == True)  # noqa: E712
+            .group_by(models.Player.group_id)
+        ).all()
+    )
+    return matchdays, players
+
+
+def rotate_share_token(db: DBSession, group: models.Group) -> str:
+    group.share_token = new_token(24)
+    db.add(group)
+    db.commit()
+    db.refresh(group)
+    return group.share_token
 
 
 def _out(g: models.Group, matchday_counts: dict[int, int],
@@ -30,8 +80,8 @@ def _out(g: models.Group, matchday_counts: dict[int, int],
 
 
 def _to_out(db: DBSession, g: models.Group) -> schemas.GroupOut:
-    counts = services.group_counts(db, [g.id])
-    return _out(g, counts[0], counts[1], services.venue_names(db, g.id))
+    counts = group_counts(db, [g.id])
+    return _out(g, counts[0], counts[1], venue_names(db, g.id))
 
 
 def load_group(db: DBSession, group_id: int) -> models.Group:
@@ -45,7 +95,7 @@ def load_group(db: DBSession, group_id: int) -> models.Group:
 def list_my_groups(user: models.User = Depends(get_current_user),
                    db: DBSession = Depends(get_session)):
     groups = db.exec(select(models.Group).where(models.Group.owner_id == user.id)).all()
-    matchday_counts, player_counts = services.group_counts(db, [g.id for g in groups])
+    matchday_counts, player_counts = group_counts(db, [g.id for g in groups])
     return [_out(g, matchday_counts, player_counts) for g in groups]
 
 
@@ -54,7 +104,7 @@ def create_group(body: schemas.GroupCreate, user: models.User = Depends(get_curr
                  db: DBSession = Depends(get_session)):
     group = models.Group(
         owner_id=user.id,
-        name=body.name, slug=services.unique_slug(db, body.name),
+        name=body.name, slug=unique_slug(db, body.name),
         description=body.description,
         visibility=body.visibility if body.visibility in ("private", "public") else "private",
     )
@@ -88,7 +138,7 @@ def update_group(group_id: int, body: schemas.GroupUpdate,
     for key, value in data.items():
         setattr(group, key, value)
     if "name" in data:
-        group.slug = services.unique_slug(db, group.name, group.id)
+        group.slug = unique_slug(db, group.name, group.id)
     db.add(group)
     db.commit()
     db.refresh(group)
@@ -133,5 +183,5 @@ def delete_group(group_id: int, user: models.User = Depends(require_owner),
 def rotate_token(group_id: int, user: models.User = Depends(require_owner),
                  db: DBSession = Depends(get_session)):
     group = load_group(db, group_id)
-    services.rotate_share_token(db, group)
+    rotate_share_token(db, group)
     return _to_out(db, group)
