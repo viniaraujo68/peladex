@@ -10,7 +10,7 @@
 		sortValue
 	} from '@viniaraujo68/plinth/table';
 	import { filterLabels } from '$lib/filterLabels.js';
-	import { formatAverage, formatNumber, formatRate } from '$lib/format.svelte.js';
+	import { formatNumber, formatRate } from '$lib/format.svelte.js';
 	import { localeTag, t } from '$lib/i18n.svelte.js';
 	import {
 		formScore,
@@ -65,6 +65,7 @@
 
 	/** @typedef {import('$lib/types.js').PlayerRow} Row */
 	/** @typedef {import('$lib/metrics.js').MetricId} MetricId */
+	/** @typedef {import('$lib/metrics.js').UnitField} UnitField */
 
 	const PODIUM = 3;
 	const METRIC_COLUMNS = /** @type {MetricId[]} */ ([
@@ -72,6 +73,7 @@
 		'goals',
 		'assists',
 		'contributions',
+		'goals_conceded',
 		'goal_share',
 		'top_scorer_days',
 		'top_assister_days',
@@ -101,12 +103,8 @@
 	/** @param {Row} r @param {number|null} value */
 	const gated = (r, value) => (r.qualified ? value : null);
 
-	/** @param {Row} r */
-	const conceded = (r) => unitValue(r, 'goals_conceded', unit);
-
 	/** @type {Record<string, (r: Row) => string>} */
 	const text = $derived({
-		goals_conceded: (r) => (unit === 'total' ? String(r.goals_conceded) : formatAverage(conceded(r))),
 		title_rate: (r) => formatRate(r.title_rate),
 		presence: (r) => formatRate(r.presence),
 		name: (r) => r.name
@@ -140,7 +138,8 @@
 	/** @param {MetricId} id */
 	function perUnitLabel(id) {
 		const base = t(`ranking.${id}`);
-		return unit === 'total' ? base : `${base}/${t(`unit.short.${unit}`)}`;
+		const shownUnit = metricById(id).fixedUnit ?? unit;
+		return shownUnit === 'total' ? base : `${base}/${t(`unit.short.${shownUnit}`)}`;
 	}
 
 	/** @param {MetricId} id @returns {(r: Row) => number|null} */
@@ -300,15 +299,12 @@
 			: []),
 		{
 			key: 'goals_conceded',
-			label:
-				unit === 'total'
-					? t('ranking.goals_conceded')
-					: `${t('ranking.goals_conceded')}/${t(`unit.short.${unit}`)}`,
+			label: perUnitLabel('goals_conceded'),
 			numeric: true,
 			defaultSortDirection: 'asc',
-			sortBy: (/** @type {Row} */ r) => conceded(r),
+			sortBy: byMetric('goals_conceded'),
 			cell: concededCell,
-			filter: numberFilter(conceded, unit === 'total' ? 'count' : 'average')
+			filter: metricFilter('goals_conceded')
 		},
 		...(showGoals
 			? [
@@ -406,8 +402,8 @@
 	{@const metric = asMetric(key)}
 	<span class:dim={dimmed(key, r)}>
 		{display(key, r)}
-		{#if metric?.perUnit && unit !== 'total'}
-			<small class="total">{metricValue(r, metric, 'total')}</small>
+		{#if metric?.perUnit && (metric.fixedUnit ?? unit) !== 'total'}
+			<small class="total">{unitValue(r, /** @type {UnitField} */ (metric.id), 'total')}</small>
 		{/if}
 	</span>
 {/snippet}
@@ -464,7 +460,7 @@
 {/snippet}
 
 {#snippet concededCell(/** @type {Row} */ r)}
-	{display('goals_conceded', r)}
+	{@render valueCell('goals_conceded', r)}
 {/snippet}
 
 {#snippet titleRateCell(/** @type {Row} */ r)}
