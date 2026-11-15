@@ -119,8 +119,9 @@
 
 	/** @param {string} key @param {Row} r */
 	function dimmed(key, r) {
-		if (r.qualified) return false;
 		const metric = asMetric(key);
+		if (metric?.lowerWins) return rankValue(r, metric, unit) === null;
+		if (r.qualified) return false;
 		if (metric) return isAverage(metric, unit);
 		return key === 'title_rate';
 	}
