@@ -1,6 +1,8 @@
+from dataclasses import dataclass
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 
+from fastapi import Query
 from pydantic import BaseModel, Field, field_validator
 
 from .parser import (
@@ -229,6 +231,14 @@ class AssisterOut(BaseModel):
 
 
 DayType = Literal["rotation", "single", "all"]
+MinDays = Annotated[int, Query(ge=1, le=50)]
+
+
+@dataclass(frozen=True)
+class Period:
+    date_from: date | None = None
+    date_to: date | None = None
+    day_type: DayType | None = None
 
 
 class DaysOut(BaseModel):

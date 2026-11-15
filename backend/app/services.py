@@ -165,11 +165,15 @@ class DaySelection(NamedTuple):
     summary: schemas.DaysOut
 
 
-def select_days(matchdays: list[models.Matchday],
-                day_type: schemas.DayType | None) -> DaySelection:
+def select_days(matchdays: list[models.Matchday], period: schemas.Period) -> DaySelection:
+    matchdays = [
+        matchday for matchday in matchdays
+        if (period.date_from is None or matchday.date >= period.date_from)
+        and (period.date_to is None or matchday.date <= period.date_to)
+    ]
     single = sum(1 for matchday in matchdays if is_single_game(matchday))
     rotation = len(matchdays) - single
-    resolved = day_type or ("rotation" if rotation else "all")
+    resolved = period.day_type or ("rotation" if rotation else "all")
     chosen = matchdays if resolved == "all" else [
         matchday for matchday in matchdays
         if is_single_game(matchday) == (resolved == "single")
@@ -179,9 +183,8 @@ def select_days(matchdays: list[models.Matchday],
     ))
 
 
-def selected_matchdays(db: DBSession, group_id: int, date_from=None, date_to=None,
-                       day_type: schemas.DayType | None = None) -> DaySelection:
-    return select_days(active_matchdays(db, group_id, date_from, date_to), day_type)
+def selected_matchdays(db: DBSession, group_id: int, period: schemas.Period) -> DaySelection:
+    return select_days(active_matchdays(db, group_id, period.date_from, period.date_to), period)
 
 
 def _win_rate(points: int, played: int, group: models.Group) -> float | None:
@@ -701,13 +704,12 @@ def _ranking(current: _Snapshot, previous_ranks: dict[int, int], group: models.G
     return ranking
 
 
-def compute_stats(db: DBSession, group: models.Group, date_from=None, date_to=None,
-                  day_type: schemas.DayType | None = None, *,
+def compute_stats(db: DBSession, group: models.Group, period: schemas.Period, *,
                   matchdays: list[models.Matchday] | None = None,
                   names: dict[int, str] | None = None) -> schemas.StatsOut:
     if matchdays is None:
-        matchdays = active_matchdays(db, group.id, date_from, date_to)
-    matchdays, days = select_days(matchdays, day_type)
+        matchdays = active_matchdays(db, group.id, period.date_from, period.date_to)
+    matchdays, days = select_days(matchdays, period)
     if names is None:
         names = player_names(db, group.id)
     total = len(matchdays)
@@ -731,13 +733,12 @@ def compute_stats(db: DBSession, group: models.Group, date_from=None, date_to=No
     )
 
 
-def compute_evolution(db: DBSession, group: models.Group, date_from=None, date_to=None,
-                      day_type: schemas.DayType | None = None, *,
+def compute_evolution(db: DBSession, group: models.Group, period: schemas.Period, *,
                       matchdays: list[models.Matchday] | None = None,
                       names: dict[int, str] | None = None) -> schemas.EvolutionOut:
     if matchdays is None:
-        matchdays = active_matchdays(db, group.id, date_from, date_to)
-    matchdays = select_days(matchdays, day_type).matchdays
+        matchdays = active_matchdays(db, group.id, period.date_from, period.date_to)
+    matchdays = select_days(matchdays, period).matchdays
     if names is None:
         names = player_names(db, group.id)
     dates = [m.date for m in matchdays]
@@ -873,14 +874,13 @@ def _matchday_row(entry: dict) -> schemas.PlayerMatchdayRow:
 
 
 def compute_player_detail(db: DBSession, group: models.Group, player_id: int,
-                          min_days: int = MIN_PAIR_DAYS, date_from=None, date_to=None,
-                          day_type: schemas.DayType | None = None
+                          min_days: int, period: schemas.Period
                           ) -> schemas.PlayerDetailOut | None:
     player = db.get(models.Player, player_id)
     if not player or player.group_id != group.id:
         return None
 
-    matchdays, days = selected_matchdays(db, group.id, date_from, date_to, day_type)
+    matchdays, days = selected_matchdays(db, group.id, period)
     names = player_names(db, group.id)
     current = _snapshot(matchdays, group)
     previous = _snapshot(matchdays, group, dropped=1)
@@ -956,11 +956,9 @@ def _partner_records(matchdays: list[models.Matchday],
     return records
 
 
-def compute_pair_leaderboard(db: DBSession, group: models.Group, min_days: int = MIN_PAIR_DAYS,
-                             limit: int = 10, date_from=None, date_to=None,
-                             day_type: schemas.DayType | None = None
-                             ) -> schemas.PairLeaderboard:
-    matchdays = selected_matchdays(db, group.id, date_from, date_to, day_type).matchdays
+def compute_pair_leaderboard(db: DBSession, group: models.Group, min_days: int, limit: int,
+                             period: schemas.Period) -> schemas.PairLeaderboard:
+    matchdays = selected_matchdays(db, group.id, period).matchdays
     names = player_names(db, group.id)
     agg, _ = _aggregate(matchdays, group)
     overall = {pid: _bucket_rate(bucket, group) for pid, bucket in agg.items()}
@@ -1021,10 +1019,9 @@ def _rivalry_row(pair: tuple[int, int], row: dict, names: dict[int, str],
     )
 
 
-def compute_rivalries(db: DBSession, group: models.Group, min_days: int = MIN_PAIR_DAYS,
-                      limit: int = 10, date_from=None, date_to=None,
-                      day_type: schemas.DayType | None = None) -> schemas.RivalryBoard:
-    matchdays = selected_matchdays(db, group.id, date_from, date_to, day_type).matchdays
+def compute_rivalries(db: DBSession, group: models.Group, min_days: int, limit: int,
+                      period: schemas.Period) -> schemas.RivalryBoard:
+    matchdays = selected_matchdays(db, group.id, period).matchdays
     names = player_names(db, group.id)
     rows = [
         _rivalry_row(pair, row, names, group)
@@ -1136,9 +1133,8 @@ def _combo_players(combo: _ComboTally, group: models.Group, names: dict[int, str
 
 
 def compute_combo(db: DBSession, group: models.Group, body: schemas.ComboIn) -> schemas.ComboOut:
-    matchdays = selected_matchdays(
-        db, group.id, body.date_from, body.date_to, body.day_type
-    ).matchdays
+    period = schemas.Period(body.date_from, body.date_to, body.day_type)
+    matchdays = selected_matchdays(db, group.id, period).matchdays
     names = player_names(db, group.id)
     together = [pid for pid in body.together if pid in names]
     against = [pid for pid in body.against if pid in names]
@@ -1160,9 +1156,9 @@ def compute_combo(db: DBSession, group: models.Group, body: schemas.ComboIn) -> 
     )
 
 
-def compute_timeline(db: DBSession, group: models.Group, date_from=None, date_to=None,
-                     day_type: schemas.DayType | None = None) -> schemas.TimelineOut:
-    matchdays = selected_matchdays(db, group.id, date_from, date_to, day_type).matchdays
+def compute_timeline(db: DBSession, group: models.Group,
+                     period: schemas.Period) -> schemas.TimelineOut:
+    matchdays = selected_matchdays(db, group.id, period).matchdays
     points: list[schemas.TimelinePoint] = []
     scorelines: dict[tuple[int, int], int] = defaultdict(int)
     total_matches = 0
