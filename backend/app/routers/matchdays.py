@@ -4,7 +4,7 @@ from sqlmodel import Session as DBSession
 from .. import matchday_view, models, player_stats, schemas, writes
 from ..auth import require_owner
 from ..db import get_session
-from .groups import load_group, venue_names
+from .groups import load_group
 
 router = APIRouter(prefix="/api/groups/{group_id}", tags=["matchdays"])
 
@@ -22,7 +22,7 @@ def list_matchdays(group_id: int, _: models.User = Depends(require_owner),
     group = load_group(db, group_id)
     matchdays = player_stats.active_matchdays(db, group_id)
     players_roster = matchday_view.roster(db, group, matchdays)
-    venues = venue_names(db, group_id)
+    venues = matchday_view.venue_names(db, group_id)
     matchdays.sort(key=lambda m: (m.date, m.id), reverse=True)
     return [matchday_view.serialize_matchday(db, m, group, players_roster, venues)
             for m in matchdays]

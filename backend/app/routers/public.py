@@ -7,7 +7,6 @@ from ..config import settings
 from ..db import get_session
 from ..errors import api_error
 from ..ratelimit import limiter
-from .groups import venue_names
 
 router = APIRouter(prefix="/api/public", tags=["public"])
 
@@ -31,7 +30,7 @@ def get_public_group(request: Request, slug: str, t: str | None = None,
     matchdays = player_stats.active_matchdays(db, group.id)
     players_roster = matchday_view.roster(db, group, matchdays)
     names = players_roster.names
-    venues = venue_names(db, group.id)
+    venues = matchday_view.venue_names(db, group.id)
     newest_first = sorted(matchdays, key=lambda m: (m.date, m.id), reverse=True)
     return schemas.PublicGroupOut(
         name=group.name,

@@ -6,7 +6,7 @@ from sqlalchemy import delete as sa_delete
 from sqlmodel import Session as DBSession
 from sqlmodel import func, select
 
-from .. import models, parser, players, schemas
+from .. import matchday_view, models, parser, players, schemas
 from ..auth import get_current_user, require_owner
 from ..db import get_session
 from ..errors import api_error
@@ -25,11 +25,6 @@ def unique_slug(db: DBSession, name: str, group_id: int | None = None) -> str:
             return slug
         slug = f"{base}-{i}"
         i += 1
-
-
-def venue_names(db: DBSession, group_id: int) -> dict[int, str]:
-    rows = db.exec(select(models.Venue).where(models.Venue.group_id == group_id)).all()
-    return {v.id: v.name for v in rows}
 
 
 def group_counts(db: DBSession, group_ids: Iterable[int]) -> tuple[dict[int, int], dict[int, int]]:
@@ -81,7 +76,7 @@ def _out(g: models.Group, matchday_counts: dict[int, int],
 
 def _to_out(db: DBSession, g: models.Group) -> schemas.GroupOut:
     counts = group_counts(db, [g.id])
-    return _out(g, counts[0], counts[1], venue_names(db, g.id))
+    return _out(g, counts[0], counts[1], matchday_view.venue_names(db, g.id))
 
 
 def load_group(db: DBSession, group_id: int) -> models.Group:
