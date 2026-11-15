@@ -2,6 +2,7 @@ from collections import defaultdict
 from typing import NamedTuple
 
 from sqlmodel import Session as DBSession
+from sqlmodel import select
 
 from . import lineup, models, players, schemas
 from .player_stats import (
@@ -13,8 +14,12 @@ from .player_stats import (
     player_names,
     running_totals,
 )
-from .routers.groups import venue_names
 from .standings import champion_team_id, count_goals, ranked_tallies, tally, win_rate
+
+
+def venue_names(db: DBSession, group_id: int) -> dict[int, str]:
+    rows = db.exec(select(models.Venue).where(models.Venue.group_id == group_id)).all()
+    return {v.id: v.name for v in rows}
 
 
 class Roster(NamedTuple):
