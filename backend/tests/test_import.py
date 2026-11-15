@@ -186,3 +186,43 @@ def test_issues_carry_their_parameters_for_translation(api, group):
     issue = next(i for i in r.json()["issues"] if i["code"] == "unknown_team")
     assert issue["params"] == {"team": "ROXO"}
     assert issue["message"] == "Team “ROXO” was not lined up on this day."
+
+
+POINTS_VERSUS_RATE_TEXT = (
+    "2026-09-16\nBRANCO: ana\nAZUL: bia\nVERDE: cris\n"
+    "BRANCO 1x0 VERDE: ana\nBRANCO 1x0 VERDE: ana\nAZUL 1x0 BRANCO: bia\n"
+)
+HEAD_TO_HEAD_TEXT = (
+    "2026-09-16\nAZUL: ana\nBRANCO: bia\nVERDE: cris\n"
+    "BRANCO 2x1 AZUL: bia, bia, ana\nVERDE 1x0 BRANCO: cris\nAZUL 1x0 VERDE: ana\n"
+)
+SHARED_STANDING_FIELDS = ["name", "played", "wins", "draws", "losses", "goals_for",
+                          "goals_against", "goal_diff", "points", "win_rate"]
+
+
+def preview_order(api, group, text):
+    body = preview(api, group, text).json()
+    assert body["ok"] is True, body["issues"]
+    return [s["name"] for s in body["matchdays"][0]["standings"]]
+
+
+def test_the_preview_ranks_by_points_unless_the_group_picks_win_rate(api, group):
+    assert preview_order(api, group, POINTS_VERSUS_RATE_TEXT) == ["branco", "azul", "verde"]
+    api.patch(f"/api/groups/{group}", json={"standings_order": "win_rate"})
+    assert preview_order(api, group, POINTS_VERSUS_RATE_TEXT) == ["azul", "branco", "verde"]
+
+
+def test_the_preview_breaks_a_two_team_tie_by_head_to_head(api, group):
+    assert preview_order(api, group, HEAD_TO_HEAD_TEXT) == ["branco", "azul", "verde"]
+
+
+@pytest.mark.parametrize("standings_order", ["points", "win_rate"])
+@pytest.mark.parametrize("text", [POINTS_VERSUS_RATE_TEXT, HEAD_TO_HEAD_TEXT],
+                         ids=["points_versus_rate", "head_to_head"])
+def test_the_preview_standings_match_the_saved_day(api, group, standings_order, text):
+    api.patch(f"/api/groups/{group}", json={"standings_order": standings_order})
+    previewed = preview(api, group, text).json()["matchdays"][0]["standings"]
+    assert api.import_text(group, text).status_code == 200
+    saved = api.get(f"/api/groups/{group}/matchdays").json()[0]["standings"]
+    assert all(set(row) == set(SHARED_STANDING_FIELDS) for row in previewed)
+    assert previewed == [{key: row[key] for key in SHARED_STANDING_FIELDS} for row in saved]

@@ -22,44 +22,21 @@ def _issues(result: parser.ParseResult) -> list[schemas.ImportIssueOut]:
     ]
 
 
+PREVIEW_STANDING_FIELDS = ("played", "wins", "draws", "losses", "goals_for", "goals_against",
+                           "points", "goal_diff", "win_rate")
+
+
 def _preview_standings(day: parser.ParsedMatchday, group: models.Group) -> list[dict]:
-    rows = {
-        team.name: {
-            "name": team.name, "played": 0, "wins": 0, "draws": 0, "losses": 0,
-            "goals_for": 0, "goals_against": 0,
-        }
-        for team in day.teams
-    }
-    for match in day.matches:
-        home = rows.get(match.home_team)
-        away = rows.get(match.away_team)
-        if home is None or away is None:
-            continue
-        home["played"] += 1
-        away["played"] += 1
-        home["goals_for"] += match.home_score
-        home["goals_against"] += match.away_score
-        away["goals_for"] += match.away_score
-        away["goals_against"] += match.home_score
-        if match.home_score > match.away_score:
-            home["wins"] += 1
-            away["losses"] += 1
-        elif match.home_score < match.away_score:
-            home["losses"] += 1
-            away["wins"] += 1
-        else:
-            home["draws"] += 1
-            away["draws"] += 1
-    out = []
-    for row in rows.values():
-        row["points"] = (row["wins"] * group.win_points + row["draws"] * group.draw_points
-                         + row["losses"] * group.loss_points)
-        row["goal_diff"] = row["goals_for"] - row["goals_against"]
-        best = row["played"] * group.win_points
-        row["win_rate"] = (row["points"] / best) if best else 0.0
-        out.append(row)
-    out.sort(key=lambda r: (r["win_rate"], r["goal_diff"], r["goals_for"]), reverse=True)
-    return out
+    tallies = services.tally_results(
+        [team.name for team in day.teams],
+        [(match.home_team, match.away_team, match.home_score, match.away_score)
+         for match in day.matches],
+        group,
+    )
+    return [
+        {"name": row["key"], **{field: row[field] for field in PREVIEW_STANDING_FIELDS}}
+        for row in services.ranked_tallies(tallies, group)
+    ]
 
 
 def _known_names(db: DBSession, group_id: int) -> list[str]:
