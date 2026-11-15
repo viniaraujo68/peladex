@@ -1,7 +1,7 @@
 import math
 import re
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Hashable, Iterable
 from datetime import date
 from itertools import groupby
 from typing import NamedTuple
@@ -188,49 +188,64 @@ def _record_points(row: dict, group: models.Group) -> int:
     )
 
 
-def _blank_tally(team: models.Team) -> dict:
+def _blank_tally() -> dict:
     return {
-        "team": team, "played": 0, "wins": 0, "draws": 0, "losses": 0,
+        "played": 0, "wins": 0, "draws": 0, "losses": 0,
         "goals_for": 0, "goals_against": 0, "points": 0, "win_rate": 0.0,
         "head_to_head": {},
     }
 
 
-def _credit_head_to_head(row: dict, opponent_id: int, scored: int, conceded: int,
+def _credit_head_to_head(row: dict, opponent_key: Hashable, scored: int, conceded: int,
                          group: models.Group) -> None:
-    record = row["head_to_head"].setdefault(opponent_id, [0, 0])
+    record = row["head_to_head"].setdefault(opponent_key, [0, 0])
     record[0] += result_points(scored, conceded, group)
     record[1] += scored - conceded
 
 
-def tally(matchday: models.Matchday, group: models.Group) -> dict[int, dict]:
-    tallies = {team.id: _blank_tally(team) for team in matchday.teams}
-    for match in matchday.matches:
-        home = tallies.get(match.home_team_id)
-        away = tallies.get(match.away_team_id)
+def tally_results(team_keys: Iterable[Hashable],
+                  results: Iterable[tuple[Hashable, Hashable, int, int]],
+                  group: models.Group) -> dict[Hashable, dict]:
+    tallies = {key: _blank_tally() for key in team_keys}
+    for home_key, away_key, home_score, away_score in results:
+        home = tallies.get(home_key)
+        away = tallies.get(away_key)
         if home is None or away is None:
             continue
         home["played"] += 1
         away["played"] += 1
-        home["goals_for"] += match.home_score
-        home["goals_against"] += match.away_score
-        away["goals_for"] += match.away_score
-        away["goals_against"] += match.home_score
-        if match.home_score > match.away_score:
+        home["goals_for"] += home_score
+        home["goals_against"] += away_score
+        away["goals_for"] += away_score
+        away["goals_against"] += home_score
+        if home_score > away_score:
             home["wins"] += 1
             away["losses"] += 1
-        elif match.home_score < match.away_score:
+        elif home_score < away_score:
             home["losses"] += 1
             away["wins"] += 1
         else:
             home["draws"] += 1
             away["draws"] += 1
-        _credit_head_to_head(home, match.away_team_id, match.home_score, match.away_score, group)
-        _credit_head_to_head(away, match.home_team_id, match.away_score, match.home_score, group)
-    for row in tallies.values():
+        _credit_head_to_head(home, away_key, home_score, away_score, group)
+        _credit_head_to_head(away, home_key, away_score, home_score, group)
+    for key, row in tallies.items():
+        row["key"] = key
         row["points"] = _record_points(row, group)
         row["goal_diff"] = row["goals_for"] - row["goals_against"]
         row["win_rate"] = _win_rate(row["points"], row["played"], group) or 0.0
+    return tallies
+
+
+def tally(matchday: models.Matchday, group: models.Group) -> dict[int, dict]:
+    tallies = tally_results(
+        [team.id for team in matchday.teams],
+        [(match.home_team_id, match.away_team_id, match.home_score, match.away_score)
+         for match in matchday.matches],
+        group,
+    )
+    for team in matchday.teams:
+        tallies[team.id]["team"] = team
     return tallies
 
 
@@ -240,7 +255,7 @@ def _standing_key(row: dict, group: models.Group) -> tuple:
 
 
 def _head_to_head(row: dict, opponent: dict) -> tuple[int, int]:
-    return tuple(row["head_to_head"].get(opponent["team"].id, (0, 0)))
+    return tuple(row["head_to_head"].get(opponent["key"], (0, 0)))
 
 
 def _ranked_blocks(tallies: dict[int, dict], group: models.Group) -> list[list[dict]]:
