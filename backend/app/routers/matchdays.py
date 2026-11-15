@@ -1,8 +1,5 @@
-from datetime import date as date_type
-
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlmodel import Session as DBSession
-from sqlmodel import select
 
 from .. import models, schemas, services, writes
 from ..auth import require_owner
@@ -17,15 +14,6 @@ def get_matchday(db: DBSession, group_id: int, matchday_id: int) -> models.Match
     if not matchday or matchday.group_id != group_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Dia de pelada não encontrado")
     return matchday
-
-
-def find_by_date(db: DBSession, group_id: int, day: date_type) -> models.Matchday | None:
-    return db.exec(
-        select(models.Matchday).where(
-            models.Matchday.group_id == group_id,
-            models.Matchday.date == day,
-        )
-    ).first()
 
 
 @router.get("/matchdays", response_model=list[schemas.MatchdayOut])
