@@ -1,4 +1,5 @@
 <script>
+	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { Avatar, Copyable, Select } from '@viniaraujo68/plinth/components';
 	import { confirm } from '@viniaraujo68/plinth/confirm';
@@ -73,12 +74,9 @@
 	/** @type {import('@viniaraujo68/plinth/components').SelectOption[]} */
 	const venueOptions = $derived(venues.map((v) => ({ value: String(v.id), label: v.name })));
 
-	$effect(() => {
-		load();
-	});
+	onMount(load);
 
 	async function load() {
-		loading = true;
 		try {
 			[players, venues, positions] = await Promise.all([
 				get(`/groups/${group.id}/players`),
