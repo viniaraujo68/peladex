@@ -1,5 +1,6 @@
 from collections.abc import Iterable
 from datetime import date
+from typing import Any
 
 from sqlmodel import Session as DBSession
 from sqlmodel import select
@@ -80,9 +81,8 @@ def preview(db: DBSession, group: models.Group,
     )
 
 
-def _create_missing[T: (models.Player, models.Venue)](
-    db: DBSession, model: type[T], group_id: int, names: Iterable[str],
-) -> tuple[dict[str, T], list[str]]:
+def _create_missing(db: DBSession, model: type[models.Player] | type[models.Venue],
+                    group_id: int, names: Iterable[str]) -> tuple[dict[str, Any], list[str]]:
     rows = {
         parser.normalize(row.name): row
         for row in db.exec(select(model).where(model.group_id == group_id)).all()
