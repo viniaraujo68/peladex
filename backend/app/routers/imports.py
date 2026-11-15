@@ -1,3 +1,5 @@
+from datetime import date
+
 from fastapi import APIRouter, Depends, Request, status
 from sqlmodel import Session as DBSession
 from sqlmodel import select
@@ -9,7 +11,6 @@ from ..db import get_session
 from ..errors import api_error
 from ..ratelimit import limiter
 from .groups import load_group
-from .matchdays import find_by_date
 
 router = APIRouter(prefix="/api/groups/{group_id}", tags=["import"])
 
@@ -45,6 +46,17 @@ def _known_names(db: DBSession, group_id: int) -> list[str]:
     ).all())
 
 
+def _existing_by_date(db: DBSession, group_id: int,
+                      days: list[parser.ParsedMatchday]) -> dict[date, models.Matchday]:
+    rows = db.exec(
+        select(models.Matchday)
+        .where(models.Matchday.group_id == group_id,
+               models.Matchday.date.in_({day.date for day in days if day.date is not None}))
+        .order_by(models.Matchday.id.desc())
+    ).all()
+    return {matchday.date: matchday for matchday in rows}
+
+
 @router.post("/import/preview", response_model=schemas.ImportPreviewOut)
 @limiter.limit(settings.rate_limit_import)
 def preview_import(request: Request, group_id: int, body: schemas.ImportPreviewIn,
@@ -53,6 +65,7 @@ def preview_import(request: Request, group_id: int, body: schemas.ImportPreviewI
     group = load_group(db, group_id)
     result = parser.parse(body.text, _known_names(db, group_id),
                           track_scorers=group.track_scorers)
+    existing = _existing_by_date(db, group_id, result.matchdays)
     matchdays = [
         schemas.ImportMatchdayPreview(
             date=day.date,
@@ -72,7 +85,7 @@ def preview_import(request: Request, group_id: int, body: schemas.ImportPreviewI
                 )
                 for m in day.matches
             ],
-            already_exists=day.date is not None and find_by_date(db, group_id, day.date) is not None,
+            already_exists=day.date in existing,
             standings=_preview_standings(day, group),
         )
         for day in result.matchdays
@@ -99,10 +112,8 @@ def commit_import(request: Request, group_id: int, body: schemas.ImportCommitIn,
         raise api_error(status.HTTP_400_BAD_REQUEST, "unknown_players",
                         "O texto tem jogadores que ainda não existem nesta pelada.")
 
-    existing_dates = [
-        day.date for day in result.matchdays
-        if day.date and find_by_date(db, group_id, day.date) is not None
-    ]
+    existing = _existing_by_date(db, group_id, result.matchdays)
+    existing_dates = [day.date for day in result.matchdays if day.date in existing]
     if existing_dates and not body.replace_existing:
         listed = ", ".join(d.isoformat() for d in existing_dates)
         raise api_error(status.HTTP_409_CONFLICT, "matchday_exists",
@@ -182,17 +193,17 @@ def commit_import(request: Request, group_id: int, body: schemas.ImportCommitIn,
         )
         writes.validate_payload(db, group_id, payload)
 
-        existing = find_by_date(db, group_id, day.date)
-        if existing is not None:
-            writes.clear_children(db, existing.id)
-            db.expire(existing)
-            writes.apply_payload(db, existing, payload)
+        matchday = existing.get(day.date)
+        if matchday is not None:
+            writes.clear_children(db, matchday.id)
+            db.expire(matchday)
+            writes.apply_payload(db, matchday, payload)
             replaced += 1
-            created_ids.append(existing.id)
         else:
             matchday = models.Matchday(group_id=group_id, date=day.date)
             writes.apply_payload(db, matchday, payload)
-            created_ids.append(matchday.id)
+            existing[day.date] = matchday
+        created_ids.append(matchday.id)
 
     db.commit()
     return schemas.ImportCommitOut(
