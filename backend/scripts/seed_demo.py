@@ -10,7 +10,7 @@ from sqlmodel import Session, func, select  # noqa: E402
 from app import models, parser, schemas, writes  # noqa: E402
 from app.db import engine, init_db  # noqa: E402
 from app.security import hash_password  # noqa: E402
-from app.services import unique_slug  # noqa: E402
+from app.routers.groups import unique_slug  # noqa: E402
 
 OWNER_USERNAME = "teste"
 OWNER_PASSWORD = "teste123"

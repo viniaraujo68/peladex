@@ -1,0 +1,180 @@
+from collections import defaultdict
+from typing import NamedTuple
+
+from sqlmodel import Session as DBSession
+
+from . import lineup, models, players, schemas
+from .player_stats import (
+    active_matchdays,
+    aggregate,
+    is_single_game,
+    matchday_assists,
+    matchday_goals,
+    player_names,
+    running_totals,
+)
+from .routers.groups import venue_names
+from .standings import champion_team_id, count_goals, ranked_tallies, tally, win_rate
+
+
+class Roster(NamedTuple):
+    names: dict[int, str]
+    preferences: dict[int, list[str]]
+    photos: dict[int, str]
+    lines: dict[str, str]
+    rates_before: dict[int, dict[int, float]]
+
+
+def roster(db: DBSession, group: models.Group,
+           matchdays: list[models.Matchday] | None = None) -> Roster:
+    names = player_names(db, group.id)
+    if matchdays is None:
+        matchdays = active_matchdays(db, group.id)
+    return Roster(
+        names=names,
+        preferences=players.positions_by_player(db, names),
+        photos=players.photo_versions(db, names),
+        lines=players.position_lines(db),
+        rates_before=rates_before_each_day(matchdays, group),
+    )
+
+
+def rates_before_each_day(matchdays: list[models.Matchday],
+                          group: models.Group) -> dict[int, dict[int, float]]:
+    _, history = aggregate(sorted(matchdays, key=lambda m: (m.date, m.id)), group)
+    rates: dict[int, dict[int, float]] = defaultdict(dict)
+    for pid, entries in history.items():
+        for entry, before in zip(entries, running_totals(entries)):
+            if (rate := win_rate(before.points, before.matches, group)) is not None:
+                rates[entry.matchday_id][pid] = rate
+    return rates
+
+
+def team_members(team: models.Team, group: models.Group,
+                 roster: Roster) -> list[schemas.TeamMemberOut]:
+    member_ids = [member.player_id for member in team.members]
+    placements = lineup.place_team(team.matchday_id, member_ids, roster.preferences, roster.lines,
+                                   group, roster.rates_before.get(team.matchday_id, {}))
+    return [
+        schemas.TeamMemberOut(
+            player_id=player_id,
+            name=roster.names.get(player_id, "?"),
+            line=placements[player_id].line,
+            position=placements[player_id].position,
+            photo_version=roster.photos.get(player_id),
+        )
+        for player_id in sorted(member_ids, key=lambda pid: roster.names.get(pid, ""))
+    ]
+
+
+def _goal_mismatch(matchday: models.Matchday, group: models.Group) -> bool:
+    if not group.track_scorers:
+        return False
+    for match in matchday.matches:
+        credited = defaultdict(int)
+        for goal in match.goals:
+            credited[goal.team_id] += 1
+        if (credited[match.home_team_id] != match.home_score
+                or credited[match.away_team_id] != match.away_score):
+            return True
+    return False
+
+
+def serialize_matchday(
+    db: DBSession,
+    matchday: models.Matchday,
+    group: models.Group,
+    players_roster: Roster | None = None,
+    venues: dict[int, str] | None = None,
+) -> schemas.MatchdayOut:
+    if players_roster is None:
+        players_roster = roster(db, group, active_matchdays(db, group.id, date_to=matchday.date))
+    names = players_roster.names
+    if venues is None:
+        venues = venue_names(db, matchday.group_id)
+
+    tallies = tally(matchday, group)
+    order = ranked_tallies(tallies, group)
+    team_names = {team.id: team.name for team in matchday.teams}
+
+    standings = [
+        schemas.TeamStandingOut(
+            team_id=row.team.id,
+            name=row.team.name,
+            color=row.team.color,
+            played=row.played,
+            wins=row.wins,
+            draws=row.draws,
+            losses=row.losses,
+            goals_for=row.goals_for,
+            goals_against=row.goals_against,
+            goal_diff=row.goal_diff,
+            points=row.points,
+            win_rate=row.win_rate,
+            members=team_members(row.team, group, players_roster),
+        )
+        for row in order
+    ]
+
+    matches = [
+        schemas.MatchOut(
+            id=match.id,
+            sort_index=match.sort_index,
+            home_team_id=match.home_team_id,
+            home_team_name=team_names.get(match.home_team_id, "?"),
+            away_team_id=match.away_team_id,
+            away_team_name=team_names.get(match.away_team_id, "?"),
+            home_score=match.home_score,
+            away_score=match.away_score,
+            goals=[
+                schemas.GoalOut(
+                    id=goal.id,
+                    player_id=goal.player_id,
+                    player_name=names.get(goal.player_id, "?"),
+                    team_id=goal.team_id,
+                    own_goal=goal.own_goal,
+                    assist_player_id=goal.assist_player_id,
+                    assist_name=(
+                        names.get(goal.assist_player_id)
+                        if goal.assist_player_id is not None
+                        else None
+                    ),
+                )
+                for goal in goals_in_order(match)
+            ],
+        )
+        for match in sorted(matchday.matches, key=lambda m: (m.sort_index, m.id))
+    ]
+
+    goals = matchday_goals(matchday)
+    top = sorted(goals.items(), key=lambda kv: (-kv[1], names.get(kv[0], "")))
+    assists = matchday_assists(matchday)
+    top_assists = sorted(assists.items(), key=lambda kv: (-kv[1], names.get(kv[0], "")))
+    return schemas.MatchdayOut(
+        id=matchday.id,
+        date=matchday.date,
+        venue_id=matchday.venue_id,
+        venue_name=venues.get(matchday.venue_id) if matchday.venue_id else None,
+        mvp_player_id=matchday.mvp_player_id,
+        mvp_name=names.get(matchday.mvp_player_id) if matchday.mvp_player_id else None,
+        notes=matchday.notes,
+        standings=standings,
+        matches=matches,
+        champion_team_id=champion_team_id(tallies, group),
+        top_scorers=[
+            schemas.ScorerOut(player_id=pid, name=names.get(pid, "?"), goals=count)
+            for pid, count in top
+        ],
+        top_assisters=[
+            schemas.AssisterOut(player_id=pid, name=names.get(pid, "?"), assists=count)
+            for pid, count in top_assists
+        ],
+        total_goals=count_goals(matchday.matches),
+        total_assists=sum(assists.values()),
+        goal_mismatch=_goal_mismatch(matchday, group),
+        single_game=is_single_game(matchday),
+    )
+
+
+def goals_in_order(match: models.Match) -> list[models.Goal]:
+    return sorted(match.goals, key=lambda g: g.id or 0)

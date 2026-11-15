@@ -4,7 +4,7 @@ from datetime import date
 from sqlmodel import Session as DBSession
 from sqlmodel import select
 
-from . import models, parser, schemas, services, writes
+from . import models, parser, schemas, standings, writes
 
 PREVIEW_STANDING_FIELDS = ("played", "wins", "draws", "losses", "goals_for", "goals_against",
                            "points", "goal_diff", "win_rate")
@@ -35,7 +35,7 @@ def _issues(result: parser.ParseResult) -> list[schemas.ImportIssueOut]:
 
 
 def _preview_standings(day: parser.ParsedMatchday, group: models.Group) -> list[dict]:
-    tallies = services.tally_results(
+    tallies = standings.tally_results(
         [team.name for team in day.teams],
         [(match.home_team, match.away_team, match.home_score, match.away_score)
          for match in day.matches],
@@ -43,7 +43,7 @@ def _preview_standings(day: parser.ParsedMatchday, group: models.Group) -> list[
     )
     return [
         {"name": row.key, **{field: getattr(row, field) for field in PREVIEW_STANDING_FIELDS}}
-        for row in services.ranked_tallies(tallies, group)
+        for row in standings.ranked_tallies(tallies, group)
     ]
 
 

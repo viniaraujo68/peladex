@@ -2,11 +2,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlmodel import Session as DBSession
 from sqlmodel import select
 
-from .. import models, players, schemas, services
+from .. import matchday_view, models, pairs, player_stats, players, schemas
 from ..config import settings
 from ..db import get_session
 from ..errors import api_error
 from ..ratelimit import limiter
+from .groups import venue_names
 
 router = APIRouter(prefix="/api/public", tags=["public"])
 
@@ -27,10 +28,10 @@ def get_public_group(request: Request, slug: str, t: str | None = None,
                      period: schemas.Period = Depends(),
                      db: DBSession = Depends(get_session)):
     group = visible_group(db, slug, t)
-    matchdays = services.active_matchdays(db, group.id)
-    players_roster = services.roster(db, group, matchdays)
+    matchdays = player_stats.active_matchdays(db, group.id)
+    players_roster = matchday_view.roster(db, group, matchdays)
     names = players_roster.names
-    venues = services.venue_names(db, group.id)
+    venues = venue_names(db, group.id)
     newest_first = sorted(matchdays, key=lambda m: (m.date, m.id), reverse=True)
     return schemas.PublicGroupOut(
         name=group.name,
@@ -38,11 +39,11 @@ def get_public_group(request: Request, slug: str, t: str | None = None,
         description=group.description,
         track_scorers=group.track_scorers,
         track_assists=group.track_assists,
-        stats=services.compute_stats(db, group, period, matchdays=matchdays, names=names),
-        evolution=services.compute_evolution(db, group, period, matchdays=matchdays,
-                                             names=names),
+        stats=player_stats.compute_stats(db, group, period, matchdays=matchdays, names=names),
+        evolution=player_stats.compute_evolution(db, group, period, matchdays=matchdays,
+                                                 names=names),
         matchdays=[
-            services.serialize_matchday(db, m, group, players_roster, venues)
+            matchday_view.serialize_matchday(db, m, group, players_roster, venues)
             for m in newest_first
         ],
     )
@@ -51,11 +52,11 @@ def get_public_group(request: Request, slug: str, t: str | None = None,
 @router.get("/{slug}/players/{player_id}", response_model=schemas.PlayerDetailOut)
 @limiter.limit(settings.rate_limit_public)
 def get_public_player(request: Request, slug: str, player_id: int, t: str | None = None,
-                      min_days: schemas.MinDays = services.MIN_PAIR_DAYS,
+                      min_days: schemas.MinDays = pairs.MIN_PAIR_DAYS,
                       period: schemas.Period = Depends(),
                       db: DBSession = Depends(get_session)):
     group = visible_group(db, slug, t)
-    detail = services.compute_player_detail(db, group, player_id, min_days, period)
+    detail = player_stats.compute_player_detail(db, group, player_id, min_days, period)
     if detail is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Jogador não encontrado")
     return detail
@@ -76,21 +77,21 @@ def get_public_photo(request: Request, slug: str, player_id: int, t: str | None 
 @router.get("/{slug}/pairs", response_model=schemas.PairLeaderboard)
 @limiter.limit(settings.rate_limit_public)
 def get_public_pairs(request: Request, slug: str, t: str | None = None,
-                     min_days: schemas.MinDays = services.MIN_PAIR_DAYS,
+                     min_days: schemas.MinDays = pairs.MIN_PAIR_DAYS,
                      limit: int = Query(10, ge=1, le=50), period: schemas.Period = Depends(),
                      db: DBSession = Depends(get_session)):
     group = visible_group(db, slug, t)
-    return services.compute_pair_leaderboard(db, group, min_days, limit, period)
+    return pairs.compute_pair_leaderboard(db, group, min_days, limit, period)
 
 
 @router.get("/{slug}/rivalries", response_model=schemas.RivalryBoard)
 @limiter.limit(settings.rate_limit_public)
 def get_public_rivalries(request: Request, slug: str, t: str | None = None,
-                         min_days: schemas.MinDays = services.MIN_PAIR_DAYS,
+                         min_days: schemas.MinDays = pairs.MIN_PAIR_DAYS,
                          limit: int = Query(10, ge=1, le=50), period: schemas.Period = Depends(),
                          db: DBSession = Depends(get_session)):
     group = visible_group(db, slug, t)
-    return services.compute_rivalries(db, group, min_days, limit, period)
+    return pairs.compute_rivalries(db, group, min_days, limit, period)
 
 
 @router.get("/{slug}/timeline", response_model=schemas.TimelineOut)
@@ -99,7 +100,7 @@ def get_public_timeline(request: Request, slug: str, t: str | None = None,
                         period: schemas.Period = Depends(),
                         db: DBSession = Depends(get_session)):
     group = visible_group(db, slug, t)
-    return services.compute_timeline(db, group, period)
+    return pairs.compute_timeline(db, group, period)
 
 
 @router.post("/{slug}/combo", response_model=schemas.ComboOut)
@@ -107,4 +108,4 @@ def get_public_timeline(request: Request, slug: str, t: str | None = None,
 def post_public_combo(request: Request, slug: str, body: schemas.ComboIn,
                       t: str | None = None, db: DBSession = Depends(get_session)):
     group = visible_group(db, slug, t)
-    return services.compute_combo(db, group, body)
+    return pairs.compute_combo(db, group, body)

@@ -1,0 +1,610 @@
+import math
+from collections import defaultdict
+from dataclasses import dataclass
+from datetime import date
+from itertools import accumulate
+from typing import NamedTuple
+
+from sqlalchemy.orm import selectinload
+from sqlmodel import Session as DBSession
+from sqlmodel import select
+
+from . import models, players, schemas
+from .standings import (
+    Results,
+    champion_team_id,
+    count_assists,
+    count_goals,
+    ranked_tallies,
+    result_points,
+    scores,
+    tally,
+    win_rate,
+)
+
+RECENT_MATCHDAYS = 5
+QUALIFYING_SHARE = 0.4
+QUALIFYING_MAX_MATCHDAYS = 3
+
+
+@dataclass(slots=True)
+class SideRecord(Results):
+    matches: int = 0
+    points: int = 0
+    goals: int = 0
+    own_goals: int = 0
+    assists: int = 0
+    team_goals: int = 0
+    goals_conceded: int = 0
+
+
+@dataclass(slots=True)
+class Bucket(SideRecord):
+    matchdays: int = 0
+    mvp_count: int = 0
+    titles: int = 0
+    top_scorer_days: int = 0
+    top_assister_days: int = 0
+    top_contributor_days: int = 0
+
+
+@dataclass(slots=True)
+class _DayEntry:
+    index: int
+    matchday_id: int
+    date: date
+    team_name: str
+    points: int
+    played: int
+    wins: int
+    draws: int
+    losses: int
+    win_rate: float
+    champion: bool
+    position: int
+    teams: int
+    goals: int
+    assists: int
+    mvp: bool
+    single_game: bool
+    conceded: list[int]
+
+
+def player_names(db: DBSession, group_id: int) -> dict[int, str]:
+    rows = db.exec(select(models.Player).where(models.Player.group_id == group_id)).all()
+    return {p.id: p.name for p in rows}
+
+
+def active_matchdays(db: DBSession, group_id: int, date_from=None,
+                     date_to=None) -> list[models.Matchday]:
+    filters = [models.Matchday.group_id == group_id]
+    if date_from is not None:
+        filters.append(models.Matchday.date >= date_from)
+    if date_to is not None:
+        filters.append(models.Matchday.date <= date_to)
+    return list(
+        db.exec(
+            select(models.Matchday)
+            .where(*filters)
+            .order_by(models.Matchday.date, models.Matchday.id)
+            .options(
+                selectinload(models.Matchday.teams).selectinload(models.Team.members),
+                selectinload(models.Matchday.matches).selectinload(models.Match.goals),
+            )
+        ).all()
+    )
+
+
+def is_single_game(matchday: models.Matchday) -> bool:
+    return len(matchday.matches) == 1
+
+
+class DaySelection(NamedTuple):
+    matchdays: list[models.Matchday]
+    summary: schemas.DaysOut
+
+
+def select_days(matchdays: list[models.Matchday], period: schemas.Period) -> DaySelection:
+    matchdays = [
+        matchday for matchday in matchdays
+        if (period.date_from is None or matchday.date >= period.date_from)
+        and (period.date_to is None or matchday.date <= period.date_to)
+    ]
+    single = sum(1 for matchday in matchdays if is_single_game(matchday))
+    rotation = len(matchdays) - single
+    resolved = period.day_type or ("rotation" if rotation else "all")
+    chosen = matchdays if resolved == "all" else [
+        matchday for matchday in matchdays
+        if is_single_game(matchday) == (resolved == "single")
+    ]
+    return DaySelection(chosen, schemas.DaysOut(
+        day_type=resolved, rotation_matchdays=rotation, single_game_matchdays=single,
+    ))
+
+
+def selected_matchdays(db: DBSession, group_id: int, period: schemas.Period) -> DaySelection:
+    return select_days(active_matchdays(db, group_id, period.date_from, period.date_to), period)
+
+
+def matchday_goals(matchday: models.Matchday) -> dict[int, int]:
+    counts: dict[int, int] = defaultdict(int)
+    for match in matchday.matches:
+        for goal in match.goals:
+            if not goal.own_goal:
+                counts[goal.player_id] += 1
+    return counts
+
+
+def day_leaders(counts: dict[int, int]) -> list[int]:
+    best = max(counts.values(), default=0)
+    return [pid for pid, count in counts.items() if count == best] if best > 0 else []
+
+
+def matchday_assists(matchday: models.Matchday) -> dict[int, int]:
+    counts: dict[int, int] = defaultdict(int)
+    for match in matchday.matches:
+        for goal in match.goals:
+            if goal.assist_player_id is not None:
+                counts[goal.assist_player_id] += 1
+    return counts
+
+
+def _credit_teams(agg: dict[int, Bucket], history: dict[int, list[_DayEntry]], index: int,
+                  matchday: models.Matchday, group: models.Group,
+                  goals: dict[int, int], assists: dict[int, int]) -> None:
+    tallies = tally(matchday, group)
+    champion = champion_team_id(tallies, group)
+    conceded: dict[int, list[int]] = defaultdict(list)
+    for match in sorted(matchday.matches, key=lambda m: (m.sort_index, m.id or 0)):
+        conceded[match.home_team_id].append(match.away_score)
+        conceded[match.away_team_id].append(match.home_score)
+    positions = {
+        row.team.id: position
+        for position, row in enumerate(ranked_tallies(tallies, group), start=1)
+    }
+    for team in matchday.teams:
+        row = tallies[team.id]
+        is_champion = champion is not None and team.id == champion
+        for member in team.members:
+            bucket = agg[member.player_id]
+            bucket.matchdays += 1
+            bucket.matches += row.played
+            bucket.wins += row.wins
+            bucket.draws += row.draws
+            bucket.losses += row.losses
+            bucket.points += row.points
+            bucket.team_goals += row.goals_for
+            bucket.goals_conceded += row.goals_against
+            if is_champion:
+                bucket.titles += 1
+            history[member.player_id].append(_DayEntry(
+                index=index,
+                matchday_id=matchday.id,
+                date=matchday.date,
+                team_name=team.name,
+                points=row.points,
+                played=row.played,
+                wins=row.wins,
+                draws=row.draws,
+                losses=row.losses,
+                win_rate=row.win_rate,
+                champion=is_champion,
+                position=positions[team.id],
+                teams=len(positions),
+                goals=goals.get(member.player_id, 0),
+                assists=assists.get(member.player_id, 0),
+                mvp=matchday.mvp_player_id == member.player_id,
+                single_game=is_single_game(matchday),
+                conceded=conceded[team.id],
+            ))
+
+
+def _credit_individuals(agg: dict[int, Bucket], matchday: models.Matchday,
+                        goals: dict[int, int], assists: dict[int, int]) -> None:
+    contributions: dict[int, int] = defaultdict(int)
+    for pid, count in goals.items():
+        agg[pid].goals += count
+        contributions[pid] += count
+    for pid, count in assists.items():
+        agg[pid].assists += count
+        contributions[pid] += count
+    for match in matchday.matches:
+        for goal in match.goals:
+            if goal.own_goal:
+                agg[goal.player_id].own_goals += 1
+    if matchday.mvp_player_id:
+        agg[matchday.mvp_player_id].mvp_count += 1
+    for pid in day_leaders(goals):
+        agg[pid].top_scorer_days += 1
+    for pid in day_leaders(assists):
+        agg[pid].top_assister_days += 1
+    for pid in day_leaders(contributions):
+        agg[pid].top_contributor_days += 1
+
+
+def aggregate(matchdays: list[models.Matchday], group: models.Group
+               ) -> tuple[dict[int, Bucket], dict[int, list[_DayEntry]]]:
+    agg: dict[int, Bucket] = defaultdict(Bucket)
+    history: dict[int, list[_DayEntry]] = defaultdict(list)
+    for index, matchday in enumerate(matchdays):
+        goals = matchday_goals(matchday)
+        assists = matchday_assists(matchday)
+        _credit_teams(agg, history, index, matchday, group, goals, assists)
+        _credit_individuals(agg, matchday, goals, assists)
+    return dict(agg), dict(history)
+
+
+class _Totals(NamedTuple):
+    points: int = 0
+    matches: int = 0
+    matchdays: int = 0
+    goals: int = 0
+    assists: int = 0
+
+
+def running_totals(entries: list[_DayEntry]) -> list[_Totals]:
+    return list(accumulate(
+        entries,
+        lambda totals, entry: _Totals(
+            totals.points + entry.points, totals.matches + entry.played,
+            totals.matchdays + 1, totals.goals + entry.goals, totals.assists + entry.assists,
+        ),
+        initial=_Totals(),
+    ))
+
+
+def _streaks(entries: list[_DayEntry]) -> tuple[int, int]:
+    current = 0
+    for entry in reversed(entries):
+        if entry.champion:
+            current += 1
+        else:
+            break
+    best = 0
+    run = 0
+    for entry in entries:
+        run = run + 1 if entry.champion else 0
+        best = max(best, run)
+    return current, best
+
+
+def _best_clean_sheet_streak(entries: list[_DayEntry]) -> int:
+    best = run = 0
+    for entry in entries:
+        for conceded in entry.conceded:
+            run = run + 1 if conceded == 0 else 0
+            best = max(best, run)
+    return best
+
+
+def _current_run(entries: list[_DayEntry], hit) -> int:
+    run = 0
+    for entry in reversed(entries):
+        if not hit(entry):
+            break
+        run += 1
+    return run
+
+
+def _presence_streak(entries: list[_DayEntry], total_matchdays: int) -> int:
+    expected = total_matchdays - 1
+    run = 0
+    for entry in reversed(entries):
+        if entry.index != expected:
+            break
+        run += 1
+        expected -= 1
+    return run
+
+
+def _recent_form(entries: list[_DayEntry]) -> list[schemas.FormEntry]:
+    return [schemas.FormEntry.model_validate(entry, from_attributes=True)
+            for entry in entries[-RECENT_MATCHDAYS:]]
+
+
+def _recent_rate(entries: list[_DayEntry], group: models.Group) -> float | None:
+    window = entries[-RECENT_MATCHDAYS:]
+    return win_rate(sum(entry.points for entry in window),
+                     sum(entry.played for entry in window), group)
+
+
+def min_qualifying_matchdays(total_matchdays: int) -> int:
+    return min(QUALIFYING_MAX_MATCHDAYS, math.ceil(total_matchdays * QUALIFYING_SHARE))
+
+
+def _ratio(value: int, total: int) -> float:
+    return (value / total) if total else 0.0
+
+
+def _share(value: int, total: int) -> float | None:
+    return (value / total) if total else None
+
+
+def bucket_rate(bucket: SideRecord, group: models.Group) -> float:
+    return win_rate(bucket.points, bucket.matches, group) or 0.0
+
+
+def player_row(pid: int, name: str, bucket: Bucket, group: models.Group,
+                entries: list[_DayEntry], total_matchdays: int,
+                ranks: tuple[int | None, int | None] = (None, None),
+                period_matchdays: int | None = None) -> schemas.PlayerRow:
+    days = bucket.matchdays
+    matches = bucket.matches
+    team_goals = bucket.team_goals
+    contributions = bucket.goals + bucket.assists
+    current_streak, best_streak = _streaks(entries)
+    return schemas.PlayerRow(
+        player_id=pid,
+        name=name,
+        matchdays=days,
+        matches=matches,
+        wins=bucket.wins,
+        draws=bucket.draws,
+        losses=bucket.losses,
+        points=bucket.points,
+        win_rate=bucket_rate(bucket, group),
+        goals=bucket.goals,
+        own_goals=bucket.own_goals,
+        assists=bucket.assists,
+        contributions=contributions,
+        goals_per_matchday=_ratio(bucket.goals, days),
+        assists_per_matchday=_ratio(bucket.assists, days),
+        contributions_per_matchday=_ratio(contributions, days),
+        goals_per_match=_ratio(bucket.goals, matches),
+        assists_per_match=_ratio(bucket.assists, matches),
+        contributions_per_match=_ratio(contributions, matches),
+        team_goals=team_goals,
+        goals_conceded=bucket.goals_conceded,
+        goals_conceded_per_match=_ratio(bucket.goals_conceded, matches),
+        goals_conceded_per_matchday=_ratio(bucket.goals_conceded, days),
+        goal_share=_share(bucket.goals, team_goals),
+        assist_share=_share(bucket.assists, team_goals),
+        contribution_share=_share(contributions, team_goals),
+        mvp_count=bucket.mvp_count,
+        top_scorer_days=bucket.top_scorer_days,
+        top_assister_days=bucket.top_assister_days,
+        top_contributor_days=bucket.top_contributor_days,
+        titles=bucket.titles,
+        title_rate=_ratio(bucket.titles, days),
+        presence=_ratio(days, total_matchdays if period_matchdays is None else period_matchdays),
+        qualified=days >= min_qualifying_matchdays(total_matchdays),
+        recent_win_rate=_recent_rate(entries, group),
+        title_streak=current_streak,
+        best_title_streak=best_streak,
+        matches_per_matchday=_ratio(matches, days),
+        recent_form=_recent_form(entries),
+        goal_streak=_current_run(entries, lambda e: e.goals > 0),
+        goal_drought=_current_run(entries, lambda e: e.goals == 0),
+        best_clean_sheet_streak=_best_clean_sheet_streak(entries),
+        presence_streak=_presence_streak(entries, total_matchdays),
+        absent_matchdays=(total_matchdays - 1 - entries[-1].index) if entries else total_matchdays,
+        rank=ranks[0],
+        previous_rank=ranks[1],
+    )
+
+
+def _win_rate_ranks(agg: dict[int, Bucket], total_matchdays: int,
+                    group: models.Group) -> dict[int, int]:
+    minimum = min_qualifying_matchdays(total_matchdays)
+    rates = []
+    for pid, bucket in agg.items():
+        rate = win_rate(bucket.points, bucket.matches, group)
+        if bucket.matchdays >= minimum and rate is not None:
+            rates.append((rate, pid))
+    rates.sort(reverse=True)
+    ranks: dict[int, int] = {}
+    for index, (rate, pid) in enumerate(rates):
+        tied = index > 0 and rate == rates[index - 1][0]
+        ranks[pid] = ranks[rates[index - 1][1]] if tied else index + 1
+    return ranks
+
+
+class _Snapshot(NamedTuple):
+    matchdays: list[models.Matchday]
+    agg: dict[int, Bucket]
+    history: dict[int, list[_DayEntry]]
+    ranks: dict[int, int]
+
+
+def _snapshot(matchdays: list[models.Matchday], group: models.Group,
+              dropped: int = 0) -> _Snapshot:
+    days = matchdays[:max(len(matchdays) - dropped, 0)]
+    agg, history = aggregate(days, group)
+    return _Snapshot(days, agg, history, _win_rate_ranks(agg, len(days), group))
+
+
+def _ranking(current: _Snapshot, previous_ranks: dict[int, int], group: models.Group,
+             names: dict[int, str]) -> list[schemas.PlayerRow]:
+    total = len(current.matchdays)
+    ranking = [
+        player_row(pid, names.get(pid, "?"), bucket, group, current.history.get(pid, []), total,
+                    (current.ranks.get(pid), previous_ranks.get(pid)))
+        for pid, bucket in current.agg.items()
+    ]
+    ranking.sort(key=lambda r: (r.qualified, r.win_rate, r.points, r.goals), reverse=True)
+    return ranking
+
+
+def compute_stats(db: DBSession, group: models.Group, period: schemas.Period, *,
+                  matchdays: list[models.Matchday] | None = None,
+                  names: dict[int, str] | None = None) -> schemas.StatsOut:
+    if matchdays is None:
+        matchdays = active_matchdays(db, group.id, period.date_from, period.date_to)
+    matchdays, days = select_days(matchdays, period)
+    if names is None:
+        names = player_names(db, group.id)
+    total = len(matchdays)
+    current = _snapshot(matchdays, group)
+    previous = _snapshot(matchdays, group, dropped=1)
+    matches = [match for m in matchdays for match in m.matches]
+    draws = sum(1 for match in matches if match.home_score == match.away_score)
+
+    return schemas.StatsOut(
+        days=days,
+        ranking=_ranking(current, previous.ranks, group, names),
+        previous_ranking=_ranking(previous, {}, group, names) if total > 1 else [],
+        total_matchdays=total,
+        min_matchdays=min_qualifying_matchdays(total),
+        total_matches=len(matches),
+        total_goals=count_goals(matches),
+        total_assists=count_assists(matches),
+        draw_rate=(draws / len(matches)) if matches else 0.0,
+        first_date=matchdays[0].date if matchdays else None,
+        last_date=matchdays[-1].date if matchdays else None,
+    )
+
+
+def compute_evolution(db: DBSession, group: models.Group, period: schemas.Period, *,
+                      matchdays: list[models.Matchday] | None = None,
+                      names: dict[int, str] | None = None) -> schemas.EvolutionOut:
+    if matchdays is None:
+        matchdays = active_matchdays(db, group.id, period.date_from, period.date_to)
+    matchdays = select_days(matchdays, period).matchdays
+    if names is None:
+        names = player_names(db, group.id)
+    dates = [m.date for m in matchdays]
+    _, history = aggregate(matchdays, group)
+    out: list[schemas.EvolutionSeries] = []
+    for pid, entries in history.items():
+        first = entries[0].index
+        after = {entry.index: totals
+                 for entry, totals in zip(entries, running_totals(entries)[1:])}
+        points = [schemas.EvolutionPoint(date=day, win_rate=None, points=None)
+                  for day in dates[:first]]
+        totals = _Totals()
+        for index, day in enumerate(dates[first:], start=first):
+            totals = after.get(index, totals)
+            points.append(schemas.EvolutionPoint(
+                date=day, win_rate=win_rate(totals.points, totals.matches, group),
+                **totals._asdict(),
+            ))
+        out.append(schemas.EvolutionSeries(player_id=pid, name=names.get(pid, "?"), points=points))
+    out.sort(key=lambda s: s.points[-1].win_rate if s.points and s.points[-1].win_rate else 0,
+             reverse=True)
+    return schemas.EvolutionOut(dates=dates, series=out)
+
+
+def day_team_map(matchday: models.Matchday) -> dict[int, int]:
+    team_of: dict[int, int] = {}
+    for team in matchday.teams:
+        for member in team.members:
+            team_of[member.player_id] = team.id
+    return team_of
+
+
+def _player_pair_stats(matchdays: list[models.Matchday], group: models.Group, player_id: int):
+    universe: set[int] = set()
+    for matchday in matchdays:
+        universe.update(day_team_map(matchday))
+    universe.discard(player_id)
+
+    partner_with: dict[int, list[float]] = defaultdict(list)
+    partner_without: dict[int, list[float]] = defaultdict(list)
+    opponent_with: dict[int, list[float]] = defaultdict(list)
+    opponent_without: dict[int, list[float]] = defaultdict(list)
+
+    for matchday in matchdays:
+        team_of = day_team_map(matchday)
+        my_team = team_of.get(player_id)
+        if my_team is None:
+            continue
+        tallies = tally(matchday, group)
+        row = tallies[my_team]
+        if row.played == 0:
+            continue
+        day_rate = row.win_rate
+
+        teammates = {pid for pid, tid in team_of.items() if tid == my_team and pid != player_id}
+        for other in universe:
+            target = partner_with if other in teammates else partner_without
+            target[other].append(day_rate)
+
+        per_team: dict[int, dict] = defaultdict(lambda: {"played": 0, "points": 0})
+        for match in matchday.matches:
+            if my_team not in (match.home_team_id, match.away_team_id):
+                continue
+            at_home = match.home_team_id == my_team
+            foe = match.away_team_id if at_home else match.home_team_id
+            mine, theirs = scores(match, at_home)
+            bucket = per_team[foe]
+            bucket["played"] += 1
+            bucket["points"] += result_points(mine, theirs, group)
+
+        for other in universe:
+            foe_team = team_of.get(other)
+            faced = foe_team is not None and foe_team != my_team and foe_team in per_team
+            if faced:
+                faced_bucket = per_team[foe_team]
+                value = win_rate(faced_bucket["points"], faced_bucket["played"], group)
+                if value is not None:
+                    opponent_with[other].append(value)
+            rest = {"played": 0, "points": 0}
+            for team_id, bucket in per_team.items():
+                if faced and team_id == foe_team:
+                    continue
+                rest["played"] += bucket["played"]
+                rest["points"] += bucket["points"]
+            value = win_rate(rest["points"], rest["played"], group)
+            if value is not None:
+                opponent_without[other].append(value)
+
+    return partner_with, partner_without, opponent_with, opponent_without
+
+
+def _pair_rows_with_without(with_map: dict[int, list[float]],
+                            without_map: dict[int, list[float]],
+                            names: dict[int, str], min_days: int) -> list[schemas.PairRow]:
+    rows: list[schemas.PairRow] = []
+    for other, values in with_map.items():
+        if len(values) < min_days:
+            continue
+        rate = sum(values) / len(values)
+        apart = without_map.get(other, [])
+        rate_without = (sum(apart) / len(apart)) if apart else None
+        rows.append(schemas.PairRow(
+            player_id=other,
+            name=names.get(other, "?"),
+            days=len(values),
+            win_rate=rate,
+            days_without=len(apart),
+            win_rate_without=rate_without,
+            delta=(rate - rate_without) if rate_without is not None else None,
+        ))
+    rows.sort(key=lambda r: (r.delta if r.delta is not None else -9, r.days), reverse=True)
+    return rows
+
+
+def compute_player_detail(db: DBSession, group: models.Group, player_id: int,
+                          min_days: int, period: schemas.Period
+                          ) -> schemas.PlayerDetailOut | None:
+    player = db.get(models.Player, player_id)
+    if not player or player.group_id != group.id:
+        return None
+
+    matchdays, days = selected_matchdays(db, group.id, period)
+    names = player_names(db, group.id)
+    current = _snapshot(matchdays, group)
+    previous = _snapshot(matchdays, group, dropped=1)
+    entries = current.history.get(player_id, [])
+    summary = player_row(player_id, player.name, current.agg.get(player_id, Bucket()),
+                          group, entries, len(matchdays),
+                          (current.ranks.get(player_id), previous.ranks.get(player_id)))
+    rows = [schemas.PlayerMatchdayRow.model_validate(entry, from_attributes=True)
+            for entry in reversed(entries)]
+
+    partner_with, partner_without, opponent_with, opponent_without = _player_pair_stats(
+        matchdays, group, player_id
+    )
+    return schemas.PlayerDetailOut(
+        player_id=player_id,
+        name=player.name,
+        age=players.age_on(player.birth_date, date.today()),
+        positions=players.positions_by_player(db, [player_id]).get(player_id, []),
+        photo_version=players.photo_versions(db, [player_id]).get(player_id),
+        days=days,
+        summary=summary,
+        history=rows,
+        partners=_pair_rows_with_without(partner_with, partner_without, names, min_days),
+        opponents=_pair_rows_with_without(opponent_with, opponent_without, names, min_days),
+        min_days=min_days,
+    )
