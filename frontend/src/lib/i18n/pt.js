@@ -155,7 +155,7 @@ export default {
 	'day.leaveAction': 'Sair sem salvar',
 	'picker.open': 'Montar times',
 	'picker.free': 'Escolha livre',
-	'picker.snake': 'Capitães',
+	'picker.snake': 'Draft com capitães',
 	'picker.present': 'Presentes',
 	'picker.search': 'Buscar jogador…',
 	'picker.captains': 'Capitães',
