@@ -155,7 +155,7 @@ export default {
 	'day.leaveAction': 'Leave without saving',
 	'picker.open': 'Pick teams',
 	'picker.free': 'Free pick',
-	'picker.snake': 'Captains',
+	'picker.snake': 'Captains draft',
 	'picker.present': 'Present',
 	'picker.search': 'Search player…',
 	'picker.captains': 'Captains',

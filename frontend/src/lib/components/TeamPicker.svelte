@@ -259,13 +259,6 @@
 		})
 	);
 	const focusTeam = $derived(snake ? turn : activeTeam);
-	const missing = $derived(
-		new Set(
-			focusTeam === null || !teams[focusTeam]?.length
-				? []
-				: (summaries[focusTeam]?.lines ?? []).filter((l) => !l.count).map((l) => l.line)
-		)
-	);
 	const sortedPool = $derived.by(() => {
 		/** @param {number} id */
 		const score = (id) => {
@@ -667,8 +660,7 @@
 									<span class="pline">
 										<span class="pname">{player?.name ?? '?'}</span>
 										{#each player?.positions ?? [] as code (code)}
-											{@const codeLine = lineByCode.get(code)}
-											<span class="ptag" class:need={codeLine !== undefined && missing.has(codeLine)}>
+											<span class="ptag">
 												{t(`position.short.${code}`)}
 											</span>
 										{/each}
@@ -1003,10 +995,6 @@
 		font-weight: 700;
 		line-height: 1.5;
 		color: var(--ink-muted);
-	}
-	.ptag.need {
-		background: color-mix(in oklch, var(--color-primary) 22%, transparent);
-		color: var(--ink-primary);
 	}
 	.pstats {
 		font-size: 0.8rem;
