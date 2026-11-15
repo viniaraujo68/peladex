@@ -51,7 +51,7 @@
 
 	const metrics = $derived(availableMetrics(tracking));
 	const focused = $derived(metrics.find((m) => m.id === focus) ?? null);
-	const hasUnitMetric = $derived(metrics.some((m) => m.perUnit));
+	const hasUnitMetric = $derived(metrics.some((m) => m.perUnit && !m.fixedUnit));
 	const hasPrevious = $derived(previousRanking.length > 0);
 
 	/** @param {MetricId} id */
@@ -162,7 +162,7 @@
 			label={t('players.sortBy')}
 			onchange={(id) => openFocus(/** @type {MetricId} */ (id))}
 		/>
-		{#if focused.perUnit}{@render unitBar()}{/if}
+		{#if focused.perUnit && !focused.fixedUnit}{@render unitBar()}{/if}
 		{@render variantBar(focused.id)}
 
 		<section class="card bg-base-100 p-2 sm:p-4">

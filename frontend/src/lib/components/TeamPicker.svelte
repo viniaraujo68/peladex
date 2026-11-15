@@ -278,7 +278,9 @@
 			if (!stat) return -Number.MAX_VALUE;
 			if (sortBy === 'goals') return stat.goals_per_match;
 			if (sortBy === 'assists') return stat.assists_per_match;
-			if (sortBy === 'conceded') return -stat.goals_conceded_per_match;
+			if (sortBy === 'conceded') {
+				return stat.matches ? -stat.goals_conceded_per_match : -Number.MAX_VALUE;
+			}
 			return stat.win_rate;
 		};
 		return [...pool].sort(

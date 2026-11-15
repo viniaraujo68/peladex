@@ -17,6 +17,7 @@ import { t } from './i18n.svelte.js';
  * @property {boolean} perUnit
  * @property {'scorers'|'assists'|null} needs
  * @property {boolean} [lowerWins]
+ * @property {Unit} [fixedUnit]
  */
 
 /** @type {Unit[]} */
@@ -58,7 +59,14 @@ export const METRICS = [
 	{ id: 'top_contributor_days', kind: 'count', perUnit: false, needs: 'assists' },
 	{ id: 'goal_share', kind: 'rate', perUnit: false, needs: 'scorers' },
 	{ id: 'assist_share', kind: 'rate', perUnit: false, needs: 'assists' },
-	{ id: 'goals_conceded', kind: 'count', perUnit: true, needs: null, lowerWins: true },
+	{
+		id: 'goals_conceded',
+		kind: 'count',
+		perUnit: true,
+		needs: null,
+		lowerWins: true,
+		fixedUnit: 'match'
+	},
 	{ id: 'best_clean_sheet_streak', kind: 'count', perUnit: false, needs: null },
 	{ id: 'titles', kind: 'count', perUnit: false, needs: null },
 	{ id: 'title_rate', kind: 'rate', perUnit: false, needs: null },
@@ -89,11 +97,13 @@ export function metricById(id) {
 
 /** @param {Metric} metric @param {Unit} unit */
 export function isAverage(metric, unit) {
+	unit = metric.fixedUnit ?? unit;
 	return metric.kind === 'rate' || metric.kind === 'ratio' || (metric.perUnit && unit !== 'total');
 }
 
 /** @param {PlayerRow} row @param {Metric} metric @param {Unit} unit @returns {number|null} */
 export function metricValue(row, metric, unit) {
+	unit = metric.fixedUnit ?? unit;
 	if (metric.perUnit) return unitValue(row, /** @type {UnitField} */ (metric.id), unit);
 	return /** @type {number|null} */ (row[metric.id]);
 }
@@ -101,11 +111,13 @@ export function metricValue(row, metric, unit) {
 /** @param {PlayerRow} row @param {Metric} metric @param {Unit} unit */
 export function rankValue(row, metric, unit) {
 	if ((metric.lowerWins || isAverage(metric, unit)) && !row.qualified) return null;
+	if (metric.lowerWins && row.matches === 0) return null;
 	return metricValue(row, metric, unit);
 }
 
 /** @param {number|null} value @param {Metric} metric @param {Unit} unit */
 export function formatMetric(value, metric, unit) {
+	unit = metric.fixedUnit ?? unit;
 	if (metric.kind === 'rate') return formatRate(value);
 	if (metric.kind === 'ratio') return formatAverage(value);
 	if (value === null || value === undefined) return '—';
@@ -114,7 +126,7 @@ export function formatMetric(value, metric, unit) {
 
 /** @param {Metric} metric @param {Unit} unit */
 export function metricTitle(metric, unit) {
-	return t(`metric.${metric.id}`) + (metric.perUnit ? ` · ${unitLabel(unit)}` : '');
+	return t(`metric.${metric.id}`) + (metric.perUnit ? ` · ${unitLabel(metric.fixedUnit ?? unit)}` : '');
 }
 
 /** @typedef {{ id: 'matchesGroup'|'titlesGroup', variants: MetricId[] }} VariantGroup */
