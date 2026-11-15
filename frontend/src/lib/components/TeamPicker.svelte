@@ -91,7 +91,8 @@
 
 <script>
 	import { onMount, tick } from 'svelte';
-	import { Avatar, Modal } from '@viniaraujo68/plinth/components';
+	import { Avatar, Modal, SegmentedControl } from '@viniaraujo68/plinth/components';
+	import { dayTypeOptions, hasBothDayTypes } from '$lib/dayType.js';
 	import { confirm } from '@viniaraujo68/plinth/confirm';
 	import { localeTag, t } from '$lib/i18n.svelte.js';
 	import { fold } from '$lib/fold.js';
@@ -137,7 +138,11 @@
 	let rows = $state(/** @type {Map<number, import('$lib/types.js').PlayerRow>} */ (new Map()));
 	let lineByCode = $state(/** @type {Map<string, string>} */ (new Map()));
 	let statsError = $state('');
+	let positionsError = $state('');
 	let minMatchdays = $state(0);
+	let days = $state(/** @type {import('$lib/types.js').Days|null} */ (null));
+	let chosenDayType = $state(/** @type {import('$lib/types.js').DayType|null} */ (null));
+	const dayType = $derived(chosenDayType ?? (teamCount === 2 ? 'single' : 'rotation'));
 	let sortBy = $state(/** @type {'rate'|'goals'|'line'} */ ('rate'));
 	let cardId = $state(/** @type {number|null} */ (null));
 	let cardModal = $state(/** @type {import('@viniaraujo68/plinth/components').Modal|undefined} */ (undefined));
@@ -145,29 +150,42 @@
 	$effect(() => () => clearInterval(drawTimer));
 
 	onMount(async () => {
-		const [stats, positions] = await Promise.allSettled([
-			get(`/groups/${groupId}/stats`),
-			get(`/groups/${groupId}/positions`)
-		]);
-		if (stats.status === 'fulfilled') {
-			minMatchdays = stats.value.min_matchdays;
-			rows = new Map(
-				stats.value.ranking.map((/** @type {import('$lib/types.js').PlayerRow} */ row) => [
-					row.player_id,
-					row
-				])
-			);
-		}
-		if (positions.status === 'fulfilled') {
+		try {
+			const positions = await get(`/groups/${groupId}/positions`);
 			lineByCode = new Map(
-				positions.value.map((/** @type {import('$lib/types.js').Position} */ p) => [
-					p.code,
-					p.line
-				])
+				positions.map((/** @type {import('$lib/types.js').Position} */ p) => [p.code, p.line])
 			);
+		} catch (err) {
+			positionsError = errorMessage(err);
 		}
-		const failed = [stats, positions].find((result) => result.status === 'rejected');
-		if (failed?.status === 'rejected') statsError = errorMessage(failed.reason);
+	});
+
+	$effect(() => {
+		const wanted = dayType;
+		let stale = false;
+		(async () => {
+			try {
+				let stats = await get(`/groups/${groupId}/stats?day_type=${wanted}`);
+				if (!stale && !stats.total_matchdays && wanted !== 'all') {
+					stats = await get(`/groups/${groupId}/stats`);
+				}
+				if (stale) return;
+				statsError = '';
+				days = stats.days;
+				minMatchdays = stats.min_matchdays;
+				rows = new Map(
+					stats.ranking.map((/** @type {import('$lib/types.js').PlayerRow} */ row) => [
+						row.player_id,
+						row
+					])
+				);
+			} catch (err) {
+				if (!stale) statsError = errorMessage(err);
+			}
+		})();
+		return () => {
+			stale = true;
+		};
 	});
 
 	const nameById = $derived(new Map(players.map((p) => [p.id, p.name])));
@@ -618,9 +636,20 @@
 							{/each}
 						</div>
 					</div>
-					{#if statsError}
+					{#if days && hasBothDayTypes(days)}
+						<SegmentedControl
+							options={dayTypeOptions()}
+							value={days.day_type}
+							label={t('dayType.label')}
+							caption={t('dayType.caption')}
+							size="sm"
+							onchange={(id) =>
+								(chosenDayType = /** @type {import('$lib/types.js').DayType} */ (id))}
+						/>
+					{/if}
+					{#if statsError || positionsError}
 						<p class="alert alert-soft alert-warning text-sm">
-							{t('picker.statsFailed', { message: statsError })}
+							{t('picker.statsFailed', { message: statsError || positionsError })}
 						</p>
 					{/if}
 					<ul class="plist" aria-labelledby="pool-label">
