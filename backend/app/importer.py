@@ -42,7 +42,7 @@ def _preview_standings(day: parser.ParsedMatchday, group: models.Group) -> list[
         group,
     )
     return [
-        {"name": row["key"], **{field: row[field] for field in PREVIEW_STANDING_FIELDS}}
+        {"name": row.key, **{field: getattr(row, field) for field in PREVIEW_STANDING_FIELDS}}
         for row in services.ranked_tallies(tallies, group)
     ]
 

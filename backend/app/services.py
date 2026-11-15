@@ -2,6 +2,7 @@ import math
 import re
 from collections import defaultdict
 from collections.abc import Hashable, Iterable
+from dataclasses import asdict, dataclass, field, replace
 from datetime import date
 from itertools import accumulate, groupby
 from typing import NamedTuple
@@ -27,8 +28,81 @@ def result_points(scored: int, conceded: int, group: models.Group) -> int:
     return group.draw_points
 
 
-def _outcome(ours: int, theirs: int) -> str:
-    return "wins" if ours > theirs else "losses" if ours < theirs else "draws"
+@dataclass(slots=True)
+class _Results:
+    wins: int = 0
+    draws: int = 0
+    losses: int = 0
+
+    def add_result(self, ours: int, theirs: int) -> None:
+        if ours > theirs:
+            self.wins += 1
+        elif ours < theirs:
+            self.losses += 1
+        else:
+            self.draws += 1
+
+
+@dataclass(slots=True)
+class TeamTally(_Results):
+    key: Hashable = None
+    played: int = 0
+    goals_for: int = 0
+    goals_against: int = 0
+    points: int = 0
+    goal_diff: int = 0
+    win_rate: float = 0.0
+    head_to_head: dict[Hashable, list[int]] = field(default_factory=dict)
+    team: models.Team | None = None
+
+
+@dataclass(slots=True)
+class _SideRecord(_Results):
+    matches: int = 0
+    points: int = 0
+    goals: int = 0
+    own_goals: int = 0
+    assists: int = 0
+    team_goals: int = 0
+    goals_conceded: int = 0
+
+
+@dataclass(slots=True)
+class _Bucket(_SideRecord):
+    matchdays: int = 0
+    mvp_count: int = 0
+    titles: int = 0
+    top_scorer_days: int = 0
+    top_assister_days: int = 0
+    top_contributor_days: int = 0
+
+
+@dataclass(slots=True)
+class _DayEntry:
+    index: int
+    matchday_id: int
+    date: date
+    team_name: str
+    points: int
+    played: int
+    wins: int
+    draws: int
+    losses: int
+    win_rate: float
+    champion: bool
+    position: int
+    teams: int
+    goals: int
+    assists: int
+    mvp: bool
+    single_game: bool
+    conceded: list[int]
+
+
+@dataclass(slots=True)
+class _Meeting(_Results):
+    matches: int = 0
+    days: set[int] = field(default_factory=set)
 
 
 def _scores(match: models.Match, at_home: bool) -> tuple[int, int]:
@@ -89,7 +163,7 @@ def rates_before_each_day(matchdays: list[models.Matchday],
     for pid, entries in history.items():
         for entry, before in zip(entries, _running_totals(entries)):
             if (rate := _win_rate(before.points, before.matches, group)) is not None:
-                rates[entry["matchday_id"]][pid] = rate
+                rates[entry.matchday_id][pid] = rate
     return rates
 
 
@@ -192,48 +266,39 @@ def _win_rate(points: int, played: int, group: models.Group) -> float | None:
     return (points / best) if best else None
 
 
-def _record_points(row: dict, group: models.Group) -> int:
+def _record_points(record: _Results, group: models.Group) -> int:
     return (
-        row["wins"] * group.win_points
-        + row["draws"] * group.draw_points
-        + row["losses"] * group.loss_points
+        record.wins * group.win_points
+        + record.draws * group.draw_points
+        + record.losses * group.loss_points
     )
-
-
-def _blank_tally() -> dict:
-    return {
-        "played": 0, "wins": 0, "draws": 0, "losses": 0,
-        "goals_for": 0, "goals_against": 0, "points": 0, "win_rate": 0.0,
-        "head_to_head": {},
-    }
 
 
 def tally_results(team_keys: Iterable[Hashable],
                   results: Iterable[tuple[Hashable, Hashable, int, int]],
-                  group: models.Group) -> dict[Hashable, dict]:
-    tallies = {key: _blank_tally() for key in team_keys}
+                  group: models.Group) -> dict[Hashable, TeamTally]:
+    tallies = {key: TeamTally(key=key) for key in team_keys}
     for home_key, away_key, home_score, away_score in results:
         if home_key not in tallies or away_key not in tallies:
             continue
         for key, opponent_key, scored, conceded in ((home_key, away_key, home_score, away_score),
                                                     (away_key, home_key, away_score, home_score)):
             row = tallies[key]
-            row["played"] += 1
-            row["goals_for"] += scored
-            row["goals_against"] += conceded
-            row[_outcome(scored, conceded)] += 1
-            record = row["head_to_head"].setdefault(opponent_key, [0, 0])
+            row.played += 1
+            row.goals_for += scored
+            row.goals_against += conceded
+            row.add_result(scored, conceded)
+            record = row.head_to_head.setdefault(opponent_key, [0, 0])
             record[0] += result_points(scored, conceded, group)
             record[1] += scored - conceded
-    for key, row in tallies.items():
-        row["key"] = key
-        row["points"] = _record_points(row, group)
-        row["goal_diff"] = row["goals_for"] - row["goals_against"]
-        row["win_rate"] = _win_rate(row["points"], row["played"], group) or 0.0
+    for row in tallies.values():
+        row.points = _record_points(row, group)
+        row.goal_diff = row.goals_for - row.goals_against
+        row.win_rate = _win_rate(row.points, row.played, group) or 0.0
     return tallies
 
 
-def tally(matchday: models.Matchday, group: models.Group) -> dict[int, dict]:
+def tally(matchday: models.Matchday, group: models.Group) -> dict[int, TeamTally]:
     tallies = tally_results(
         [team.id for team in matchday.teams],
         [(match.home_team_id, match.away_team_id, match.home_score, match.away_score)
@@ -241,20 +306,21 @@ def tally(matchday: models.Matchday, group: models.Group) -> dict[int, dict]:
         group,
     )
     for team in matchday.teams:
-        tallies[team.id]["team"] = team
+        tallies[team.id].team = team
     return tallies
 
 
-def _standing_key(row: dict, group: models.Group) -> tuple:
-    primary = row["win_rate"] if group.standings_order == "win_rate" else row["points"]
-    return (primary, row["goal_diff"], row["goals_for"])
+def _standing_key(row: TeamTally, group: models.Group) -> tuple:
+    primary = row.win_rate if group.standings_order == "win_rate" else row.points
+    return (primary, row.goal_diff, row.goals_for)
 
 
-def _head_to_head(row: dict, opponent: dict) -> tuple[int, int]:
-    return tuple(row["head_to_head"].get(opponent["key"], (0, 0)))
+def _head_to_head(row: TeamTally, opponent: TeamTally) -> tuple[int, int]:
+    return tuple(row.head_to_head.get(opponent.key, (0, 0)))
 
 
-def _ranked_blocks(tallies: dict[int, dict], group: models.Group) -> list[list[dict]]:
+def _ranked_blocks(tallies: dict[int, TeamTally],
+                   group: models.Group) -> list[list[TeamTally]]:
     order = sorted(tallies.values(), key=lambda row: _standing_key(row, group), reverse=True)
     blocks = [list(block) for _, block in groupby(order, key=lambda row: _standing_key(row, group))]
     for block in blocks:
@@ -266,13 +332,13 @@ def _ranked_blocks(tallies: dict[int, dict], group: models.Group) -> list[list[d
     return blocks
 
 
-def ranked_tallies(tallies: dict[int, dict], group: models.Group) -> list[dict]:
+def ranked_tallies(tallies: dict[int, TeamTally], group: models.Group) -> list[TeamTally]:
     return [row for block in _ranked_blocks(tallies, group) for row in block]
 
 
-def champion_team_id(tallies: dict[int, dict], group: models.Group) -> int | None:
+def champion_team_id(tallies: dict[int, TeamTally], group: models.Group) -> int | None:
     blocks = _ranked_blocks(tallies, group)
-    if not blocks or blocks[0][0]["played"] == 0:
+    if not blocks or blocks[0][0].played == 0:
         return None
     leaders = blocks[0]
     if len(leaders) > 2:
@@ -281,7 +347,7 @@ def champion_team_id(tallies: dict[int, dict], group: models.Group) -> int | Non
         first, second = leaders
         if _head_to_head(first, second) == _head_to_head(second, first):
             return None
-    return leaders[0]["team"].id
+    return leaders[0].team.id
 
 
 def matchday_goals(matchday: models.Matchday) -> dict[int, int]:
@@ -339,19 +405,19 @@ def serialize_matchday(
 
     standings = [
         schemas.TeamStandingOut(
-            team_id=row["team"].id,
-            name=row["team"].name,
-            color=row["team"].color,
-            played=row["played"],
-            wins=row["wins"],
-            draws=row["draws"],
-            losses=row["losses"],
-            goals_for=row["goals_for"],
-            goals_against=row["goals_against"],
-            goal_diff=row["goal_diff"],
-            points=row["points"],
-            win_rate=row["win_rate"],
-            members=team_members(row["team"], group, players_roster),
+            team_id=row.team.id,
+            name=row.team.name,
+            color=row.team.color,
+            played=row.played,
+            wins=row.wins,
+            draws=row.draws,
+            losses=row.losses,
+            goals_for=row.goals_for,
+            goals_against=row.goals_against,
+            goal_diff=row.goal_diff,
+            points=row.points,
+            win_rate=row.win_rate,
+            members=team_members(row.team, group, players_roster),
         )
         for row in order
     ]
@@ -420,16 +486,7 @@ def goals_in_order(match: models.Match) -> list[models.Goal]:
     return sorted(match.goals, key=lambda g: g.id or 0)
 
 
-def _blank_bucket() -> dict:
-    return {
-        "matchdays": 0, "matches": 0, "wins": 0, "draws": 0, "losses": 0,
-        "points": 0, "goals": 0, "own_goals": 0, "assists": 0,
-        "mvp_count": 0, "titles": 0, "team_goals": 0, "goals_conceded": 0,
-        "top_scorer_days": 0, "top_assister_days": 0, "top_contributor_days": 0,
-    }
-
-
-def _credit_teams(agg: dict[int, dict], history: dict[int, list[dict]], index: int,
+def _credit_teams(agg: dict[int, _Bucket], history: dict[int, list[_DayEntry]], index: int,
                   matchday: models.Matchday, group: models.Group,
                   goals: dict[int, int], assists: dict[int, int]) -> None:
     tallies = tally(matchday, group)
@@ -439,7 +496,7 @@ def _credit_teams(agg: dict[int, dict], history: dict[int, list[dict]], index: i
         conceded[match.home_team_id].append(match.away_score)
         conceded[match.away_team_id].append(match.home_score)
     positions = {
-        row["team"].id: position
+        row.team.id: position
         for position, row in enumerate(ranked_tallies(tallies, group), start=1)
     }
     for team in matchday.teams:
@@ -447,61 +504,65 @@ def _credit_teams(agg: dict[int, dict], history: dict[int, list[dict]], index: i
         is_champion = champion is not None and team.id == champion
         for member in team.members:
             bucket = agg[member.player_id]
-            bucket["matchdays"] += 1
-            bucket["matches"] += row["played"]
-            bucket["wins"] += row["wins"]
-            bucket["draws"] += row["draws"]
-            bucket["losses"] += row["losses"]
-            bucket["points"] += row["points"]
-            bucket["team_goals"] += row["goals_for"]
-            bucket["goals_conceded"] += row["goals_against"]
+            bucket.matchdays += 1
+            bucket.matches += row.played
+            bucket.wins += row.wins
+            bucket.draws += row.draws
+            bucket.losses += row.losses
+            bucket.points += row.points
+            bucket.team_goals += row.goals_for
+            bucket.goals_conceded += row.goals_against
             if is_champion:
-                bucket["titles"] += 1
-            history[member.player_id].append({
-                "index": index,
-                "matchday_id": matchday.id,
-                "date": matchday.date,
-                "team_name": team.name,
-                "points": row["points"],
-                "played": row["played"],
-                "wins": row["wins"],
-                "draws": row["draws"],
-                "losses": row["losses"],
-                "win_rate": row["win_rate"],
-                "champion": is_champion,
-                "position": positions[team.id],
-                "teams": len(positions),
-                "goals": goals.get(member.player_id, 0),
-                "assists": assists.get(member.player_id, 0),
-                "mvp": matchday.mvp_player_id == member.player_id,
-                "single_game": is_single_game(matchday),
-                "conceded": conceded[team.id],
-            })
+                bucket.titles += 1
+            history[member.player_id].append(_DayEntry(
+                index=index,
+                matchday_id=matchday.id,
+                date=matchday.date,
+                team_name=team.name,
+                points=row.points,
+                played=row.played,
+                wins=row.wins,
+                draws=row.draws,
+                losses=row.losses,
+                win_rate=row.win_rate,
+                champion=is_champion,
+                position=positions[team.id],
+                teams=len(positions),
+                goals=goals.get(member.player_id, 0),
+                assists=assists.get(member.player_id, 0),
+                mvp=matchday.mvp_player_id == member.player_id,
+                single_game=is_single_game(matchday),
+                conceded=conceded[team.id],
+            ))
 
 
-def _credit_individuals(agg: dict[int, dict], matchday: models.Matchday,
+def _credit_individuals(agg: dict[int, _Bucket], matchday: models.Matchday,
                         goals: dict[int, int], assists: dict[int, int]) -> None:
     contributions: dict[int, int] = defaultdict(int)
-    for key, counts in (("goals", goals), ("assists", assists)):
-        for pid, count in counts.items():
-            agg[pid][key] += count
-            contributions[pid] += count
+    for pid, count in goals.items():
+        agg[pid].goals += count
+        contributions[pid] += count
+    for pid, count in assists.items():
+        agg[pid].assists += count
+        contributions[pid] += count
     for match in matchday.matches:
         for goal in match.goals:
             if goal.own_goal:
-                agg[goal.player_id]["own_goals"] += 1
+                agg[goal.player_id].own_goals += 1
     if matchday.mvp_player_id:
-        agg[matchday.mvp_player_id]["mvp_count"] += 1
-    for key, counts in (("top_scorer_days", goals), ("top_assister_days", assists),
-                        ("top_contributor_days", contributions)):
-        for pid in day_leaders(counts):
-            agg[pid][key] += 1
+        agg[matchday.mvp_player_id].mvp_count += 1
+    for pid in day_leaders(goals):
+        agg[pid].top_scorer_days += 1
+    for pid in day_leaders(assists):
+        agg[pid].top_assister_days += 1
+    for pid in day_leaders(contributions):
+        agg[pid].top_contributor_days += 1
 
 
-def _aggregate(matchdays: list[models.Matchday],
-               group: models.Group) -> tuple[dict[int, dict], dict[int, list[dict]]]:
-    agg: dict[int, dict] = defaultdict(_blank_bucket)
-    history: dict[int, list[dict]] = defaultdict(list)
+def _aggregate(matchdays: list[models.Matchday], group: models.Group
+               ) -> tuple[dict[int, _Bucket], dict[int, list[_DayEntry]]]:
+    agg: dict[int, _Bucket] = defaultdict(_Bucket)
+    history: dict[int, list[_DayEntry]] = defaultdict(list)
     for index, matchday in enumerate(matchdays):
         goals = matchday_goals(matchday)
         assists = matchday_assists(matchday)
@@ -518,42 +579,42 @@ class _Totals(NamedTuple):
     assists: int = 0
 
 
-def _running_totals(entries: list[dict]) -> list[_Totals]:
+def _running_totals(entries: list[_DayEntry]) -> list[_Totals]:
     return list(accumulate(
         entries,
         lambda totals, entry: _Totals(
-            totals.points + entry["points"], totals.matches + entry["played"],
-            totals.matchdays + 1, totals.goals + entry["goals"], totals.assists + entry["assists"],
+            totals.points + entry.points, totals.matches + entry.played,
+            totals.matchdays + 1, totals.goals + entry.goals, totals.assists + entry.assists,
         ),
         initial=_Totals(),
     ))
 
 
-def _streaks(entries: list[dict]) -> tuple[int, int]:
+def _streaks(entries: list[_DayEntry]) -> tuple[int, int]:
     current = 0
     for entry in reversed(entries):
-        if entry["champion"]:
+        if entry.champion:
             current += 1
         else:
             break
     best = 0
     run = 0
     for entry in entries:
-        run = run + 1 if entry["champion"] else 0
+        run = run + 1 if entry.champion else 0
         best = max(best, run)
     return current, best
 
 
-def _best_clean_sheet_streak(entries: list[dict]) -> int:
+def _best_clean_sheet_streak(entries: list[_DayEntry]) -> int:
     best = run = 0
     for entry in entries:
-        for conceded in entry["conceded"]:
+        for conceded in entry.conceded:
             run = run + 1 if conceded == 0 else 0
             best = max(best, run)
     return best
 
 
-def _current_run(entries: list[dict], hit) -> int:
+def _current_run(entries: list[_DayEntry], hit) -> int:
     run = 0
     for entry in reversed(entries):
         if not hit(entry):
@@ -562,29 +623,26 @@ def _current_run(entries: list[dict], hit) -> int:
     return run
 
 
-def _presence_streak(entries: list[dict], total_matchdays: int) -> int:
+def _presence_streak(entries: list[_DayEntry], total_matchdays: int) -> int:
     expected = total_matchdays - 1
     run = 0
     for entry in reversed(entries):
-        if entry["index"] != expected:
+        if entry.index != expected:
             break
         run += 1
         expected -= 1
     return run
 
 
-def _recent_form(entries: list[dict]) -> list[schemas.FormEntry]:
-    return [
-        schemas.FormEntry(date=e["date"], position=e["position"], teams=e["teams"],
-                          champion=e["champion"])
-        for e in entries[-RECENT_MATCHDAYS:]
-    ]
+def _recent_form(entries: list[_DayEntry]) -> list[schemas.FormEntry]:
+    return [schemas.FormEntry.model_validate(entry, from_attributes=True)
+            for entry in entries[-RECENT_MATCHDAYS:]]
 
 
-def _recent_rate(entries: list[dict], group: models.Group) -> float | None:
+def _recent_rate(entries: list[_DayEntry], group: models.Group) -> float | None:
     window = entries[-RECENT_MATCHDAYS:]
-    return _win_rate(sum(entry["points"] for entry in window),
-                     sum(entry["played"] for entry in window), group)
+    return _win_rate(sum(entry.points for entry in window),
+                     sum(entry.played for entry in window), group)
 
 
 def min_qualifying_matchdays(total_matchdays: int) -> int:
@@ -599,52 +657,52 @@ def _share(value: int, total: int) -> float | None:
     return (value / total) if total else None
 
 
-def _bucket_rate(bucket: dict, group: models.Group) -> float:
-    return _win_rate(bucket["points"], bucket["matches"], group) or 0.0
+def _bucket_rate(bucket: _SideRecord, group: models.Group) -> float:
+    return _win_rate(bucket.points, bucket.matches, group) or 0.0
 
 
-def _player_row(pid: int, name: str, bucket: dict, group: models.Group,
-                entries: list[dict], total_matchdays: int,
+def _player_row(pid: int, name: str, bucket: _Bucket, group: models.Group,
+                entries: list[_DayEntry], total_matchdays: int,
                 ranks: tuple[int | None, int | None] = (None, None),
                 period_matchdays: int | None = None) -> schemas.PlayerRow:
-    days = bucket["matchdays"]
-    matches = bucket["matches"]
-    team_goals = bucket["team_goals"]
-    contributions = bucket["goals"] + bucket["assists"]
+    days = bucket.matchdays
+    matches = bucket.matches
+    team_goals = bucket.team_goals
+    contributions = bucket.goals + bucket.assists
     current_streak, best_streak = _streaks(entries)
     return schemas.PlayerRow(
         player_id=pid,
         name=name,
         matchdays=days,
         matches=matches,
-        wins=bucket["wins"],
-        draws=bucket["draws"],
-        losses=bucket["losses"],
-        points=bucket["points"],
+        wins=bucket.wins,
+        draws=bucket.draws,
+        losses=bucket.losses,
+        points=bucket.points,
         win_rate=_bucket_rate(bucket, group),
-        goals=bucket["goals"],
-        own_goals=bucket["own_goals"],
-        assists=bucket["assists"],
+        goals=bucket.goals,
+        own_goals=bucket.own_goals,
+        assists=bucket.assists,
         contributions=contributions,
-        goals_per_matchday=_ratio(bucket["goals"], days),
-        assists_per_matchday=_ratio(bucket["assists"], days),
+        goals_per_matchday=_ratio(bucket.goals, days),
+        assists_per_matchday=_ratio(bucket.assists, days),
         contributions_per_matchday=_ratio(contributions, days),
-        goals_per_match=_ratio(bucket["goals"], matches),
-        assists_per_match=_ratio(bucket["assists"], matches),
+        goals_per_match=_ratio(bucket.goals, matches),
+        assists_per_match=_ratio(bucket.assists, matches),
         contributions_per_match=_ratio(contributions, matches),
         team_goals=team_goals,
-        goals_conceded=bucket["goals_conceded"],
-        goals_conceded_per_match=_ratio(bucket["goals_conceded"], matches),
-        goals_conceded_per_matchday=_ratio(bucket["goals_conceded"], days),
-        goal_share=_share(bucket["goals"], team_goals),
-        assist_share=_share(bucket["assists"], team_goals),
+        goals_conceded=bucket.goals_conceded,
+        goals_conceded_per_match=_ratio(bucket.goals_conceded, matches),
+        goals_conceded_per_matchday=_ratio(bucket.goals_conceded, days),
+        goal_share=_share(bucket.goals, team_goals),
+        assist_share=_share(bucket.assists, team_goals),
         contribution_share=_share(contributions, team_goals),
-        mvp_count=bucket["mvp_count"],
-        top_scorer_days=bucket["top_scorer_days"],
-        top_assister_days=bucket["top_assister_days"],
-        top_contributor_days=bucket["top_contributor_days"],
-        titles=bucket["titles"],
-        title_rate=_ratio(bucket["titles"], days),
+        mvp_count=bucket.mvp_count,
+        top_scorer_days=bucket.top_scorer_days,
+        top_assister_days=bucket.top_assister_days,
+        top_contributor_days=bucket.top_contributor_days,
+        titles=bucket.titles,
+        title_rate=_ratio(bucket.titles, days),
         presence=_ratio(days, total_matchdays if period_matchdays is None else period_matchdays),
         qualified=days >= min_qualifying_matchdays(total_matchdays),
         recent_win_rate=_recent_rate(entries, group),
@@ -652,23 +710,23 @@ def _player_row(pid: int, name: str, bucket: dict, group: models.Group,
         best_title_streak=best_streak,
         matches_per_matchday=_ratio(matches, days),
         recent_form=_recent_form(entries),
-        goal_streak=_current_run(entries, lambda e: e["goals"] > 0),
-        goal_drought=_current_run(entries, lambda e: e["goals"] == 0),
+        goal_streak=_current_run(entries, lambda e: e.goals > 0),
+        goal_drought=_current_run(entries, lambda e: e.goals == 0),
         best_clean_sheet_streak=_best_clean_sheet_streak(entries),
         presence_streak=_presence_streak(entries, total_matchdays),
-        absent_matchdays=(total_matchdays - 1 - entries[-1]["index"]) if entries else total_matchdays,
+        absent_matchdays=(total_matchdays - 1 - entries[-1].index) if entries else total_matchdays,
         rank=ranks[0],
         previous_rank=ranks[1],
     )
 
 
-def _win_rate_ranks(agg: dict[int, dict], total_matchdays: int,
+def _win_rate_ranks(agg: dict[int, _Bucket], total_matchdays: int,
                     group: models.Group) -> dict[int, int]:
     minimum = min_qualifying_matchdays(total_matchdays)
     rates = []
     for pid, bucket in agg.items():
-        rate = _win_rate(bucket["points"], bucket["matches"], group)
-        if bucket["matchdays"] >= minimum and rate is not None:
+        rate = _win_rate(bucket.points, bucket.matches, group)
+        if bucket.matchdays >= minimum and rate is not None:
             rates.append((rate, pid))
     rates.sort(reverse=True)
     ranks: dict[int, int] = {}
@@ -680,8 +738,8 @@ def _win_rate_ranks(agg: dict[int, dict], total_matchdays: int,
 
 class _Snapshot(NamedTuple):
     matchdays: list[models.Matchday]
-    agg: dict[int, dict]
-    history: dict[int, list[dict]]
+    agg: dict[int, _Bucket]
+    history: dict[int, list[_DayEntry]]
     ranks: dict[int, int]
 
 
@@ -745,8 +803,8 @@ def compute_evolution(db: DBSession, group: models.Group, period: schemas.Period
     _, history = _aggregate(matchdays, group)
     out: list[schemas.EvolutionSeries] = []
     for pid, entries in history.items():
-        first = entries[0]["index"]
-        after = {entry["index"]: totals
+        first = entries[0].index
+        after = {entry.index: totals
                  for entry, totals in zip(entries, _running_totals(entries)[1:])}
         points = [schemas.EvolutionPoint(date=day, win_rate=None, points=None)
                   for day in dates[:first]]
@@ -789,9 +847,9 @@ def _player_pair_stats(matchdays: list[models.Matchday], group: models.Group, pl
             continue
         tallies = tally(matchday, group)
         row = tallies[my_team]
-        if row["played"] == 0:
+        if row.played == 0:
             continue
-        day_rate = row["win_rate"]
+        day_rate = row.win_rate
 
         teammates = {pid for pid, tid in team_of.items() if tid == my_team and pid != player_id}
         for other in universe:
@@ -853,26 +911,6 @@ def _pair_rows_with_without(with_map: dict[int, list[float]],
     return rows
 
 
-def _matchday_row(entry: dict) -> schemas.PlayerMatchdayRow:
-    return schemas.PlayerMatchdayRow(
-        matchday_id=entry["matchday_id"],
-        date=entry["date"],
-        team_name=entry["team_name"],
-        position=entry["position"],
-        teams=entry["teams"],
-        played=entry["played"],
-        wins=entry["wins"],
-        draws=entry["draws"],
-        losses=entry["losses"],
-        win_rate=entry["win_rate"],
-        goals=entry["goals"],
-        assists=entry["assists"],
-        champion=entry["champion"],
-        mvp=entry["mvp"],
-        single_game=entry["single_game"],
-    )
-
-
 def compute_player_detail(db: DBSession, group: models.Group, player_id: int,
                           min_days: int, period: schemas.Period
                           ) -> schemas.PlayerDetailOut | None:
@@ -885,10 +923,11 @@ def compute_player_detail(db: DBSession, group: models.Group, player_id: int,
     current = _snapshot(matchdays, group)
     previous = _snapshot(matchdays, group, dropped=1)
     entries = current.history.get(player_id, [])
-    summary = _player_row(player_id, player.name, current.agg.get(player_id, _blank_bucket()),
+    summary = _player_row(player_id, player.name, current.agg.get(player_id, _Bucket()),
                           group, entries, len(matchdays),
                           (current.ranks.get(player_id), previous.ranks.get(player_id)))
-    rows = [_matchday_row(entry) for entry in reversed(entries)]
+    rows = [schemas.PlayerMatchdayRow.model_validate(entry, from_attributes=True)
+            for entry in reversed(entries)]
 
     partner_with, partner_without, opponent_with, opponent_without = _player_pair_stats(
         matchdays, group, player_id
@@ -908,8 +947,8 @@ def compute_player_detail(db: DBSession, group: models.Group, player_id: int,
     )
 
 
-def _flipped(record: dict) -> dict:
-    return {"wins": record["losses"], "draws": record["draws"], "losses": record["wins"]}
+def _flipped(record: _Results) -> _Results:
+    return _Results(wins=record.losses, draws=record.draws, losses=record.wins)
 
 
 def _assist_counts(matches: Iterable[models.Match]) -> dict[tuple[int, int], int]:
@@ -944,15 +983,15 @@ def _partner_records(matchdays: list[models.Matchday],
         tallies = tally(matchday, group)
         for team in matchday.teams:
             row = tallies[team.id]
-            if row["played"] == 0:
+            if row.played == 0:
                 continue
             ids = sorted(member.player_id for member in team.members)
             for index, first in enumerate(ids):
                 for second in ids[index + 1:]:
                     record = records[(first, second)]
                     record["days"] += 1
-                    record["matches"] += row["played"]
-                    record["points"] += row["points"]
+                    record["matches"] += row.played
+                    record["points"] += row.points
     return records
 
 
@@ -985,10 +1024,8 @@ def compute_pair_leaderboard(db: DBSession, group: models.Group, min_days: int, 
     )
 
 
-def _head_to_heads(matchdays: list[models.Matchday]) -> dict[tuple[int, int], dict]:
-    table: dict[tuple[int, int], dict] = defaultdict(
-        lambda: {"matches": 0, "wins": 0, "draws": 0, "losses": 0, "days": set()}
-    )
+def _head_to_heads(matchdays: list[models.Matchday]) -> dict[tuple[int, int], _Meeting]:
+    table: dict[tuple[int, int], _Meeting] = defaultdict(_Meeting)
     for matchday in matchdays:
         members = {team.id: [m.player_id for m in team.members] for team in matchday.teams}
         for match in matchday.matches:
@@ -998,24 +1035,24 @@ def _head_to_heads(matchdays: list[models.Matchday]) -> dict[tuple[int, int], di
                     key = (away_player, home_player) if flipped else (home_player, away_player)
                     ours, theirs = _scores(match, at_home=not flipped)
                     row = table[key]
-                    row["matches"] += 1
-                    row["days"].add(matchday.id)
-                    row[_outcome(ours, theirs)] += 1
+                    row.matches += 1
+                    row.days.add(matchday.id)
+                    row.add_result(ours, theirs)
     return table
 
 
-def _rivalry_row(pair: tuple[int, int], row: dict, names: dict[int, str],
+def _rivalry_row(pair: tuple[int, int], row: _Meeting, names: dict[int, str],
                  group: models.Group) -> schemas.RivalryRow:
     first, second = pair
-    record = {"wins": row["wins"], "draws": row["draws"], "losses": row["losses"]}
+    record = _Results(wins=row.wins, draws=row.draws, losses=row.losses)
     ours, theirs = _record_points(record, group), _record_points(_flipped(record), group)
     if theirs > ours or (theirs == ours and names.get(second, "") < names.get(first, "")):
         first, second, record = second, first, _flipped(record)
     return schemas.RivalryRow(
         leader_id=first, leader=names.get(first, "?"),
         trailer_id=second, trailer=names.get(second, "?"),
-        days=len(row["days"]), matches=row["matches"], **record,
-        win_rate=_win_rate(_record_points(record, group), row["matches"], group) or 0.0,
+        days=len(row.days), matches=row.matches, **asdict(record),
+        win_rate=_win_rate(_record_points(record, group), row.matches, group) or 0.0,
     )
 
 
@@ -1026,7 +1063,7 @@ def compute_rivalries(db: DBSession, group: models.Group, min_days: int, limit: 
     rows = [
         _rivalry_row(pair, row, names, group)
         for pair, row in _head_to_heads(matchdays).items()
-        if len(row["days"]) >= min_days
+        if len(row.days) >= min_days
     ]
     lopsided = sorted(rows, key=lambda r: (r.win_rate, r.matches), reverse=True)
     classics = sorted(rows, key=lambda r: (r.matches, -abs(r.wins - r.losses)), reverse=True)
@@ -1058,28 +1095,25 @@ def _combo_sides(matchday: models.Matchday, together: list[int],
     return our_team, their_team
 
 
-def _blank_side_record() -> dict:
-    return {"matches": 0, "wins": 0, "draws": 0, "losses": 0, "points": 0, "goals": 0,
-            "own_goals": 0, "assists": 0, "team_goals": 0, "goals_conceded": 0}
-
-
-def _credit_side(records: dict[int, dict], player_ids: list[int],
+def _credit_side(records: dict[int, _SideRecord], player_ids: list[int],
                  scored: int, conceded: int) -> None:
-    outcome = _outcome(scored, conceded)
     for pid in player_ids:
         record = records[pid]
-        record["matches"] += 1
-        record[outcome] += 1
-        record["team_goals"] += scored
-        record["goals_conceded"] += conceded
+        record.matches += 1
+        record.add_result(scored, conceded)
+        record.team_goals += scored
+        record.goals_conceded += conceded
 
 
-def _credit_combo_goals(records: dict[int, dict], match: models.Match) -> None:
+def _credit_combo_goals(records: dict[int, _SideRecord], match: models.Match) -> None:
     for goal in match.goals:
         if goal.player_id in records:
-            records[goal.player_id]["own_goals" if goal.own_goal else "goals"] += 1
+            if goal.own_goal:
+                records[goal.player_id].own_goals += 1
+            else:
+                records[goal.player_id].goals += 1
         if goal.assist_player_id in records:
-            records[goal.assist_player_id]["assists"] += 1
+            records[goal.assist_player_id].assists += 1
 
 
 def _is_combo_match(match: models.Match, our_team: int, their_team: int | None) -> bool:
@@ -1089,13 +1123,13 @@ def _is_combo_match(match: models.Match, our_team: int, their_team: int | None) 
 
 class _ComboTally(NamedTuple):
     days: list[models.Matchday]
-    records: dict[int, dict]
+    records: dict[int, _SideRecord]
     links: dict[tuple[int, int], int]
 
 
 def _combo_tally(matchdays: list[models.Matchday], group: models.Group,
                  together: list[int], against: list[int]) -> _ComboTally:
-    records = {pid: _blank_side_record() for pid in [*together, *against]}
+    records = {pid: _SideRecord() for pid in [*together, *against]}
     days: list[models.Matchday] = []
     matches: list[models.Match] = []
     for matchday in matchdays:
@@ -1113,7 +1147,7 @@ def _combo_tally(matchdays: list[models.Matchday], group: models.Group,
             days.append(matchday)
             matches.extend(played)
     for record in records.values():
-        record["points"] = _record_points(record, group)
+        record.points = _record_points(record, group)
     links = {
         pair: count for pair, count in _assist_counts(matches).items()
         if pair[0] in records and pair[1] in records
@@ -1125,7 +1159,8 @@ def _combo_players(combo: _ComboTally, group: models.Group, names: dict[int, str
                    period_matchdays: int) -> list[schemas.PlayerRow]:
     day_agg, history = _aggregate(combo.days, group)
     return [
-        _player_row(pid, names.get(pid, "?"), {**day_agg.get(pid, _blank_bucket()), **record},
+        _player_row(pid, names.get(pid, "?"),
+                    replace(day_agg.get(pid, _Bucket()), **asdict(record)),
                     group, history.get(pid, []), len(combo.days),
                     period_matchdays=period_matchdays)
         for pid, record in combo.records.items()
@@ -1139,16 +1174,16 @@ def compute_combo(db: DBSession, group: models.Group, body: schemas.ComboIn) -> 
     together = [pid for pid in body.together if pid in names]
     against = [pid for pid in body.against if pid in names]
     combo = _combo_tally(matchdays, group, together, against)
-    ours = combo.records[together[0]] if together else _blank_side_record()
+    ours = combo.records[together[0]] if together else _SideRecord()
     return schemas.ComboOut(
         days=len(combo.days),
-        matches=ours["matches"],
-        wins=ours["wins"],
-        draws=ours["draws"],
-        losses=ours["losses"],
-        points=ours["points"],
-        goals_for=ours["team_goals"],
-        goals_against=ours["goals_conceded"],
+        matches=ours.matches,
+        wins=ours.wins,
+        draws=ours.draws,
+        losses=ours.losses,
+        points=ours.points,
+        goals_for=ours.team_goals,
+        goals_against=ours.goals_conceded,
         win_rate=_bucket_rate(ours, group),
         dates=[matchday.date for matchday in combo.days],
         players=_combo_players(combo, group, names, len(matchdays)),
