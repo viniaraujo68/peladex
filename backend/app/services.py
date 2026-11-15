@@ -3,7 +3,7 @@ import re
 from collections import defaultdict
 from collections.abc import Hashable, Iterable
 from datetime import date
-from itertools import groupby
+from itertools import accumulate, groupby
 from typing import NamedTuple
 
 from sqlalchemy.orm import selectinload
@@ -68,19 +68,12 @@ def roster(db: DBSession, group: models.Group,
 
 def rates_before_each_day(matchdays: list[models.Matchday],
                           group: models.Group) -> dict[int, dict[int, float]]:
-    points: dict[int, int] = defaultdict(int)
-    played: dict[int, int] = defaultdict(int)
-    rates: dict[int, dict[int, float]] = {}
-    for matchday in sorted(matchdays, key=lambda m: (m.date, m.id)):
-        members = [(team, member.player_id) for team in matchday.teams for member in team.members]
-        rates[matchday.id] = {
-            pid: rate for _, pid in members
-            if (rate := _win_rate(points[pid], played[pid], group)) is not None
-        }
-        tallies = tally(matchday, group)
-        for team, pid in members:
-            points[pid] += tallies[team.id]["points"]
-            played[pid] += tallies[team.id]["played"]
+    _, history = _aggregate(sorted(matchdays, key=lambda m: (m.date, m.id)), group)
+    rates: dict[int, dict[int, float]] = defaultdict(dict)
+    for pid, entries in history.items():
+        for entry, before in zip(entries, _running_totals(entries)):
+            if (rate := _win_rate(before.points, before.matches, group)) is not None:
+                rates[entry["matchday_id"]][pid] = rate
     return rates
 
 
@@ -485,19 +478,17 @@ def _credit_teams(agg: dict[int, dict], history: dict[int, list[dict]], index: i
 
 def _credit_individuals(agg: dict[int, dict], matchday: models.Matchday,
                         goals: dict[int, int], assists: dict[int, int]) -> None:
+    contributions: dict[int, int] = defaultdict(int)
+    for key, counts in (("goals", goals), ("assists", assists)):
+        for pid, count in counts.items():
+            agg[pid][key] += count
+            contributions[pid] += count
     for match in matchday.matches:
         for goal in match.goals:
-            key = "own_goals" if goal.own_goal else "goals"
-            agg[goal.player_id][key] += 1
-            if goal.assist_player_id is not None:
-                agg[goal.assist_player_id]["assists"] += 1
+            if goal.own_goal:
+                agg[goal.player_id]["own_goals"] += 1
     if matchday.mvp_player_id:
         agg[matchday.mvp_player_id]["mvp_count"] += 1
-
-    contributions: dict[int, int] = defaultdict(int)
-    for source in (goals, assists):
-        for pid, count in source.items():
-            contributions[pid] += count
     for key, counts in (("top_scorer_days", goals), ("top_assister_days", assists),
                         ("top_contributor_days", contributions)):
         for pid in day_leaders(counts):
@@ -514,6 +505,25 @@ def _aggregate(matchdays: list[models.Matchday],
         _credit_teams(agg, history, index, matchday, group, goals, assists)
         _credit_individuals(agg, matchday, goals, assists)
     return dict(agg), dict(history)
+
+
+class _Totals(NamedTuple):
+    points: int = 0
+    matches: int = 0
+    matchdays: int = 0
+    goals: int = 0
+    assists: int = 0
+
+
+def _running_totals(entries: list[dict]) -> list[_Totals]:
+    return list(accumulate(
+        entries,
+        lambda totals, entry: _Totals(
+            totals.points + entry["points"], totals.matches + entry["played"],
+            totals.matchdays + 1, totals.goals + entry["goals"], totals.assists + entry["assists"],
+        ),
+        initial=_Totals(),
+    ))
 
 
 def _streaks(entries: list[dict]) -> tuple[int, int]:
@@ -734,54 +744,22 @@ def compute_evolution(db: DBSession, group: models.Group, date_from=None, date_t
     if names is None:
         names = player_names(db, group.id)
     dates = [m.date for m in matchdays]
-
-    running: dict[int, dict] = defaultdict(
-        lambda: {"points": 0, "matches": 0, "matchdays": 0, "goals": 0, "assists": 0}
-    )
-    seen: set[int] = set()
-    series: dict[int, list[schemas.EvolutionPoint]] = defaultdict(list)
-
-    for index, matchday in enumerate(matchdays):
-        tallies = tally(matchday, group)
-        goals = matchday_goals(matchday)
-        assists = matchday_assists(matchday)
-        present: dict[int, tuple[int, int]] = {}
-        for team in matchday.teams:
-            row = tallies[team.id]
-            for member in team.members:
-                present[member.player_id] = (row["points"], row["played"])
-        for pid in present:
-            if pid not in seen:
-                seen.add(pid)
-                series[pid] = [
-                    schemas.EvolutionPoint(date=d, win_rate=None, points=None,
-                                           goals=None, assists=None,
-                                           matches=None, matchdays=None)
-                    for d in dates[:index]
-                ]
-        for pid in seen:
-            points, played = present.get(pid, (0, 0))
-            running[pid]["points"] += points
-            running[pid]["matches"] += played
-            running[pid]["matchdays"] += 1 if pid in present else 0
-            running[pid]["goals"] += goals.get(pid, 0)
-            running[pid]["assists"] += assists.get(pid, 0)
-            series[pid].append(
-                schemas.EvolutionPoint(
-                    date=matchday.date,
-                    win_rate=_win_rate(running[pid]["points"], running[pid]["matches"], group),
-                    points=running[pid]["points"],
-                    goals=running[pid]["goals"],
-                    assists=running[pid]["assists"],
-                    matches=running[pid]["matches"],
-                    matchdays=running[pid]["matchdays"],
-                )
-            )
-
-    out = [
-        schemas.EvolutionSeries(player_id=pid, name=names.get(pid, "?"), points=points)
-        for pid, points in series.items()
-    ]
+    _, history = _aggregate(matchdays, group)
+    out: list[schemas.EvolutionSeries] = []
+    for pid, entries in history.items():
+        first = entries[0]["index"]
+        after = {entry["index"]: totals
+                 for entry, totals in zip(entries, _running_totals(entries)[1:])}
+        points = [schemas.EvolutionPoint(date=day, win_rate=None, points=None)
+                  for day in dates[:first]]
+        totals = _Totals()
+        for index, day in enumerate(dates[first:], start=first):
+            totals = after.get(index, totals)
+            points.append(schemas.EvolutionPoint(
+                date=day, win_rate=_win_rate(totals.points, totals.matches, group),
+                **totals._asdict(),
+            ))
+        out.append(schemas.EvolutionSeries(player_id=pid, name=names.get(pid, "?"), points=points))
     out.sort(key=lambda s: s.points[-1].win_rate if s.points and s.points[-1].win_rate else 0,
              reverse=True)
     return schemas.EvolutionOut(dates=dates, series=out)
