@@ -242,6 +242,14 @@ def _score_params(match: ParsedMatch) -> dict[str, str | int]:
             "home_score": match.home_score, "away_score": match.away_score}
 
 
+@dataclass(slots=True)
+class _GoalEntry:
+    name: str
+    count: int
+    own_goal: bool
+    assist: str | None = None
+
+
 class _MatchdayBuilder:
     def __init__(self, line: int, known_players: dict[str, str], track_scorers: bool):
         self.day = ParsedMatchday(line=line)
@@ -351,22 +359,19 @@ class _MatchdayBuilder:
         for name in self.team_players(match.home_team) + self.team_players(match.away_team):
             pool[normalize(name)] = name
 
-        entries: list[dict] = []
+        entries: list[_GoalEntry] = []
         pending_own_goal = False
         for segment, annotation in split_annotations(text_body):
             for raw in split_names(segment, pool):
                 bare = BARE_MULT_RE.match(raw.strip())
                 if bare:
                     if entries:
-                        entries[-1]["count"] = int(bare.group(1))
+                        entries[-1].count = int(bare.group(1))
                     continue
                 name_part, count = _strip_multiplier(raw)
                 if not name_part:
                     continue
-                entries.append({
-                    "name": name_part, "count": count,
-                    "own_goal": pending_own_goal, "assist": None,
-                })
+                entries.append(_GoalEntry(name_part, count, pending_own_goal))
                 pending_own_goal = False
 
             if annotation is None:
@@ -374,7 +379,7 @@ class _MatchdayBuilder:
             marker = normalize(annotation)
             if marker in OWN_GOAL_WORDS:
                 if entries:
-                    entries[-1]["own_goal"] = True
+                    entries[-1].own_goal = True
                 else:
                     pending_own_goal = True
             elif marker.isdigit():
@@ -382,15 +387,15 @@ class _MatchdayBuilder:
                     self.issue(line, SEVERITY_ERROR, "bad_goal_count", text,
                                value=annotation.strip())
                 elif entries:
-                    entries[-1]["count"] = int(marker)
+                    entries[-1].count = int(marker)
             elif marker and entries:
-                entries[-1]["assist"] = annotation.strip()
+                entries[-1].assist = annotation.strip()
             elif marker:
                 self.issue(line, SEVERITY_WARNING, "stray_assist", text,
                            value=annotation.strip())
 
         for entry in entries:
-            name_part = entry["name"]
+            name_part = entry.name
             key = normalize(name_part)
             resolved = pool.get(key)
             if resolved is None:
@@ -402,26 +407,26 @@ class _MatchdayBuilder:
                            player=resolved, home=match.home_team, away=match.away_team,
                            team=self.team_of.get(key, "?"))
             scorer_team = self.team_of.get(normalize(resolved), match.home_team)
-            if entry["own_goal"]:
+            if entry.own_goal:
                 credited = match.away_team if scorer_team == match.home_team else match.home_team
             else:
                 credited = scorer_team
 
             assist = self.resolve_assist(line, entry, resolved, scorer_team, pool, text)
-            if len(match.goals) + entry["count"] > match.home_score + match.away_score:
+            if len(match.goals) + entry.count > match.home_score + match.away_score:
                 self.issue(line, SEVERITY_ERROR, "too_many_goals", text,
                            **_score_params(match))
                 return
-            for _ in range(entry["count"]):
+            for _ in range(entry.count):
                 match.goals.append(ParsedGoal(player=resolved, team=credited,
-                                              own_goal=entry["own_goal"], assist=assist))
+                                              own_goal=entry.own_goal, assist=assist))
 
-    def resolve_assist(self, line: int, entry: dict, scorer: str, scorer_team: str,
+    def resolve_assist(self, line: int, entry: _GoalEntry, scorer: str, scorer_team: str,
                        pool: dict[str, str], text: str) -> str | None:
-        raw = entry["assist"]
+        raw = entry.assist
         if raw is None:
             return None
-        if entry["own_goal"]:
+        if entry.own_goal:
             self.issue(line, SEVERITY_WARNING, "own_goal_assist", text,
                        player=scorer, assist=raw)
             return None
