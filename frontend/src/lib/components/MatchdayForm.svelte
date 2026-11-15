@@ -406,8 +406,24 @@
 
 	/** @param {MatchDraft} match @param {'home'|'away'|null} side @param {number} delta */
 	function shiftScore(match, side, delta) {
-		if (side === 'home') match.homeScore = Math.max(0, Math.min(99, match.homeScore + delta));
-		else if (side === 'away') match.awayScore = Math.max(0, Math.min(99, match.awayScore + delta));
+		if (side) setScore(match, side, scoreOf(match, side) + delta);
+	}
+
+	/** @param {number} score */
+	function clampScore(score) {
+		return Number.isFinite(score) ? Math.max(0, Math.min(99, Math.trunc(score))) : 0;
+	}
+
+	/** @param {MatchDraft} match @param {'home'|'away'} side @param {number} score */
+	function setScore(match, side, score) {
+		if (side === 'home') match.homeScore = clampScore(score);
+		else match.awayScore = clampScore(score);
+	}
+
+	/** @param {MatchDraft} match @param {'home'|'away'} side @param {HTMLInputElement} input @param {boolean} commit */
+	function typeScore(match, side, input, commit) {
+		if (input.value !== '') setScore(match, side, Number(input.value));
+		if (commit) input.value = String(scoreOf(match, side));
 	}
 
 	/** @param {MatchDraft} match @param {'home'|'away'} side */
@@ -658,8 +674,8 @@
 		matches = (s.matches ?? []).map((/** @type {MatchDraft} */ m) => ({
 			home: m.home ?? 0,
 			away: m.away ?? 1,
-			homeScore: m.homeScore ?? 0,
-			awayScore: m.awayScore ?? 0,
+			homeScore: clampScore(m.homeScore),
+			awayScore: clampScore(m.awayScore),
 			goals: (m.goals ?? []).map((g) => ({
 				playerId: g.playerId,
 				ownGoal: !!g.ownGoal,
@@ -1123,7 +1139,9 @@
 								min="0"
 								max="99"
 								inputmode="numeric"
-								bind:value={match.homeScore}
+								value={match.homeScore}
+								oninput={(event) => typeScore(match, 'home', event.currentTarget, false)}
+								onchange={(event) => typeScore(match, 'home', event.currentTarget, true)}
 								aria-label={t('standings.goalsFor')}
 							/>
 							<button
@@ -1149,7 +1167,9 @@
 								min="0"
 								max="99"
 								inputmode="numeric"
-								bind:value={match.awayScore}
+								value={match.awayScore}
+								oninput={(event) => typeScore(match, 'away', event.currentTarget, false)}
+								onchange={(event) => typeScore(match, 'away', event.currentTarget, true)}
 								aria-label={t('standings.goalsAgainst')}
 							/>
 							<button
