@@ -257,6 +257,37 @@ def test_streaks_count_goals_and_attendance_up_to_the_latest_day(api, group):
     assert (caio["goal_streak"], caio["goal_drought"], caio["absent_matchdays"]) == (0, 1, 0)
 
 
+CLEAN_SHEETS = """2026-09-03
+BRANCO: ana, bia
+AZUL: caio, gil
+BRANCO 1x0 AZUL: ana
+BRANCO 0x0 AZUL
+AZUL 1x0 BRANCO: caio
+---
+2026-09-10
+BRANCO: ana, caio
+AZUL: bia, davi
+BRANCO 0x0 AZUL
+BRANCO 2x0 AZUL: ana, caio
+BRANCO 1x0 AZUL: ana
+---
+2026-09-17
+BRANCO: ana, davi
+AZUL: caio, gil
+AZUL 1x0 BRANCO: caio
+AZUL 0x0 BRANCO
+"""
+
+
+def test_the_clean_sheet_record_counts_matches_in_a_row_across_the_days_played(api, group):
+    api.import_text(group, CLEAN_SHEETS)
+    best = {
+        row["name"]: row["best_clean_sheet_streak"]
+        for row in api.get(f"/api/groups/{group}/stats").json()["ranking"]
+    }
+    assert best == {"ana": 3, "bia": 2, "caio": 7, "davi": 1, "gil": 4}
+
+
 def test_the_player_detail_carries_the_rank_movement(api, group):
     api.import_text(group, GUEST_ON_THE_LAST_DAY)
     players = {p["name"]: p["id"] for p in api.get(f"/api/groups/{group}/players").json()}

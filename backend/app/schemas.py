@@ -305,6 +305,7 @@ class PlayerRow(BaseModel):
     recent_form: list[FormEntry]
     goal_streak: int
     goal_drought: int
+    best_clean_sheet_streak: int
     presence_streak: int
     absent_matchdays: int
     rank: int | None = None

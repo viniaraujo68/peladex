@@ -925,6 +925,7 @@
 				players={rosterPlayers}
 				teamCount={teams.length}
 				{trackScorers}
+				{trackAssists}
 				teamLook={pickerTeam}
 				onapply={applyPicked}
 				oncancel={() => (picker = null)}

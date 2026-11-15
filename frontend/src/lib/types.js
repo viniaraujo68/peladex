@@ -205,6 +205,7 @@
  * @property {FormEntry[]} recent_form
  * @property {number} goal_streak
  * @property {number} goal_drought
+ * @property {number} best_clean_sheet_streak
  * @property {number} presence_streak
  * @property {number} absent_matchdays
  * @property {number|null} rank

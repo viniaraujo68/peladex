@@ -7,7 +7,8 @@ import { t } from './i18n.svelte.js';
 /**
  * @typedef {'win_rate'|'goals'|'assists'|'contributions'|'goal_share'|'assist_share'
  *   |'top_scorer_days'|'top_assister_days'|'top_contributor_days'
- *   |'titles'|'title_rate'|'mvp_count'|'matchdays'|'matches_per_matchday'|'matches'} MetricId
+ *   |'titles'|'title_rate'|'mvp_count'|'matchdays'|'matches_per_matchday'|'matches'
+ *   |'goals_conceded'|'best_clean_sheet_streak'} MetricId
  */
 /**
  * @typedef {object} Metric
@@ -15,6 +16,7 @@ import { t } from './i18n.svelte.js';
  * @property {'rate'|'count'|'ratio'} kind
  * @property {boolean} perUnit
  * @property {'scorers'|'assists'|null} needs
+ * @property {boolean} [lowerWins]
  */
 
 /** @type {Unit[]} */
@@ -56,6 +58,8 @@ export const METRICS = [
 	{ id: 'top_contributor_days', kind: 'count', perUnit: false, needs: 'assists' },
 	{ id: 'goal_share', kind: 'rate', perUnit: false, needs: 'scorers' },
 	{ id: 'assist_share', kind: 'rate', perUnit: false, needs: 'assists' },
+	{ id: 'goals_conceded', kind: 'count', perUnit: true, needs: null, lowerWins: true },
+	{ id: 'best_clean_sheet_streak', kind: 'count', perUnit: false, needs: null },
 	{ id: 'titles', kind: 'count', perUnit: false, needs: null },
 	{ id: 'title_rate', kind: 'rate', perUnit: false, needs: null },
 	{ id: 'mvp_count', kind: 'count', perUnit: false, needs: null },
@@ -96,7 +100,7 @@ export function metricValue(row, metric, unit) {
 
 /** @param {PlayerRow} row @param {Metric} metric @param {Unit} unit */
 export function rankValue(row, metric, unit) {
-	if (isAverage(metric, unit) && !row.qualified) return null;
+	if ((metric.lowerWins || isAverage(metric, unit)) && !row.qualified) return null;
 	return metricValue(row, metric, unit);
 }
 
@@ -200,7 +204,8 @@ export function rankRows(rows, metric, unit, locale) {
 		a.name.localeCompare(b.name, locale);
 	const ranked = rows.filter((row) => rankValue(row, metric, unit) !== null);
 	const unranked = rows.filter((row) => rankValue(row, metric, unit) === null);
-	const value = (/** @type {PlayerRow} */ row) => metricValue(row, metric, unit) ?? -1;
+	const sign = metric.lowerWins ? -1 : 1;
+	const value = (/** @type {PlayerRow} */ row) => sign * (metricValue(row, metric, unit) ?? -1);
 	ranked.sort((a, b) => value(b) - value(a) || b.matches - a.matches || byName(a, b));
 	unranked.sort((a, b) => value(b) - value(a) || b.matches - a.matches || byName(a, b));
 	return {

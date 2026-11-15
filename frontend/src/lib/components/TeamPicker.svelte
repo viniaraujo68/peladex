@@ -112,6 +112,7 @@
 	 *   players: import('$lib/types.js').Player[],
 	 *   teamCount: number,
 	 *   trackScorers: boolean,
+	 *   trackAssists: boolean,
 	 *   teamLook: (index: number) => { name: string, color: string },
 	 *   onapply: (teams: number[][]) => unknown,
 	 *   oncancel: () => void
@@ -123,6 +124,7 @@
 		players,
 		teamCount,
 		trackScorers,
+		trackAssists,
 		teamLook,
 		onapply,
 		oncancel
@@ -143,7 +145,17 @@
 	let days = $state(/** @type {import('$lib/types.js').Days|null} */ (null));
 	let chosenDayType = $state(/** @type {import('$lib/types.js').DayType|null} */ (null));
 	const dayType = $derived(chosenDayType ?? (teamCount === 2 ? 'single' : 'rotation'));
-	let sortBy = $state(/** @type {'rate'|'goals'|'line'} */ ('rate'));
+	/** @typedef {'rate'|'goals'|'assists'|'conceded'} SortKey */
+	let sortBy = $state(/** @type {SortKey} */ ('rate'));
+	const sortKeys = $derived(
+		/** @type {SortKey[]} */ ([
+			'rate',
+			...(trackScorers ? ['goals'] : []),
+			...(trackScorers && trackAssists ? ['assists'] : []),
+			'conceded'
+		])
+	);
+	const shownStat = $derived(sortBy === 'rate' ? (trackScorers ? 'goals' : null) : sortBy);
 	let cardId = $state(/** @type {number|null} */ (null));
 	let cardModal = $state(/** @type {import('@viniaraujo68/plinth/components').Modal|undefined} */ (undefined));
 
@@ -263,22 +275,30 @@
 		/** @param {number} id */
 		const score = (id) => {
 			const stat = statOf(id);
-			return (sortBy === 'goals' ? stat?.goals_per_match : stat?.win_rate) ?? -1;
-		};
-		/** @param {number} id */
-		const lineRank = (id) => {
-			const line = lineOf(id);
-			return line ? LINES.indexOf(line) : LINES.length;
+			if (!stat) return -Number.MAX_VALUE;
+			if (sortBy === 'goals') return stat.goals_per_match;
+			if (sortBy === 'assists') return stat.assists_per_match;
+			if (sortBy === 'conceded') return -stat.goals_conceded_per_match;
+			return stat.win_rate;
 		};
 		return [...pool].sort(
 			(a, b) =>
-				(sortBy === 'line' ? lineRank(a) - lineRank(b) : 0) ||
 				historyTier(a) - historyTier(b) ||
 				score(b) - score(a) ||
 				(rows.get(b)?.matchdays ?? 0) - (rows.get(a)?.matchdays ?? 0) ||
 				byName(a, b)
 		);
 	});
+	/**
+	 * @param {import('$lib/types.js').PlayerRow} stat
+	 * @param {SortKey} key
+	 */
+	function perMatch(stat, key) {
+		if (key === 'assists') return stat.assists_per_match;
+		if (key === 'conceded') return stat.goals_conceded_per_match;
+		return stat.goals_per_match;
+	}
+
 	const canChoose = $derived(!drawing && !(snake && turn === null));
 	const cardPlayer = $derived(cardId === null ? null : (playerById.get(cardId) ?? null));
 	const cardRow = $derived(cardId === null ? null : (rows.get(cardId) ?? null));
@@ -616,13 +636,13 @@
 							{t('picker.pool')} <span class="tcount">{pool.length}</span>
 						</span>
 						<div class="sorts" role="group" aria-label={t('picker.sortBy')}>
-							{#each trackScorers ? ['rate', 'goals', 'line'] : ['rate', 'line'] as key (key)}
+							{#each sortKeys as key (key)}
 								<button
 									type="button"
 									class="sort"
 									class:on={sortBy === key}
 									aria-pressed={sortBy === key}
-									onclick={() => (sortBy = /** @type {'rate'|'goals'|'line'} */ (key))}
+									onclick={() => (sortBy = key)}
 								>
 									{t(`picker.sort.${key}`)}
 								</button>
@@ -667,11 +687,9 @@
 									</span>
 									<span class="pline pstats">
 										<span class="prate">{formatRate(stat?.win_rate)}</span>
-										{#if trackScorers}
+										{#if shownStat}
 											<span>
-												{stat
-													? t('picker.goalsPerMatch', { n: formatAverage(stat.goals_per_match) })
-													: '—'}
+												{stat ? t(`picker.perMatch.${shownStat}`, { n: formatAverage(perMatch(stat, shownStat)) }) : '—'}
 											</span>
 										{/if}
 										<span aria-hidden="true"><FormDots form={row?.recent_form ?? []} /></span>
@@ -758,12 +776,12 @@
 					<dt>{t('metric.win_rate')}</dt>
 					<dd>{formatRate(cardStat?.win_rate)}</dd>
 				</div>
-				{#if trackScorers}
+				{#each sortKeys.slice(1) as key (key)}
 					<div>
-						<dt>{t('picker.goalsPerMatchLabel')}</dt>
-						<dd>{formatAverage(cardStat?.goals_per_match)}</dd>
+						<dt>{t(`picker.perMatchLabel.${key}`)}</dt>
+						<dd>{cardStat ? formatAverage(perMatch(cardStat, key)) : '—'}</dd>
 					</div>
-				{/if}
+				{/each}
 				<div>
 					<dt>{t('player.days')}</dt>
 					<dd>{cardRow?.matchdays ?? 0}</dd>
