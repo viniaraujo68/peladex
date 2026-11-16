@@ -2,6 +2,7 @@
 	import { Avatar } from '@viniaraujo68/plinth/components';
 	import { localeTag, t } from '$lib/i18n.svelte.js';
 	import Icon from './Icon.svelte';
+	import { FIELD_ROWS, positionSide } from '$lib/positions.js';
 	import PitchField from './PitchField.svelte';
 
 	/**
@@ -19,11 +20,7 @@
 	/** @type {{ players: PitchPlayer[], color: string }} */
 	let { players, color } = $props();
 
-	const OUTFIELD_LINES = ['attack', 'midfield', 'defense'];
-
-	/** @param {string|null} position */
-	const side = (position) =>
-		position?.startsWith('left_') ? 0 : position?.startsWith('right_') ? 2 : 1;
+	const OUTFIELD_ROWS = FIELD_ROWS.filter((line) => line !== 'goalkeeper');
 
 	/** @param {string} line */
 	const onLine = (line) =>
@@ -31,11 +28,11 @@
 			.filter((player) => player.line === line)
 			.sort(
 				(a, b) =>
-					side(a.position) - side(b.position) || a.name.localeCompare(b.name, localeTag())
+					positionSide(a.position) - positionSide(b.position) || a.name.localeCompare(b.name, localeTag())
 			);
 
 	const outfield = $derived(
-		OUTFIELD_LINES.map((line) => ({ line, players: onLine(line) })).filter(
+		OUTFIELD_ROWS.map((line) => ({ line, players: onLine(line) })).filter(
 			(band) => band.players.length > 0
 		)
 	);
