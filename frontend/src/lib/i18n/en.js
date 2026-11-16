@@ -540,7 +540,7 @@ export default {
 	'day.goalOf': 'Goal by {name}',
 	'day.markOwnGoal': 'Own goal',
 	'day.removeGoal': 'Remove goal',
-	'day.goalOffMatch': '{name} no longer plays in this match. Remove the goal or put the player back on the team.',
+	'day.goalOffMatch': '{name} is not on either team in this match. Remove the goal or put the player back on the team.',
 	'day.tapToEdit': 'Tap a goal to set the assist or mark it as an own goal.',
 	'day.totalAssists': {
 		one: '{count} assist',
