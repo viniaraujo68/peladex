@@ -2,6 +2,7 @@
 	import { fold } from '$lib/fold.js';
 	import { localeTag, t } from '$lib/i18n.svelte.js';
 	import { competitionRanks } from '@viniaraujo68/plinth/table';
+	import { revealListRows } from '$lib/scroll.js';
 	import { getTracking } from '$lib/tracking.svelte.js';
 	import BoardDeck from './BoardDeck.svelte';
 	import FocusBar from './FocusBar.svelte';
@@ -24,6 +25,7 @@
 	const PREVIEW_COUNT = 5;
 
 	let query = $state('');
+	let focusView = $state(/** @type {HTMLElement|undefined} */ (undefined));
 
 	/**
 	 * @param {(row: Row) => number} value
@@ -116,14 +118,16 @@
 	});
 
 	/** @param {string|null} id */
-	function openFocus(id) {
+	async function openFocus(id) {
 		query = '';
-		onFocus(id);
+		const opening = id !== null && !focused;
+		await onFocus(id);
+		if (opening && focusView) revealListRows(focusView);
 	}
 </script>
 
 {#if focused}
-	<section class="flex flex-col gap-3">
+	<section class="flex flex-col gap-3" bind:this={focusView}>
 		<FocusBar backLabel={t('streaks.back')} bind:query onBack={() => openFocus(null)} />
 		<div class="card streak bg-base-100 p-4">
 			<span class="stitle">{focused.title}</span>

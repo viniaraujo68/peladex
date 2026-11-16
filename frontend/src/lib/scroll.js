@@ -16,3 +16,10 @@ export function scrollParent(node) {
 export function revealPanelStart(panel) {
 	if (panel.getBoundingClientRect().top < PANEL_OFFSET) panel.scrollIntoView({ block: 'start' });
 }
+
+/** @param {HTMLElement} list */
+export function revealListRows(list) {
+	const row = list.querySelector('li');
+	if (!row || row.getBoundingClientRect().top <= window.innerHeight / 2) return;
+	scrollParent(list).scrollTop += list.getBoundingClientRect().top - PANEL_OFFSET;
+}

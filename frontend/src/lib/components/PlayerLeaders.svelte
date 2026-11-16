@@ -1,6 +1,6 @@
 <script>
 	import { SINGLE_GAME_UNITS, getDayTypeView, visibleUnit } from '$lib/dayType.js';
-	import { SegmentedControl } from '@viniaraujo68/plinth/components';
+	import { SegmentedControl, Select } from '@viniaraujo68/plinth/components';
 	import { fold } from '$lib/fold.js';
 	import { localeTag, t } from '$lib/i18n.svelte.js';
 	import {
@@ -16,6 +16,7 @@
 		variantGroup,
 		variantOptions
 	} from '$lib/metrics.js';
+	import { revealListRows } from '$lib/scroll.js';
 	import { getTracking } from '$lib/tracking.svelte.js';
 	import BoardDeck from './BoardDeck.svelte';
 	import FocusBar from './FocusBar.svelte';
@@ -44,6 +45,7 @@
 	const PREVIEW_COUNT = 5;
 
 	let query = $state('');
+	let focusView = $state(/** @type {HTMLElement|undefined} */ (undefined));
 
 	let variants = $state(
 		/** @type {Record<string, MetricId>} */ (
@@ -73,7 +75,7 @@
 	const metricOptions = $derived(
 		metrics
 			.filter((m) => m.id === shownVariant(m.id))
-			.map((m) => ({ id: m.id, label: t(`metric.${variantGroup(m.id)?.id ?? m.id}`) }))
+			.map((m) => ({ value: m.id, label: t(`metric.${variantGroup(m.id)?.id ?? m.id}`) }))
 	);
 
 	/** @param {Metric} metric */
@@ -121,11 +123,13 @@
 	});
 
 	/** @param {MetricId|null} id */
-	function openFocus(id) {
+	async function openFocus(id) {
 		query = '';
 		const group = id ? variantGroup(id) : null;
 		if (id && group) variants[group.id] = id;
-		onFocus(id);
+		const opening = id !== null && !focused;
+		await onFocus(id);
+		if (opening && focusView) revealListRows(focusView);
 	}
 </script>
 
@@ -156,13 +160,14 @@
 		{t('ranking.empty')}
 	</div>
 {:else if focused && full}
-	<div class="wrap">
+	<div class="wrap" bind:this={focusView}>
 		<FocusBar backLabel={t('leaders.back')} bind:query onBack={() => openFocus(null)} />
-		<SegmentedControl
+		<Select
 			options={metricOptions}
 			value={focused.id}
-			label={t('players.sortBy')}
-			onchange={(id) => openFocus(/** @type {MetricId} */ (id))}
+			aria-label={t('players.sortBy')}
+			onchange={(id) => id && openFocus(/** @type {MetricId} */ (id))}
+			class="w-full sm:max-w-xs"
 		/>
 		{#if focused.perUnit && !focused.fixedUnit}{@render unitBar()}{/if}
 		{@render variantBar(focused.id)}
