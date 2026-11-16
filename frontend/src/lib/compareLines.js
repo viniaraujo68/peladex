@@ -24,7 +24,7 @@ import { unitValue } from './metrics.js';
  * @param {boolean} [lowerWins]
  * @returns {CompareLine}
  */
-export function compareLine(label, left, right, format, lowerWins = false) {
+function compareLine(label, left, right, format, lowerWins = false) {
 	const max = Math.max(left ?? 0, right ?? 0) || 1;
 	const leftText = format(left);
 	const rightText = format(right);

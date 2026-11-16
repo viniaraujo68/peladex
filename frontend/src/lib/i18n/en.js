@@ -420,7 +420,6 @@ export default {
 	'settings.editProfile': "{name}'s profile",
 	'settings.birthDate': 'Date of birth',
 	'settings.positions': 'Positions',
-	'settings.photo': 'Photo',
 	'settings.choosePhoto': 'Choose photo',
 	'settings.changePhoto': 'Change photo',
 	'settings.removePhoto': 'Remove photo',
