@@ -357,6 +357,72 @@ def test_opponent_stats_compare_facing_against_not_facing(api):
     assert caio["days_without"] >= 1
 
 
+UNEVEN_DAYS = """2026-09-03
+BRANCO: ana, bia
+AZUL: davi, edu
+BRANCO 1x0 AZUL: ana
+BRANCO 1x0 AZUL: bia
+BRANCO 1x0 AZUL: ana
+---
+2026-09-10
+BRANCO: ana, bia
+AZUL: davi, edu
+BRANCO 0x1 AZUL: davi
+BRANCO 0x1 AZUL: edu
+---
+2026-09-17
+BRANCO: ana, caio
+AZUL: davi, bia
+BRANCO 1x0 AZUL: ana
+BRANCO 0x1 AZUL: davi
+---
+2026-09-24
+BRANCO: ana, caio
+AZUL: edu, fabio
+BRANCO 1x1 AZUL: ana, edu
+BRANCO 0x0 AZUL
+BRANCO 1x1 AZUL: caio, fabio
+"""
+
+
+def test_pair_rates_in_the_profile_count_every_match(api):
+    group = api.group()
+    api.import_text(group, UNEVEN_DAYS)
+    ids = players_of(api, group)
+    detail = api.get(
+        f"/api/groups/{group}/players/{ids['ana']}/detail?min_days=1"
+    ).json()
+
+    bia = next(p for p in detail["partners"] if p["name"] == "bia")
+    assert (bia["days"], bia["days_without"]) == (2, 2)
+    assert round(bia["win_rate"], 6) == round(9 / 15, 6)
+    assert round(bia["win_rate_without"], 6) == round(6 / 15, 6)
+    assert round(bia["delta"], 6) == round(9 / 15 - 6 / 15, 6)
+
+    davi = next(p for p in detail["opponents"] if p["name"] == "davi")
+    assert (davi["days"], davi["days_without"]) == (3, 1)
+    assert round(davi["win_rate"], 6) == round(12 / 21, 6)
+    assert round(davi["win_rate_without"], 6) == round(3 / 9, 6)
+
+
+def test_the_profile_and_the_pair_board_agree_on_a_pair(api):
+    group = api.group()
+    api.import_text(group, UNEVEN_DAYS)
+    ids = players_of(api, group)
+    detail = api.get(
+        f"/api/groups/{group}/players/{ids['ana']}/detail?min_days=1"
+    ).json()
+    board = api.get(f"/api/groups/{group}/pairs?min_days=1&limit=50").json()
+
+    pair = next(
+        row for row in board["together"]
+        if {row["player_a"], row["player_b"]} == {"ana", "bia"}
+    )
+    bia = next(p for p in detail["partners"] if p["name"] == "bia")
+    assert bia["win_rate"] == pair["win_rate"]
+    assert bia["days"] == pair["days"]
+
+
 def test_a_player_who_never_played_apart_has_no_delta(api):
     group = api.group()
     api.import_text(group, "2026-09-03\nBRANCO: ana, bia\nAZUL: caio\nBRANCO 1x0 AZUL: ana\n")

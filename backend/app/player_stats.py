@@ -1,5 +1,5 @@
 import math
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import date
 from itertools import accumulate
@@ -15,9 +15,11 @@ from .standings import (
     champion_team_id,
     count_assists,
     count_goals,
+    flipped,
+    head_to_heads,
+    partner_records,
     ranked_tallies,
-    result_points,
-    scores,
+    record_points,
     tally,
     win_rate,
 )
@@ -492,81 +494,85 @@ def day_team_map(matchday: models.Matchday) -> dict[int, int]:
     return team_of
 
 
-def _player_pair_stats(matchdays: list[models.Matchday], group: models.Group, player_id: int):
-    universe: set[int] = set()
+@dataclass(slots=True)
+class _PairRecord:
+    days: int = 0
+    matches: int = 0
+    points: int = 0
+
+
+def _player_totals(matchdays: list[models.Matchday], group: models.Group,
+                   player_id: int) -> _PairRecord:
+    total = _PairRecord()
     for matchday in matchdays:
-        universe.update(day_team_map(matchday))
-    universe.discard(player_id)
+        my_team = day_team_map(matchday).get(player_id)
+        if my_team is None:
+            continue
+        row = tally(matchday, group)[my_team]
+        if row.played == 0:
+            continue
+        total.days += 1
+        total.matches += row.played
+        total.points += row.points
+    return total
 
-    partner_with: dict[int, list[float]] = defaultdict(list)
-    partner_without: dict[int, list[float]] = defaultdict(list)
-    opponent_with: dict[int, list[float]] = defaultdict(list)
-    opponent_without: dict[int, list[float]] = defaultdict(list)
 
+def _days_facing_only(matchdays: list[models.Matchday], player_id: int) -> Counter[int]:
+    days: Counter[int] = Counter()
     for matchday in matchdays:
         team_of = day_team_map(matchday)
         my_team = team_of.get(player_id)
-        if my_team is None:
+        foes = [
+            {pid for pid, team in team_of.items()
+             if team == (match.away_team_id if match.home_team_id == my_team
+                         else match.home_team_id)}
+            for match in matchday.matches
+            if my_team is not None and my_team in (match.home_team_id, match.away_team_id)
+        ]
+        if foes:
+            days.update(set.intersection(*foes))
+    return days
+
+
+def _partners(matchdays: list[models.Matchday], group: models.Group,
+              player_id: int) -> dict[int, _PairRecord]:
+    return {
+        (second if first == player_id else first): _PairRecord(**record)
+        for (first, second), record in partner_records(matchdays, group).items()
+        if player_id in (first, second)
+    }
+
+
+def _opponents(matchdays: list[models.Matchday], group: models.Group,
+               player_id: int) -> dict[int, _PairRecord]:
+    opponents: dict[int, _PairRecord] = {}
+    for (first, second), meeting in head_to_heads(matchdays).items():
+        if player_id not in (first, second):
             continue
-        tallies = tally(matchday, group)
-        row = tallies[my_team]
-        if row.played == 0:
-            continue
-        day_rate = row.win_rate
-
-        teammates = {pid for pid, tid in team_of.items() if tid == my_team and pid != player_id}
-        for other in universe:
-            target = partner_with if other in teammates else partner_without
-            target[other].append(day_rate)
-
-        per_team: dict[int, dict] = defaultdict(lambda: {"played": 0, "points": 0})
-        for match in matchday.matches:
-            if my_team not in (match.home_team_id, match.away_team_id):
-                continue
-            at_home = match.home_team_id == my_team
-            foe = match.away_team_id if at_home else match.home_team_id
-            mine, theirs = scores(match, at_home)
-            bucket = per_team[foe]
-            bucket["played"] += 1
-            bucket["points"] += result_points(mine, theirs, group)
-
-        for other in universe:
-            foe_team = team_of.get(other)
-            faced = foe_team is not None and foe_team != my_team and foe_team in per_team
-            if faced:
-                faced_bucket = per_team[foe_team]
-                value = win_rate(faced_bucket["points"], faced_bucket["played"], group)
-                if value is not None:
-                    opponent_with[other].append(value)
-            rest = {"played": 0, "points": 0}
-            for team_id, bucket in per_team.items():
-                if faced and team_id == foe_team:
-                    continue
-                rest["played"] += bucket["played"]
-                rest["points"] += bucket["points"]
-            value = win_rate(rest["points"], rest["played"], group)
-            if value is not None:
-                opponent_without[other].append(value)
-
-    return partner_with, partner_without, opponent_with, opponent_without
+        record = meeting if first == player_id else flipped(meeting)
+        opponents[second if first == player_id else first] = _PairRecord(
+            days=len(meeting.days), matches=meeting.matches,
+            points=record_points(record, group),
+        )
+    return opponents
 
 
-def _pair_rows_with_without(with_map: dict[int, list[float]],
-                            without_map: dict[int, list[float]],
-                            names: dict[int, str], min_days: int) -> list[schemas.PairRow]:
+def _pair_rows(together: dict[int, _PairRecord], total: _PairRecord,
+               days_without: dict[int, int], names: dict[int, str],
+               group: models.Group, min_days: int) -> list[schemas.PairRow]:
     rows: list[schemas.PairRow] = []
-    for other, values in with_map.items():
-        if len(values) < min_days:
+    for other, record in together.items():
+        if record.days < min_days:
             continue
-        rate = sum(values) / len(values)
-        apart = without_map.get(other, [])
-        rate_without = (sum(apart) / len(apart)) if apart else None
+        rate = win_rate(record.points, record.matches, group) or 0.0
+        rate_without = win_rate(total.points - record.points, total.matches - record.matches,
+                                group)
         rows.append(schemas.PairRow(
             player_id=other,
             name=names.get(other, "?"),
-            days=len(values),
+            days=record.days,
             win_rate=rate,
-            days_without=len(apart),
+            days_without=days_without[other],
             win_rate_without=rate_without,
             delta=(rate - rate_without) if rate_without is not None else None,
         ))
@@ -592,9 +598,10 @@ def compute_player_detail(db: DBSession, group: models.Group, player_id: int,
     rows = [schemas.PlayerMatchdayRow.model_validate(entry, from_attributes=True)
             for entry in reversed(entries)]
 
-    partner_with, partner_without, opponent_with, opponent_without = _player_pair_stats(
-        matchdays, group, player_id
-    )
+    total = _player_totals(matchdays, group, player_id)
+    partners = _partners(matchdays, group, player_id)
+    opponents = _opponents(matchdays, group, player_id)
+    facing_only = _days_facing_only(matchdays, player_id)
     return schemas.PlayerDetailOut(
         player_id=player_id,
         name=player.name,
@@ -604,7 +611,13 @@ def compute_player_detail(db: DBSession, group: models.Group, player_id: int,
         days=days,
         summary=summary,
         history=rows,
-        partners=_pair_rows_with_without(partner_with, partner_without, names, min_days),
-        opponents=_pair_rows_with_without(opponent_with, opponent_without, names, min_days),
+        partners=_pair_rows(
+            partners, total, {other: total.days - r.days for other, r in partners.items()},
+            names, group, min_days,
+        ),
+        opponents=_pair_rows(
+            opponents, total, {other: total.days - facing_only[other] for other in opponents},
+            names, group, min_days,
+        ),
         min_days=min_days,
     )

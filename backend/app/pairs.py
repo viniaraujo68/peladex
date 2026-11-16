@@ -1,6 +1,6 @@
 from collections import defaultdict
 from collections.abc import Iterable
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import asdict, replace
 from typing import NamedTuple
 
 from sqlmodel import Session as DBSession
@@ -17,19 +17,20 @@ from .player_stats import (
     player_row,
     selected_matchdays,
 )
-from .standings import Results, count_assists, count_goals, record_points, scores, tally, win_rate
+from .standings import (
+    Meeting,
+    Results,
+    count_assists,
+    count_goals,
+    flipped,
+    head_to_heads,
+    partner_records,
+    record_points,
+    scores,
+    win_rate,
+)
 
 MIN_PAIR_DAYS = 3
-
-
-@dataclass(slots=True)
-class _Meeting(Results):
-    matches: int = 0
-    days: set[int] = field(default_factory=set)
-
-
-def _flipped(record: Results) -> Results:
-    return Results(wins=record.losses, draws=record.draws, losses=record.wins)
 
 
 def _assist_counts(matches: Iterable[models.Match]) -> dict[tuple[int, int], int]:
@@ -55,27 +56,6 @@ def _assist_links(counts: dict[tuple[int, int], int],
     return rows
 
 
-def _partner_records(matchdays: list[models.Matchday],
-                     group: models.Group) -> dict[tuple[int, int], dict]:
-    records: dict[tuple[int, int], dict] = defaultdict(
-        lambda: {"days": 0, "matches": 0, "points": 0}
-    )
-    for matchday in matchdays:
-        tallies = tally(matchday, group)
-        for team in matchday.teams:
-            row = tallies[team.id]
-            if row.played == 0:
-                continue
-            ids = sorted(member.player_id for member in team.members)
-            for index, first in enumerate(ids):
-                for second in ids[index + 1:]:
-                    record = records[(first, second)]
-                    record["days"] += 1
-                    record["matches"] += row.played
-                    record["points"] += row.points
-    return records
-
-
 def compute_pair_leaderboard(db: DBSession, group: models.Group, min_days: int, limit: int,
                              period: schemas.Period) -> schemas.PairLeaderboard:
     matchdays = selected_matchdays(db, group.id, period).matchdays
@@ -85,7 +65,7 @@ def compute_pair_leaderboard(db: DBSession, group: models.Group, min_days: int, 
     assists = _assist_counts(match for matchday in matchdays for match in matchday.matches)
 
     rows: list[schemas.PairLeaderRow] = []
-    for (a, b), record in _partner_records(matchdays, group).items():
+    for (a, b), record in partner_records(matchdays, group).items():
         if record["days"] < min_days:
             continue
         rate = win_rate(record["points"], record["matches"], group) or 0.0
@@ -105,30 +85,13 @@ def compute_pair_leaderboard(db: DBSession, group: models.Group, min_days: int, 
     )
 
 
-def _head_to_heads(matchdays: list[models.Matchday]) -> dict[tuple[int, int], _Meeting]:
-    table: dict[tuple[int, int], _Meeting] = defaultdict(_Meeting)
-    for matchday in matchdays:
-        members = {team.id: [m.player_id for m in team.members] for team in matchday.teams}
-        for match in matchday.matches:
-            for home_player in members.get(match.home_team_id, []):
-                for away_player in members.get(match.away_team_id, []):
-                    flipped = home_player > away_player
-                    key = (away_player, home_player) if flipped else (home_player, away_player)
-                    ours, theirs = scores(match, at_home=not flipped)
-                    row = table[key]
-                    row.matches += 1
-                    row.days.add(matchday.id)
-                    row.add_result(ours, theirs)
-    return table
-
-
-def _rivalry_row(pair: tuple[int, int], row: _Meeting, names: dict[int, str],
+def _rivalry_row(pair: tuple[int, int], row: Meeting, names: dict[int, str],
                  group: models.Group) -> schemas.RivalryRow:
     first, second = pair
     record = Results(wins=row.wins, draws=row.draws, losses=row.losses)
-    ours, theirs = record_points(record, group), record_points(_flipped(record), group)
+    ours, theirs = record_points(record, group), record_points(flipped(record), group)
     if theirs > ours or (theirs == ours and names.get(second, "") < names.get(first, "")):
-        first, second, record = second, first, _flipped(record)
+        first, second, record = second, first, flipped(record)
     return schemas.RivalryRow(
         leader_id=first, leader=names.get(first, "?"),
         trailer_id=second, trailer=names.get(second, "?"),
@@ -143,7 +106,7 @@ def compute_rivalries(db: DBSession, group: models.Group, min_days: int, limit: 
     names = player_names(db, group.id)
     rows = [
         _rivalry_row(pair, row, names, group)
-        for pair, row in _head_to_heads(matchdays).items()
+        for pair, row in head_to_heads(matchdays).items()
         if len(row.days) >= min_days
     ]
     lopsided = sorted(rows, key=lambda r: (r.win_rate, r.matches), reverse=True)
