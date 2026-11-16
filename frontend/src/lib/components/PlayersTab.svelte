@@ -1,7 +1,7 @@
 <script>
 	import PlayerComparisons from './PlayerComparisons.svelte';
 	import PlayerLeaders from './PlayerLeaders.svelte';
-	import PlayerStreaks from './PlayerStreaks.svelte';
+	import PlayerStreaks, { STREAK_IDS } from './PlayerStreaks.svelte';
 
 	/**
 	 * @type {{
@@ -13,8 +13,7 @@
 	 */
 	let { stats, evolution, view, playerHref } = $props();
 
-	const STREAK_PREFIX = 'streak-';
-	const streakFocused = $derived(view.focus?.startsWith(STREAK_PREFIX) ?? false);
+	const streakFocused = $derived(STREAK_IDS.includes(view.focus ?? ''));
 </script>
 
 <div class="flex flex-col gap-4">
