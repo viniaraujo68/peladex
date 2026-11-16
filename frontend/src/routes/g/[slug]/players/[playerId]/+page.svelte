@@ -60,7 +60,7 @@
 	{#if detail && group}
 		<meta
 			name="description"
-			content={`${detail.name} · ${group.name} · ${t('public.metaTagline')}`}
+			content={`${detail.name}, ${group.name}. ${t('public.metaTagline')}`}
 		/>
 		<meta property="og:type" content="profile" />
 		<meta property="og:site_name" content="Peladex" />

@@ -133,7 +133,7 @@
 		const goals = showAssists
 			? t('short.goalsAssists', { goals: r.goals, assists: r.assists })
 			: t('ranking.goalCount', { count: r.goals });
-		return `${attendance} · ${goals}`;
+		return `${attendance}, ${goals}`;
 	}
 
 	/** @param {MetricId} id */

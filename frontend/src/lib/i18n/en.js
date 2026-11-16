@@ -77,7 +77,7 @@ export default {
 
 	'public.badge': 'public table',
 	'public.errorPrivate': 'This group is private. You need a link with a valid token.',
-	'public.metaCounts': '{matchdays} · {players}',
+	'public.metaCounts': '{matchdays}, {players}',
 	'public.metaTagline': 'Public table on Peladex',
 
 	'tab.matchdays': 'Matchdays',
@@ -282,8 +282,8 @@ export default {
 	'ranking.empty': 'No player with recorded matchdays.',
 	'ranking.sortByColumn': 'Sort by {column}',
 	'ranking.cardSub': {
-		one: '{count} day · {matches} matches',
-		other: '{count} days · {matches} matches'
+		one: '{count} day, {matches} matches',
+		other: '{count} days, {matches} matches'
 	},
 	'ranking.goalCount': { one: '{count} goal', other: '{count} goals' },
 
@@ -568,7 +568,7 @@ export default {
 	'stats.pairRate': 'Together',
 	'stats.pairExpected': 'Their average',
 	'stats.pairAssists': 'Assists between them',
-	'stats.pairAssistsSplit': '{a} → {b}: {ab} · {b} → {a}: {ba}',
+	'stats.pairAssistsSplit': '{a} → {b}: {ab}, {b} → {a}: {ba}',
 	'stats.pairsCompareLabel': 'View {a} and {b} together',
 	'stats.pairsBest': 'Better together',
 	'stats.pairsWorst': 'Worse together',
