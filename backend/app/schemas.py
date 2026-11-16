@@ -532,6 +532,7 @@ class ImportMatchdayPreview(BaseModel):
     matches: list[ImportMatchPreview]
     already_exists: bool
     standings: list[dict] = []
+    card: MatchdayOut | None = None
 
 
 class ImportPreviewIn(BaseModel):

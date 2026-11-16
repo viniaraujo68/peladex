@@ -2,17 +2,16 @@
 	import { tick } from 'svelte';
 	import { toast } from '@viniaraujo68/plinth/toast';
 	import { post, errorMessage } from '$lib/http.js';
-	import { formatMatchdayDate, formatRate } from '$lib/format.svelte.js';
-	import { t, teamName } from '$lib/i18n.svelte.js';
+	import { formatMatchdayDate } from '$lib/format.svelte.js';
+	import { t } from '$lib/i18n.svelte.js';
 	import Icon from './Icon.svelte';
-	import MatchRow from './MatchRow.svelte';
+	import MatchdayCard from './MatchdayCard.svelte';
 
 	/**
 	 * @type {{
 	 *   groupId: number|string,
 	 *   players?: { id: number, name: string }[],
 	 *   defaultVenue?: string|null,
-	 *   trackScorers?: boolean,
 	 *   trackAssists?: boolean,
 	 *   onimported: (result: { created: number, replaced: number }) => void
 	 * }}
@@ -21,7 +20,6 @@
 		groupId,
 		players = [],
 		defaultVenue = null,
-		trackScorers = true,
 		trackAssists = false,
 		onimported
 	} = $props();
@@ -36,22 +34,6 @@
 
 	function teamNames() {
 		return [t('import.exampleTeam1'), t('import.exampleTeam2'), t('import.exampleTeam3')];
-	}
-
-	/**
-	 * @param {import('$lib/types.js').ImportPreview['matchdays'][number]['matches'][number]} match
-	 * @param {string} team
-	 */
-	function goalsOf(match, team) {
-		return match.goals
-			.map((goal, index) => ({
-				key: index,
-				team: goal.team,
-				player: goal.player,
-				assist: goal.assist,
-				ownGoal: goal.own_goal
-			}))
-			.filter((goal) => goal.team === team);
 	}
 
 	/** @param {string[]} list */
@@ -332,83 +314,21 @@
 		</section>
 
 		{#each preview.matchdays as day, index (index)}
-			<section class="card flex flex-col gap-3 bg-base-100 p-5">
-				<header class="dhead">
-					<h3 class="font-semibold">{day.date ? formatMatchdayDate(day.date) : '—'}</h3>
-					<div class="flex flex-wrap gap-2">
-						{#if day.venue}
-							<span class="badge badge-soft badge-sm"><Icon name="venue" />{day.venue}</span>
-						{/if}
-						{#if day.mvp}
-							<span class="badge badge-soft badge-sm"><Icon name="star" />{day.mvp}</span>
-						{/if}
-						{#if day.already_exists}
-							<span class="badge badge-soft badge-warning badge-sm">
-								{replaceExisting ? t('import.willReplace') : t('import.alreadyExists')}
-							</span>
-						{/if}
-					</div>
-				</header>
-
-				{#if day.standings.length}
-					<div class="scroll">
-						<table class="table table-sm">
-							<thead>
-								<tr>
-									<th>{t('standings.team')}</th>
-									<th class="num">{t('standings.played')}</th>
-									<th class="num">{t('standings.wins')}</th>
-									<th class="num">{t('standings.draws')}</th>
-									<th class="num">{t('standings.losses')}</th>
-									<th class="num">{t('standings.goalDiff')}</th>
-									<th class="num">{t('standings.points')}</th>
-									<th class="num">{t('standings.winRate')}</th>
-								</tr>
-							</thead>
-							<tbody>
-								{#each day.standings as row (row.name)}
-									<tr>
-										<td class="font-semibold">{teamName(row.name)}</td>
-										<td class="num">{row.played}</td>
-										<td class="num">{row.wins}</td>
-										<td class="num">{row.draws}</td>
-										<td class="num">{row.losses}</td>
-										<td class="num">{row.goal_diff > 0 ? `+${row.goal_diff}` : row.goal_diff}</td>
-										<td class="num font-semibold">{row.points}</td>
-										<td class="num rate">{formatRate(row.win_rate)}</td>
-									</tr>
-								{/each}
-							</tbody>
-						</table>
-					</div>
+			<div class="pday">
+				{#if day.already_exists}
+					<span class="badge badge-soft badge-warning badge-sm">
+						{replaceExisting ? t('import.willReplace') : t('import.alreadyExists')}
+					</span>
 				{/if}
-
-				<div class="lineups">
-					{#each day.teams as team (team.name)}
-						<div class="lineup">
-							<span class="lteam">{teamName(team.name)}</span>
-							<span class="lnames">{team.players.join(', ')}</span>
-						</div>
-					{/each}
-				</div>
-
-				<div class="pmatches">
-					{#each day.matches as match, mIndex (mIndex)}
-						<MatchRow
-							homeName={match.home_team}
-							awayName={match.away_team}
-							homeScore={match.home_score}
-							awayScore={match.away_score}
-							homeGoals={goalsOf(match, match.home_team)}
-							awayGoals={goalsOf(match, match.away_team)}
-							showGoals={trackScorers}
-							showAssist={trackAssists}
-						/>
-					{/each}
-				</div>
-			</section>
+				{#if day.card}
+					<MatchdayCard matchday={day.card} open />
+				{:else}
+					<section class="card bg-base-100 p-5">
+						<h3 class="font-semibold">{day.date ? formatMatchdayDate(day.date) : '—'}</h3>
+					</section>
+				{/if}
+			</div>
 		{/each}
-
 	{/if}
 
 	<section class="card flex flex-col gap-3 bg-base-100 p-5">
@@ -443,6 +363,14 @@
 	}
 	.result {
 		scroll-margin-top: calc(4rem + 12px);
+	}
+	.pday {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+	.pday > .badge {
+		align-self: flex-start;
 	}
 	.block {
 		display: flex;
@@ -509,47 +437,6 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 5px;
-	}
-	.dhead {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 8px;
-	}
-	.scroll {
-		overflow-x: auto;
-	}
-	.num {
-		text-align: right;
-		font-variant-numeric: tabular-nums;
-	}
-	.rate {
-		font-weight: 600;
-		color: var(--ink-primary);
-	}
-	.lineups {
-		display: flex;
-		flex-direction: column;
-		gap: 5px;
-		font-size: 0.78rem;
-	}
-	.lineup {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px 8px;
-	}
-	.lteam {
-		font-weight: 700;
-		min-width: 5.5rem;
-	}
-	.lnames {
-		color: var(--ink-muted);
-	}
-	.pmatches {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
 	}
 	.check {
 		display: flex;

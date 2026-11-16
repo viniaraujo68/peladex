@@ -5,6 +5,7 @@
 	import { auth } from '$lib/stores/auth.svelte.js';
 	import { loginUrl } from '@viniaraujo68/plinth/routing';
 	import { t } from '$lib/i18n.svelte.js';
+	import { setGroupTracking } from '$lib/tracking.svelte.js';
 	import ImportPanel from '$lib/components/ImportPanel.svelte';
 
 	const groupId = $derived(/** @type {string} */ (page.params.id));
@@ -12,6 +13,8 @@
 	let group = $state(/** @type {import('$lib/types.js').Group|null} */ (null));
 	let players = $state(/** @type {import('$lib/types.js').Player[]} */ ([]));
 	let error = $state('');
+
+	setGroupTracking(() => group);
 
 	$effect(() => {
 		if (auth.ready && !auth.user) goto(loginUrl(page.url));
@@ -59,7 +62,6 @@
 			{groupId}
 			players={players.filter((p) => p.active).map((p) => ({ id: p.id, name: p.name }))}
 			defaultVenue={group?.default_venue_name ?? null}
-			trackScorers={group?.track_scorers ?? true}
 			trackAssists={group?.track_assists ?? false}
 			{onimported}
 		/>

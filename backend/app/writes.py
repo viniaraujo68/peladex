@@ -97,6 +97,14 @@ def clear_children(db: DBSession, matchday_id: int) -> None:
     db.flush()
 
 
+def credited_team(scorer_team: int, own_goal: bool, home_id: int, away_id: int) -> int:
+    if own_goal and scorer_team == home_id:
+        return away_id
+    if own_goal and scorer_team == away_id:
+        return home_id
+    return scorer_team
+
+
 def apply_payload(db: DBSession, matchday: models.Matchday,
                   body: schemas.MatchdayCreate) -> None:
     matchday.date = body.date
@@ -129,13 +137,8 @@ def apply_payload(db: DBSession, matchday: models.Matchday,
         db.add(match)
         db.flush()
         for goal_in in match_in.goals:
-            scorer_team = team_of_player[goal_in.player_id]
-            if goal_in.own_goal and scorer_team == home_id:
-                credited = away_id
-            elif goal_in.own_goal and scorer_team == away_id:
-                credited = home_id
-            else:
-                credited = scorer_team
+            credited = credited_team(team_of_player[goal_in.player_id], goal_in.own_goal,
+                                     home_id, away_id)
             db.add(models.Goal(match_id=match.id, player_id=goal_in.player_id,
                                team_id=credited, own_goal=goal_in.own_goal,
                                assist_player_id=goal_in.assist_player_id))

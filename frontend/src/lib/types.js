@@ -420,7 +420,8 @@
  *   matches: { home_team: string, away_team: string, home_score: number, away_score: number,
  *     goals: { player: string, team: string, own_goal: boolean, assist: string|null }[] }[],
  *   already_exists: boolean,
- *   standings: Record<string, any>[] }[]} matchdays
+ *   standings: Record<string, any>[],
+ *   card: Matchday|null }[]} matchdays
  */
 
 /**
