@@ -285,7 +285,6 @@
 		gap: 6px 8px;
 		margin: -16px 0 16px;
 		padding-block: 6px;
-		border-bottom: 1px solid color-mix(in oklch, var(--color-base-content) 10%, transparent);
 		background-color: var(--color-base-100);
 	}
 	.vf-row {
