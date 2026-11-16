@@ -17,6 +17,11 @@ export function dayTypeQuery(dayType) {
 	return dayType ? `day_type=${dayType}` : '';
 }
 
+/** @param {{ single_game: boolean }[]} matchdays */
+export function mixesDayTypes(matchdays) {
+	return matchdays.some((m) => m.single_game) && matchdays.some((m) => !m.single_game);
+}
+
 /** @param {import('./types.js').Days} days */
 export function hasBothDayTypes(days) {
 	return days.rotation_matchdays > 0 && days.single_game_matchdays > 0;

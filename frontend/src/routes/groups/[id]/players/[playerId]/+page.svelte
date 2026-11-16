@@ -12,7 +12,7 @@
 	import PlayerTitle from '$lib/components/PlayerTitle.svelte';
 	import ViewFilters from '$lib/components/ViewFilters.svelte';
 	import { ownerTabs } from '$lib/groupTabs.js';
-	import { setDayTypeContext } from '$lib/dayType.js';
+	import { mixesDayTypes, setDayTypeContext } from '$lib/dayType.js';
 	import { withQuery } from '$lib/groupView.svelte.js';
 	import { viewFilterQuery } from '$lib/period.js';
 	import { ownerPhotoUrl } from '$lib/photo.js';
@@ -24,6 +24,7 @@
 	let detail = $state(/** @type {import('$lib/types.js').PlayerDetail|null} */ (null));
 	let evolution = $state(/** @type {import('$lib/types.js').Evolution|null} */ (null));
 	let minDays = $state(3);
+	let mixedDays = $state(false);
 	let loading = $state(true);
 	let refreshing = $state(false);
 	let shownQuery = $state('');
@@ -43,6 +44,13 @@
 
 	$effect(() => {
 		if (auth.ready && !auth.user) goto(loginUrl(page.url));
+	});
+
+	$effect(() => {
+		if (!groupId || !auth.user) return;
+		get(`/groups/${groupId}/matchdays`)
+			.then((matchdays) => (mixedDays = mixesDayTypes(matchdays)))
+			.catch(() => {});
 	});
 
 	$effect(() => {
@@ -97,7 +105,7 @@
 {/if}
 
 {#if detail}
-	<ViewFilters days={detail.days} />
+	<ViewFilters days={detail.days} {mixedDays} />
 {/if}
 
 <div
