@@ -34,6 +34,7 @@
 
 	const uid = $props.id();
 	const REANCHOR_MS = 60_000;
+	const PERIOD_MENU_ROOM = 380;
 
 	const params = $derived(page.url.searchParams);
 	const period = $derived(periodParam(params));
@@ -204,6 +205,7 @@
 		bind:expanded={periodOpen}
 		title={t('stats.period')}
 		value={periodLabel(period, presets)}
+		room={PERIOD_MENU_ROOM}
 		active={selection !== 'all'}
 	>
 		{#snippet children(/** @type {string} */ titleId)}
