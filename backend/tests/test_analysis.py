@@ -292,6 +292,26 @@ def test_the_public_period_filters_the_stats_but_lists_every_matchday(api, clien
     assert len(body["matchdays"]) == 4
 
 
+def test_the_player_profile_follows_the_period_for_the_owner_and_the_public(api, client):
+    group = api.group(visibility="public")
+    slug = api.last_group["slug"]
+    api.import_text(group, SEASON)
+    caio = players_of(api, group)["caio"]
+    window = "date_from=2026-09-10&date_to=2026-09-17"
+    stats = api.get(f"/api/groups/{group}/stats?{window}").json()
+    row = next(r for r in stats["ranking"] if r["player_id"] == caio)
+
+    owner = api.get(f"/api/groups/{group}/players/{caio}/detail?{window}").json()
+    public = client.get(f"/api/public/{slug}/players/{caio}?{window}").json()
+
+    for body in (owner, public):
+        assert [day["date"] for day in body["history"]] == ["2026-09-17", "2026-09-10"]
+        assert body["summary"]["matchdays"] == 2
+        assert body["summary"]["matches"] == row["matches"]
+        assert body["summary"]["win_rate"] == row["win_rate"]
+        assert body["summary"]["rank"] == row["rank"]
+
+
 SPLIT_SEASON = """2026-09-03 @ Campo do Ze
 BRANCO: ana, bia
 AZUL: caio, davi
