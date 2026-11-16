@@ -1,4 +1,5 @@
 <script>
+	import { tick } from 'svelte';
 	import { toast } from '@viniaraujo68/plinth/toast';
 	import { post, errorMessage } from '$lib/http.js';
 	import { formatMatchdayDate, formatRate } from '$lib/format.svelte.js';
@@ -129,6 +130,7 @@
 		/** @type {import('$lib/types.js').ImportPreview|null} */ (null)
 	);
 	let fileInput = $state(/** @type {HTMLInputElement|undefined} */ (undefined));
+	let result = $state(/** @type {HTMLElement|undefined} */ (undefined));
 
 	/** @param {import('$lib/types.js').ImportIssue} issue */
 	function issueMessage(issue) {
@@ -161,6 +163,8 @@
 		error = '';
 		try {
 			preview = await post(`/groups/${groupId}/import/preview`, { text });
+			await tick();
+			result?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 		} catch (e) {
 			error = errorMessage(e);
 			preview = null;
@@ -254,7 +258,7 @@
 	</section>
 
 	{#if preview}
-		<section class="card flex flex-col gap-4 bg-base-100 p-5">
+		<section class="card result flex flex-col gap-4 bg-base-100 p-5" bind:this={result}>
 			<div class="sum">
 				<span class="badge badge-soft">
 					{t('import.matchdayCount', { count: preview.matchdays.length })}
@@ -312,6 +316,19 @@
 					<p class="hint">{t('import.newPlayersNone')}</p>
 				{/if}
 			</div>
+
+			{#if existingCount > 0}
+				<label class="check">
+					<input type="checkbox" class="checkbox checkbox-sm" bind:checked={replaceExisting} />
+					<span>
+						{t('import.replaceExisting')}
+						<span class="hint block">{t('import.replaceHint')}</span>
+					</span>
+				</label>
+			{/if}
+			<button class="btn btn-primary" disabled={!canCommit || committing} onclick={commit}>
+				{committing ? t('import.committing') : t('import.commit')}
+			</button>
 		</section>
 
 		{#each preview.matchdays as day, index (index)}
@@ -392,20 +409,6 @@
 			</section>
 		{/each}
 
-		<section class="card flex flex-col gap-3 bg-base-100 p-5">
-			{#if existingCount > 0}
-				<label class="check">
-					<input type="checkbox" class="checkbox checkbox-sm" bind:checked={replaceExisting} />
-					<span>
-						{t('import.replaceExisting')}
-						<span class="hint block">{t('import.replaceHint')}</span>
-					</span>
-				</label>
-			{/if}
-			<button class="btn btn-primary" disabled={!canCommit || committing} onclick={commit}>
-				{committing ? t('import.committing') : t('import.commit')}
-			</button>
-		</section>
 	{/if}
 
 	<section class="card flex flex-col gap-3 bg-base-100 p-5">
@@ -437,6 +440,9 @@
 		display: flex;
 		flex-direction: column;
 		gap: 16px;
+	}
+	.result {
+		scroll-margin-top: calc(4rem + 12px);
 	}
 	.block {
 		display: flex;
