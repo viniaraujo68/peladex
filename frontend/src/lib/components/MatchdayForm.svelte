@@ -7,11 +7,11 @@
 	import { toast } from '@viniaraujo68/plinth/toast';
 	import { post, errorMessage } from '$lib/http.js';
 	import { i18n, localeTag, t, teamName } from '$lib/i18n.svelte.js';
-	import { fold } from '$lib/fold.js';
 	import { nextMatch } from '$lib/rotation.js';
 	import { explicitTeamColor } from '$lib/teamColor.js';
 	import GoalMark from './GoalMark.svelte';
 	import Icon from './Icon.svelte';
+	import PlayerChipPicker from './PlayerChipPicker.svelte';
 	import TeamCrest from './TeamCrest.svelte';
 	import TeamPicker, { newPicker, restorePicker } from './TeamPicker.svelte';
 
@@ -175,27 +175,6 @@
 	const rosterPlayers = $derived(players.filter((p) => p.active || assigned.has(p.id)));
 	const playingIds = $derived([...assigned.keys()]);
 
-	const foldedQuery = $derived(fold(query));
-	const exactPlayer = $derived(
-		foldedQuery ? (players.find((p) => fold(p.name) === foldedQuery) ?? null) : null
-	);
-	const shownPlayers = $derived.by(() => {
-		if (!foldedQuery) return rosterPlayers;
-		const found = rosterPlayers.filter((p) => fold(p.name).includes(foldedQuery));
-		return exactPlayer && !found.includes(exactPlayer) ? [exactPlayer, ...found] : found;
-	});
-	const pickTarget = $derived.by(() => {
-		if (!foldedQuery) return null;
-		if (exactPlayer) return exactPlayer;
-		return (
-			shownPlayers.find((p) => !assigned.has(p.id)) ??
-			shownPlayers.find((p) => assigned.get(p.id) === activeTeam) ??
-			null
-		);
-	});
-	const canCreate = $derived(!!foldedQuery && !exactPlayer);
-	const enterCreates = $derived(canCreate && shownPlayers.length === 0);
-
 	const freePresets = $derived.by(() => {
 		const taken = new Set(teams.map((team) => tidyName(team.name)));
 		return TEAM_COLORS.map(colorName).filter((preset) => !taken.has(preset));
@@ -332,25 +311,6 @@
 			}
 			return team;
 		});
-	}
-
-	/** @param {number} playerId */
-	function pickPlayer(playerId) {
-		togglePlayer(playerId);
-		query = '';
-	}
-
-	/** @param {KeyboardEvent} ev */
-	function onSearchKeydown(ev) {
-		if (ev.key === 'Escape' && query) {
-			ev.preventDefault();
-			query = '';
-			return;
-		}
-		if (ev.key !== 'Enter') return;
-		ev.preventDefault();
-		if (pickTarget) pickPlayer(pickTarget.id);
-		else if (enterCreates) addPlayer();
 	}
 
 	/** @param {number} home @param {number} away */
@@ -1004,63 +964,23 @@
 					<label class="blabel" for="player-search">
 						{t('day.roster')}
 					</label>
-					<label class="input w-full">
-						<Icon name="search" class="size-4 opacity-60" />
-						<input
-							id="player-search"
-							type="search"
-							class="grow"
-							placeholder={t('day.playerSearch')}
-							bind:value={query}
-							onkeydown={onSearchKeydown}
-							autocapitalize="none"
-							autocomplete="off"
-							enterkeyhint="done"
-						/>
-					</label>
-					{#if rosterPlayers.length === 0 && !foldedQuery}
-						<p class="hint">{t('day.noPlayersYet')}</p>
-					{:else if shownPlayers.length}
-						<div class="roster">
-							{#each shownPlayers as player (player.id)}
-								{@const teamIndex = assigned.get(player.id)}
-								<button
-									type="button"
-									class="pchip"
-									class:mine={teamIndex === activeTeam}
-									class:taken={teamIndex !== undefined && teamIndex !== activeTeam}
-									class:target={pickTarget?.id === player.id}
-									aria-pressed={teamIndex === activeTeam}
-									onclick={() => pickPlayer(player.id)}
-								>
-									{player.name}
-									{#if teamIndex !== undefined && teamIndex !== activeTeam}
-										<span class="ptag">{teamLabel(teamIndex)}</span>
-									{/if}
-								</button>
-							{/each}
-						</div>
-					{:else}
-						<p class="hint">{t('day.playerNoMatch')}</p>
-					{/if}
-					{#if canCreate}
-						<button
-							type="button"
-							class="btn btn-sm btn-soft self-start"
-							disabled={addingPlayer}
-							onclick={addPlayer}
-						>
-							<Icon name="plus" class="size-4" />
-							{t('day.createPlayer', { name: tidyName(query) })}
-						</button>
-					{/if}
-					{#if pickTarget && assigned.get(pickTarget.id) === activeTeam}
-						<p class="tiphint">{t('day.enterRemoves', { name: pickTarget.name })}</p>
-					{:else if pickTarget}
-						<p class="tiphint">{t('day.enterPicks', { name: pickTarget.name })}</p>
-					{:else if enterCreates}
-						<p class="tiphint">{t('day.enterCreates')}</p>
-					{/if}
+					<PlayerChipPicker
+						id="player-search"
+						players={rosterPlayers}
+						exactOnly={players}
+						bind:query
+						isOn={(id) => assigned.get(id) === activeTeam}
+						takenBy={(id) => {
+							const teamIndex = assigned.get(id);
+							return teamIndex === undefined || teamIndex === activeTeam ? null : teamLabel(teamIndex);
+						}}
+						ontoggle={togglePlayer}
+						placeholder={t('day.playerSearch')}
+						emptyLabel={t('day.noPlayersYet')}
+						createLabel={(name) => t('day.createPlayer', { name: tidyName(name) })}
+						creating={addingPlayer}
+						oncreate={addPlayer}
+					/>
 				</div>
 			{/if}
 		{/if}
@@ -1470,10 +1390,6 @@
 		font-weight: 600;
 		color: color-mix(in oklch, var(--color-base-content) 82%, transparent);
 	}
-	.hint {
-		font-size: 0.76rem;
-		color: var(--ink-muted);
-	}
 	.chips {
 		display: flex;
 		flex-wrap: wrap;
@@ -1552,46 +1468,8 @@
 	.teamtab-x:hover {
 		color: var(--color-error);
 	}
-	.roster {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px;
-	}
-	.pchip {
-		display: inline-flex;
-		align-items: center;
-		gap: 5px;
-		min-height: 36px;
-		padding: 5px 11px;
-		border: 1px solid color-mix(in oklch, var(--color-base-content) 15%, transparent);
-		border-radius: var(--radius-field);
-		background: var(--color-base-100);
-		color: var(--color-base-content);
-		font-size: 0.82rem;
-		cursor: pointer;
-	}
-	.pchip.mine {
-		border-color: var(--color-primary);
-		background: color-mix(in oklch, var(--color-primary) 16%, transparent);
-		color: var(--ink-primary);
-		font-weight: 600;
-	}
-	.pchip.taken {
-		opacity: 0.6;
-	}
-	.pchip.target {
-		outline: 2px solid var(--color-primary);
-		outline-offset: 1px;
-		opacity: 1;
-	}
 	.teamname {
 		text-transform: lowercase;
-	}
-	.ptag {
-		font-size: 0.64rem;
-		text-transform: uppercase;
-		letter-spacing: 0.04em;
-		color: var(--ink-muted);
 	}
 	.match {
 		display: flex;
