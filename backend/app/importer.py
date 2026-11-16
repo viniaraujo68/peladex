@@ -1,11 +1,14 @@
 from collections.abc import Iterable
+from itertools import count
 from datetime import date
 from typing import Any
 
+from pydantic import ValidationError
 from sqlmodel import Session as DBSession
 from sqlmodel import select
 
 from . import models, parser, schemas, standings, writes
+from .matchday_view import roster, serialize_matchday
 
 PREVIEW_STANDING_FIELDS = ("played", "wins", "draws", "losses", "goals_for", "goals_against",
                            "points", "goal_diff", "win_rate")
@@ -48,9 +51,83 @@ def _preview_standings(day: parser.ParsedMatchday, group: models.Group) -> list[
     ]
 
 
+PREVIEW_MATCHDAY_ID = -1
+
+
+def _transient_matchday(group: models.Group,
+                        payload: schemas.MatchdayCreate) -> models.Matchday:
+    matchday = models.Matchday(id=PREVIEW_MATCHDAY_ID, group_id=group.id, date=payload.date,
+                               venue_id=payload.venue_id, mvp_player_id=payload.mvp_player_id,
+                               notes=payload.notes)
+    teams: list[models.Team] = []
+    for index, team_in in enumerate(payload.teams):
+        team = models.Team(id=-(index + 1), matchday_id=PREVIEW_MATCHDAY_ID,
+                           name=team_in.name.strip(), color=team_in.color, sort_index=index)
+        team.members = [models.TeamMember(team_id=team.id, player_id=player_id)
+                        for player_id in team_in.player_ids]
+        teams.append(team)
+    team_of_player = {member.player_id: team.id for team in teams for member in team.members}
+    goal_ids = count(1)
+    matches: list[models.Match] = []
+    for index, match_in in enumerate(payload.matches):
+        home_id = teams[match_in.home_team_index].id
+        away_id = teams[match_in.away_team_index].id
+        match = models.Match(id=-(index + 1), matchday_id=PREVIEW_MATCHDAY_ID, sort_index=index,
+                             home_team_id=home_id, away_team_id=away_id,
+                             home_score=match_in.home_score, away_score=match_in.away_score)
+        match.goals = [
+            models.Goal(id=next(goal_ids), match_id=match.id, player_id=goal_in.player_id,
+                        team_id=writes.credited_team(team_of_player[goal_in.player_id],
+                                                     goal_in.own_goal, home_id, away_id),
+                        own_goal=goal_in.own_goal, assist_player_id=goal_in.assist_player_id)
+            for goal_in in match_in.goals
+        ]
+        matches.append(match)
+    matchday.teams = teams
+    matchday.matches = matches
+    return matchday
+
+
+def _with_placeholders(model: type[models.Player] | type[models.Venue], group_id: int,
+                       existing: dict[str, Any], names: Iterable[str]) -> dict[str, Any]:
+    rows = dict(existing)
+    for name in names:
+        key = parser.normalize(name)
+        if key not in rows:
+            rows[key] = model(id=-(len(rows) + 1), group_id=group_id, name=name)
+    return rows
+
+
+def _preview_cards(db: DBSession, group: models.Group,
+                   result: parser.ParseResult) -> list[schemas.MatchdayOut | None]:
+    def known(model: type[models.Player] | type[models.Venue]) -> dict[str, Any]:
+        rows = db.exec(select(model).where(model.group_id == group.id)).all()
+        return {parser.normalize(row.name): row for row in rows}
+
+    players = _with_placeholders(models.Player, group.id, known(models.Player),
+                                 result.new_players)
+    venues = _with_placeholders(models.Venue, group.id, known(models.Venue),
+                                [day.venue for day in result.matchdays if day.venue])
+    players_roster = roster(db, group)
+    players_roster.names.update({row.id: row.name for row in players.values()})
+    venue_names = {row.id: row.name for row in venues.values()}
+
+    cards: list[schemas.MatchdayOut | None] = []
+    for day in result.matchdays:
+        try:
+            payload = build_payload(day, group, players, venues)
+        except (KeyError, IndexError, ValidationError):
+            cards.append(None)
+            continue
+        cards.append(serialize_matchday(db, _transient_matchday(group, payload), group,
+                                        players_roster, venue_names))
+    return cards
+
+
 def preview(db: DBSession, group: models.Group,
             result: parser.ParseResult) -> schemas.ImportPreviewOut:
     existing = existing_by_date(db, group.id, result.matchdays)
+    cards = _preview_cards(db, group, result)
     matchdays = [
         schemas.ImportMatchdayPreview(
             date=day.date,
@@ -72,8 +149,9 @@ def preview(db: DBSession, group: models.Group,
             ],
             already_exists=day.date in existing,
             standings=_preview_standings(day, group),
+            card=card,
         )
-        for day in result.matchdays
+        for day, card in zip(result.matchdays, cards)
     ]
     return schemas.ImportPreviewOut(
         ok=result.ok, matchdays=matchdays, issues=_issues(result),

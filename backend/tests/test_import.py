@@ -239,3 +239,38 @@ def test_the_preview_standings_match_the_saved_day(api, group, standings_order, 
     saved = api.get(f"/api/groups/{group}/matchdays").json()[0]["standings"]
     assert all(set(row) == set(SHARED_STANDING_FIELDS) for row in previewed)
     assert previewed == [{key: row[key] for key in SHARED_STANDING_FIELDS} for row in saved]
+
+
+def test_the_preview_card_is_the_day_as_it_will_be_saved(api, group):
+    card = preview(api, group, PELADA_TEXT).json()["matchdays"][0]["card"]
+    assert api.get(f"/api/groups/{group}/players").json() == []
+    assert api.get(f"/api/groups/{group}/matchdays").json() == []
+
+    assert api.import_text(group, PELADA_TEXT).status_code == 200
+    saved = api.get(f"/api/groups/{group}/matchdays").json()[0]
+
+    def shape(day):
+        champion = next(s["name"] for s in day["standings"] if s["team_id"] == day["champion_team_id"])
+        return {
+            "date": day["date"],
+            "venue_name": day["venue_name"],
+            "mvp_name": day["mvp_name"],
+            "champion": champion,
+            "standings": [(s["name"], s["points"], [m["name"] for m in s["members"]])
+                          for s in day["standings"]],
+            "top_scorers": [(s["name"], s["goals"]) for s in day["top_scorers"]],
+            "matches": [(m["home_team_name"], m["home_score"], m["away_score"],
+                         m["away_team_name"], [g["player_name"] for g in m["goals"]])
+                        for m in day["matches"]],
+            "total_goals": day["total_goals"],
+            "single_game": day["single_game"],
+        }
+
+    assert shape(card) == shape(saved)
+
+
+def test_a_preview_with_errors_writes_nothing(api, group):
+    body = preview(api, group, "2026-09-16\nAZUL: ana\nBRANCO: bia\nAZUL 1x0 ROXO\n").json()
+    assert body["ok"] is False
+    assert api.get(f"/api/groups/{group}/players").json() == []
+    assert api.get(f"/api/groups/{group}/matchdays").json() == []
