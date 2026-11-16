@@ -71,6 +71,7 @@ ISSUE_MESSAGES = {
     "stray_assist": "\u201c{value}\u201d looks like an assist but does not follow a scorer.",
     "unknown_scorer": "\u201c{player}\u201d scored but is not lined up on this day.",
     "scorer_off_match": "\u201c{player}\u201d scored in {home} x {away}, but plays for {team}.",
+    "own_goal_off_match": "\u201c{player}\u201d plays for {team}, so they cannot score an own goal in {home} x {away}.",
     "too_many_goals": "{home} {home_score}x{away_score} {away}: more goals were written than the score.",
     "own_goal_assist": "An own goal by \u201c{player}\u201d cannot have an assist; the one by \u201c{assist}\u201d was ignored.",
     "unknown_assist": "\u201c{player}\u201d assisted but is not lined up on this day.",
@@ -402,6 +403,11 @@ class _MatchdayBuilder:
                 resolved = self.roster.get(key)
                 if resolved is None:
                     self.issue(line, SEVERITY_WARNING, "unknown_scorer", text, player=name_part)
+                    continue
+                if entry.own_goal:
+                    self.issue(line, SEVERITY_ERROR, "own_goal_off_match", text,
+                               player=resolved, home=match.home_team, away=match.away_team,
+                               team=self.team_of.get(key, "?"))
                     continue
                 self.issue(line, SEVERITY_WARNING, "scorer_off_match", text,
                            player=resolved, home=match.home_team, away=match.away_team,

@@ -374,6 +374,7 @@ export default {
 	'importIssue.stray_assist': '“{value}” looks like an assist but does not follow a scorer.',
 	'importIssue.unknown_scorer': '“{player}” scored but is not lined up on this day.',
 	'importIssue.scorer_off_match': '“{player}” scored in {home} x {away}, but plays for {team}.',
+	'importIssue.own_goal_off_match': '“{player}” plays for {team}, so they cannot score an own goal in {home} x {away}.',
 	'importIssue.too_many_goals': '{home} {home_score}x{away_score} {away}: more goals were written than the score.',
 	'importIssue.own_goal_assist': 'An own goal by “{player}” cannot have an assist — the one by “{assist}” was ignored.',
 	'importIssue.unknown_assist': '“{player}” assisted but is not lined up on this day.',

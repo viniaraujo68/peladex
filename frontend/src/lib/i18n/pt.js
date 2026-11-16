@@ -374,6 +374,7 @@ export default {
 	'importIssue.stray_assist': '“{value}” aparece como assistência mas não vem depois de um artilheiro.',
 	'importIssue.unknown_scorer': '“{player}” marcou gol mas não está escalado neste dia.',
 	'importIssue.scorer_off_match': '“{player}” marcou em {home} x {away}, mas joga em {team}.',
+	'importIssue.own_goal_off_match': '“{player}” joga em {team} e não pode fazer gol contra em {home} x {away}.',
 	'importIssue.too_many_goals': '{home} {home_score}x{away_score} {away}: há mais gols anotados do que o placar.',
 	'importIssue.own_goal_assist': 'Gol contra de “{player}” não pode ter assistência — a de “{assist}” foi ignorada.',
 	'importIssue.unknown_assist': '“{player}” deu assistência mas não está escalado neste dia.',
