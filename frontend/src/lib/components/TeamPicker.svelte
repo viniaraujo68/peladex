@@ -95,12 +95,12 @@
 	import { dayTypeOptions, hasBothDayTypes } from '$lib/dayType.js';
 	import { confirm } from '@viniaraujo68/plinth/confirm';
 	import { localeTag, t } from '$lib/i18n.svelte.js';
-	import { fold } from '$lib/fold.js';
 	import { errorMessage, get } from '$lib/http.js';
 	import { formatAverage, formatRate } from '$lib/format.svelte.js';
 	import { ownerPhotoUrl } from '$lib/photo.js';
 	import FormDots from './FormDots.svelte';
 	import Icon from './Icon.svelte';
+	import PlayerChipPicker from './PlayerChipPicker.svelte';
 	import TeamCrest from './TeamCrest.svelte';
 
 	const LINES = ['goalkeeper', 'defense', 'midfield', 'attack'];
@@ -130,7 +130,6 @@
 		oncancel
 	} = $props();
 
-	let query = $state('');
 	let activeTeam = $state(0);
 	let spotlight = $state(/** @type {number|null} */ (null));
 	/** @type {HTMLElement|undefined} */
@@ -231,19 +230,6 @@
 
 	const present = $derived(new Set(picker.presentIds));
 	const presentSorted = $derived([...picker.presentIds].sort(byName));
-	const foldedQuery = $derived(fold(query));
-	const shownPlayers = $derived(
-		foldedQuery ? players.filter((p) => fold(p.name).includes(foldedQuery)) : players
-	);
-	const searchTarget = $derived(
-		foldedQuery
-			? (shownPlayers.find((p) => fold(p.name) === foldedQuery) ??
-					shownPlayers.find((p) => !present.has(p.id)) ??
-					shownPlayers[0] ??
-					null)
-			: null
-	);
-
 	const snake = $derived(picker.mode === 'snake');
 	const teams = $derived(pickedTeams(picker));
 	const placed = $derived(new Map(teams.flatMap((ids, team) => ids.map((id) => [id, team]))));
@@ -332,19 +318,6 @@
 		}
 		const pickIndex = picker.picks.indexOf(id);
 		if (pickIndex !== -1) picker.picks = picker.picks.slice(0, pickIndex);
-	}
-
-	/** @param {KeyboardEvent} ev */
-	function onSearchKeydown(ev) {
-		if (ev.key === 'Escape' && query) {
-			ev.preventDefault();
-			query = '';
-			return;
-		}
-		if (ev.key !== 'Enter' || !searchTarget) return;
-		ev.preventDefault();
-		togglePresent(searchTarget.id);
-		query = '';
 	}
 
 	/** @param {number} id */
@@ -489,57 +462,30 @@
 					</span>
 				{/if}
 			</div>
-			<label class="input w-full">
-				<Icon name="search" class="size-4 opacity-60" />
-				<input
-					id="picker-search"
-					type="search"
-					class="grow"
-					placeholder={t('picker.search')}
-					bind:value={query}
-					onkeydown={onSearchKeydown}
-					autocapitalize="none"
-					autocomplete="off"
-					enterkeyhint="done"
-				/>
-			</label>
-			{#if searchTarget}
-				<p class="tiphint">
-					{t(present.has(searchTarget.id) ? 'picker.enterUnmarks' : 'picker.enterMarks', {
-						name: searchTarget.name
-					})}
-				</p>
-			{/if}
-			<div class="roster">
-				{#each shownPlayers as player (player.id)}
-					{@const isCaptain = picker.captainIds.includes(player.id)}
-					<span class="pchip-wrap">
+			<PlayerChipPicker
+				id="picker-search"
+				{players}
+				isOn={(id) => present.has(id)}
+				ontoggle={togglePresent}
+				placeholder={t('picker.search')}
+			>
+				{#snippet after(/** @type {{ id: number, name: string }} */ player)}
+					{#if snake && present.has(player.id)}
+						{@const isCaptain = picker.captainIds.includes(player.id)}
 						<button
 							type="button"
-							class="pchip"
-							class:on={present.has(player.id)}
-							class:target={searchTarget?.id === player.id}
-							aria-pressed={present.has(player.id)}
-							onclick={() => togglePresent(player.id)}
+							class="capbtn"
+							class:on={isCaptain}
+							aria-pressed={isCaptain}
+							aria-label={t('picker.captainLabel', { name: player.name })}
+							disabled={captainsFull && !isCaptain}
+							onclick={() => toggleCaptain(player.id)}
 						>
-							{player.name}
+							C
 						</button>
-						{#if snake && present.has(player.id)}
-							<button
-								type="button"
-								class="capbtn"
-								class:on={isCaptain}
-								aria-pressed={isCaptain}
-								aria-label={t('picker.captainLabel', { name: player.name })}
-								disabled={captainsFull && !isCaptain}
-								onclick={() => toggleCaptain(player.id)}
-							>
-								C
-							</button>
-						{/if}
-					</span>
-				{/each}
-			</div>
+					{/if}
+				{/snippet}
+			</PlayerChipPicker>
 		</div>
 
 		<div class="actions">
@@ -853,35 +799,11 @@
 		font-weight: 600;
 		color: color-mix(in oklch, var(--color-base-content) 82%, transparent);
 	}
-	.roster {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px;
-	}
-	.pchip {
-		display: inline-flex;
-		align-items: center;
-		min-height: 36px;
-		padding: 5px 11px;
-		border: 1px solid color-mix(in oklch, var(--color-base-content) 15%, transparent);
-		border-radius: var(--radius-field);
-		background: var(--color-base-100);
-		color: var(--color-base-content);
-		font-size: 0.82rem;
-		cursor: pointer;
-	}
 	.blabels {
 		display: flex;
 		flex-wrap: wrap;
 		justify-content: space-between;
 		gap: 4px 12px;
-	}
-	.pchip-wrap {
-		display: inline-flex;
-	}
-	.pchip-wrap .pchip:not(:last-child) {
-		border-top-right-radius: 0;
-		border-bottom-right-radius: 0;
 	}
 	.capbtn {
 		min-width: 34px;
@@ -901,24 +823,6 @@
 	}
 	.capbtn:disabled {
 		opacity: 0.4;
-		cursor: default;
-	}
-	.pchip.target {
-		outline: 2px solid var(--color-primary);
-		outline-offset: 1px;
-	}
-	.tiphint {
-		font-size: 0.7rem;
-		color: var(--ink-muted);
-	}
-	.pchip.on {
-		border-color: var(--color-primary);
-		background: color-mix(in oklch, var(--color-primary) 16%, transparent);
-		color: var(--ink-primary);
-		font-weight: 600;
-	}
-	.pchip:disabled {
-		opacity: 0.5;
 		cursor: default;
 	}
 	.tcount {
