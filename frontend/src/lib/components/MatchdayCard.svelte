@@ -242,7 +242,7 @@
 	</button>
 
 	{#if expanded}
-		<div class="body">
+		<div class="body" class:stacked={lineupsOpen}>
 			<StandingsTable
 				standings={matchday.standings}
 				championTeamId={matchday.champion_team_id}
@@ -444,22 +444,21 @@
 		.highlights {
 			grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
 		}
-		.body {
+		.body:not(.stacked) {
 			display: grid;
 			grid-template-columns: minmax(0, 32rem) minmax(0, 1fr);
 			grid-template-rows: auto 1fr;
 			align-items: start;
 			column-gap: 24px;
 		}
-		.matches {
+		.body:not(.stacked) .matches {
 			grid-column: 2;
 			grid-row: 1 / span 2;
 		}
-		.lineups-block {
+		.body:not(.stacked) .lineups-block {
 			display: contents;
 		}
-		.lineups,
-		.notes {
+		.body:not(.stacked) .notes {
 			grid-column: 1 / -1;
 		}
 	}
