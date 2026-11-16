@@ -295,6 +295,11 @@
 		padding-block: 6px;
 		background-color: var(--color-base-100);
 	}
+	@media (max-width: 380px) {
+		.viewfilters {
+			column-gap: 6px;
+		}
+	}
 	.viewfilters.narrow,
 	.vf-range.narrow {
 		max-width: var(--form-width);
