@@ -1250,7 +1250,19 @@
 							<div class="goallist">
 								{#each match.goals as goal, goalIndex (goalIndex)}
 									{#if creditedSide(match, goal) === null}
-										{@render goalTag(goal, goalIndex)}
+										<p class="flex w-full items-start gap-2 text-xs text-[var(--ink-warning)]">
+											<Icon name="warning" class="size-4 shrink-0" />
+											<span>
+												{t('day.goalOffMatch', { name: nameById.get(goal.playerId) ?? '?' })}
+												<button
+													type="button"
+													class="btn btn-soft btn-error btn-xs ml-1"
+													onclick={() => removeGoal(index, goalIndex)}
+												>
+													{t('day.removeGoal')}
+												</button>
+											</span>
+										</p>
 									{/if}
 								{/each}
 							</div>

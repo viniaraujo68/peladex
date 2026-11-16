@@ -516,6 +516,7 @@ export default {
 	'apiError.same_team_twice': 'A team cannot play itself.',
 	'apiError.unknown_team': 'The match points at a team that does not exist that day.',
 	'apiError.scorer_not_playing': 'A scorer is not lined up that day.',
+	'apiError.own_goal_off_match': 'An own goal belongs to someone who does not play in that match.',
 	'apiError.own_goal_assist': 'An own goal cannot have an assist.',
 	'apiError.self_assist': 'A player cannot assist their own goal.',
 	'apiError.assist_other_team': 'The assist has to come from someone on the same team.',
@@ -539,6 +540,7 @@ export default {
 	'day.goalOf': 'Goal by {name}',
 	'day.markOwnGoal': 'Own goal',
 	'day.removeGoal': 'Remove goal',
+	'day.goalOffMatch': '{name} no longer plays in this match. Remove the goal or put the player back on the team.',
 	'day.tapToEdit': 'Tap a goal to set the assist or mark it as an own goal.',
 	'day.totalAssists': {
 		one: '{count} assist',
