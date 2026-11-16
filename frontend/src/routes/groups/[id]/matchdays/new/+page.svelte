@@ -88,7 +88,7 @@
 	</title>
 </svelte:head>
 
-<div class="max-w-(--form-width)">
+<div class="mx-auto max-w-(--form-width)">
 	<div class="head mb-5">
 		<a
 			href={`/groups/${groupId}`}
