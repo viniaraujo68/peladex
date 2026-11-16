@@ -8,12 +8,13 @@
 	import { loginUrl } from '@viniaraujo68/plinth/routing';
 	import { t } from '$lib/i18n.svelte.js';
 	import { setGroupTracking } from '$lib/tracking.svelte.js';
-	import DayTypeFilter from '$lib/components/DayTypeFilter.svelte';
 	import PlayerProfile from '$lib/components/PlayerProfile.svelte';
 	import PlayerTitle from '$lib/components/PlayerTitle.svelte';
+	import DayTypeFilter from '$lib/components/DayTypeFilter.svelte';
 	import { ownerTabs } from '$lib/groupTabs.js';
-	import { dayTypeParam, dayTypeQuery, withDayType, setDayTypeContext } from '$lib/dayType.js';
+	import { withQuery, setDayTypeContext } from '$lib/dayType.js';
 	import { replaceParams } from '$lib/groupView.svelte.js';
+	import { viewFilterQuery } from '$lib/period.js';
 	import { ownerPhotoUrl } from '$lib/photo.js';
 
 	const groupId = $derived(/** @type {string} */ (page.params.id));
@@ -24,18 +25,19 @@
 	let evolution = $state(/** @type {import('$lib/types.js').Evolution|null} */ (null));
 	let minDays = $state(3);
 	let loading = $state(true);
+	let requests = 0;
 
 	setGroupTracking(() => group);
 	setDayTypeContext(() => detail?.days);
 	let error = $state('');
 
-	const dayType = $derived(dayTypeParam(page.url.searchParams));
+	const filterQuery = $derived(viewFilterQuery(page.url.searchParams));
 
 	/** @param {number} id */
-	const playerHref = (id) => withDayType(`/groups/${groupId}/players/${id}`, dayType);
+	const playerHref = (id) => withQuery(`/groups/${groupId}/players/${id}`, filterQuery);
 
 	/** @param {string} tab */
-	const tabHref = (tab) => withDayType(`/groups/${groupId}?tab=${tab}`, dayType);
+	const tabHref = (tab) => withQuery(`/groups/${groupId}?tab=${tab}`, filterQuery);
 
 	$effect(() => {
 		if (auth.ready && !auth.user) goto(loginUrl(page.url));
@@ -43,7 +45,7 @@
 
 	$effect(() => {
 		const days = minDays;
-		const query = dayTypeQuery(dayType);
+		const query = filterQuery;
 		const group_ = groupId;
 		const player_ = playerId;
 		if (group_ && player_ && auth.user) load(days, query);
@@ -51,18 +53,21 @@
 
 	/** @param {number} days @param {string} query */
 	async function load(days, query) {
+		const request = ++requests;
 		loading = untrack(() => detail === null);
 		error = '';
 		try {
-			[group, detail, evolution] = await Promise.all([
+			const loaded = await Promise.all([
 				get(`/groups/${groupId}`),
 				get(`/groups/${groupId}/players/${playerId}/detail?${[`min_days=${days}`, query].filter(Boolean).join('&')}`),
 				get(`/groups/${groupId}/evolution${query ? `?${query}` : ''}`)
 			]);
+			if (request === requests) [group, detail, evolution] = loaded;
 		} catch (e) {
+			if (request !== requests) return;
 			error = errorStatus(e) === 403 ? t('group.accessDenied') : errorMessage(e);
 		} finally {
-			loading = false;
+			if (request === requests) loading = false;
 		}
 	}
 </script>
@@ -108,7 +113,7 @@
 		<div class="mb-4">
 			<DayTypeFilter days={detail.days} onchange={(value) => replaceParams({ day_type: value })} />
 		</div>
-		{#key dayType}
+		{#key filterQuery}
 			<PlayerProfile
 				{detail}
 				{evolution}

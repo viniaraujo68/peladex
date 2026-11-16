@@ -23,7 +23,7 @@
 	import OwnerGroupHeader from '$lib/components/OwnerGroupHeader.svelte';
 	import { DEFAULT_TAB, OWNER_TAB_IDS, ownerTabs } from '$lib/groupTabs.js';
 	import DayTypeFilter from '$lib/components/DayTypeFilter.svelte';
-	import { dayTypeParam, dayTypeQuery, withDayType, setDayTypeContext } from '$lib/dayType.js';
+	import { dayTypeParam, dayTypeQuery, withQuery, setDayTypeContext } from '$lib/dayType.js';
 	import { createGroupView, replaceParams } from '$lib/groupView.svelte.js';
 	import { periodParam, periodQuery, periodUpdates } from '$lib/period.js';
 	import { groupShareLink } from '$lib/share.js';
@@ -58,8 +58,7 @@
 	const mismatchCount = $derived(matchdays.filter((m) => m.goal_mismatch).length);
 
 	/** @param {number} playerId */
-	const playerHref = (playerId) => withDayType(`/groups/${groupId}/players/${playerId}`, dayType);
-
+	const playerHref = (playerId) => withQuery(`/groups/${groupId}/players/${playerId}`, filterQuery);
 
 	$effect(() => {
 		if (auth.ready && !auth.user) goto(loginUrl(page.url));

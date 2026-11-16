@@ -1,3 +1,5 @@
+import { dayTypeParam, dayTypeQuery } from './dayType.js';
+
 /** @param {string|null} value */
 function isoDate(value) {
 	if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return '';
@@ -13,6 +15,13 @@ export function periodParam(params) {
 /** @param {{ from: string, to: string }} period */
 export function periodQuery(period) {
 	return [period.from ? `date_from=${period.from}` : '', period.to ? `date_to=${period.to}` : '']
+		.filter(Boolean)
+		.join('&');
+}
+
+/** @param {URLSearchParams} params */
+export function viewFilterQuery(params) {
+	return [periodQuery(periodParam(params)), dayTypeQuery(dayTypeParam(params))]
 		.filter(Boolean)
 		.join('&');
 }

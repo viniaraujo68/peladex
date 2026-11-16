@@ -17,10 +17,10 @@ export function dayTypeQuery(dayType) {
 	return dayType ? `day_type=${dayType}` : '';
 }
 
-/** @param {string} href @param {DayType|null} dayType */
-export function withDayType(href, dayType) {
-	if (!dayType) return href;
-	return `${href}${href.includes('?') ? '&' : '?'}${dayTypeQuery(dayType)}`;
+/** @param {string} href @param {string} query */
+export function withQuery(href, query) {
+	if (!query) return href;
+	return `${href}${href.includes('?') ? '&' : '?'}${query}`;
 }
 
 /** @param {import('./types.js').Days} days */
