@@ -41,6 +41,7 @@
 		width: calc(var(--used) * var(--track) + (var(--used) - 1) * var(--gap));
 		column-count: var(--used);
 		column-gap: var(--gap);
+		margin-top: -1px;
 		font-size: 0.875rem;
 		clip-path: inset(1px 0 0);
 	}
@@ -48,8 +49,5 @@
 		break-inside: avoid;
 		border-top: 1px solid color-mix(in oklch, var(--color-base-content) 7%, transparent);
 		border-bottom: 0;
-	}
-	.columns > :global(li:first-child) {
-		border-top: 0;
 	}
 </style>
