@@ -141,7 +141,6 @@
 
 	<div
 		id="public-panel"
-		class="panel"
 		role="tabpanel"
 		aria-labelledby={`ptab-${view.tab}`}
 		bind:this={view.panel}
@@ -179,9 +178,3 @@
 		{/if}
 	</div>
 {/if}
-
-<style>
-	.panel {
-		scroll-margin-top: calc(80px + var(--view-filters-height, 0px));
-	}
-</style>

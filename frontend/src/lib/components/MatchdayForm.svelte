@@ -1598,10 +1598,6 @@
 	.mfold.warn {
 		border-color: color-mix(in oklch, var(--color-warning) 55%, transparent);
 	}
-	.match,
-	.mfold {
-		scroll-margin-top: 80px;
-	}
 	.mtop {
 		display: flex;
 		align-items: center;

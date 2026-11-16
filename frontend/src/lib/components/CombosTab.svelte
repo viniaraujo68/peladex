@@ -73,7 +73,7 @@
 </script>
 
 <div class="flex flex-col gap-4">
-	<div bind:this={top} class="anchor">
+	<div bind:this={top}>
 		<PlayerCompare {ranking} {players} {a} {b} {period} onPick={setSides} {runCombo} {playerHref} />
 	</div>
 	{#if pairs || rivalries}
@@ -89,9 +89,6 @@
 </div>
 
 <style>
-	.anchor {
-		scroll-margin-top: calc(80px + var(--view-filters-height, 0px));
-	}
 	.boards {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, var(--split-track));
