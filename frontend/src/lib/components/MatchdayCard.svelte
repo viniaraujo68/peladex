@@ -425,8 +425,8 @@
 		font-weight: 700;
 	}
 	.matches {
-		display: flex;
-		flex-direction: column;
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
 		gap: 6px;
 	}
 	.empty {
