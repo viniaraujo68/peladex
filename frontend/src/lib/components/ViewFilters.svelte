@@ -35,7 +35,6 @@
 
 	const uid = $props.id();
 	const REANCHOR_MS = 60_000;
-	const PERIOD_MENU_ROOM = 380;
 
 	const params = $derived(page.url.searchParams);
 	const period = $derived(periodParam(params));
@@ -69,7 +68,6 @@
 	let dayMenu = $state(/** @type {FilterMenu|undefined} */ (undefined));
 	let periodMenu = $state(/** @type {FilterMenu|undefined} */ (undefined));
 	let unitMenu = $state(/** @type {FilterMenu|undefined} */ (undefined));
-	let periodOpen = $state(false);
 	let fromField = $state(/** @type {HTMLInputElement|undefined} */ (undefined));
 
 	let barHeight = $state(0);
@@ -80,18 +78,23 @@
 		return () => root.style.removeProperty(FILTERS_HEIGHT);
 	});
 
-	let custom = $state(false);
+	let editing = $state(false);
 	let customFrom = $state('');
 	let customTo = $state('');
 
-	const showFields = $derived(custom || selection === CUSTOM_PRESET_ID);
+	const showRange = $derived(editing || selection === CUSTOM_PRESET_ID);
 	const invalidRange = $derived(customFrom !== '' && customTo !== '' && customFrom > customTo);
 
 	const periodKey = $derived(`${period.from}|${period.to}`);
 	let anchored = $state(/** @type {string|null} */ (null));
 
+	let committed = '';
+
 	$effect(() => {
-		void periodKey;
+		if (periodKey !== committed) {
+			customFrom = untrack(() => period.from);
+			customTo = untrack(() => period.to);
+		}
 		anchored = untrack(() => {
 			const current = periodSelection(period, presets);
 			return current === CUSTOM_PRESET_ID ? null : current;
@@ -113,13 +116,6 @@
 		};
 	});
 
-	$effect(() => {
-		if (!periodOpen) return;
-		custom = false;
-		customFrom = untrack(() => period.from);
-		customTo = untrack(() => period.to);
-	});
-
 	/** @param {Option} option */
 	function pickDayType(option) {
 		dayMenu?.close();
@@ -134,14 +130,15 @@
 
 	/** @param {Option} option */
 	async function pickPeriod(option) {
+		periodMenu?.close();
 		if (option.value === CUSTOM_PRESET_ID) {
-			custom = true;
+			editing = true;
 			await tick();
 			fromField?.focus();
 			return;
 		}
+		editing = false;
 		const preset = presets.find((p) => p.id === option.value);
-		periodMenu?.close();
 		if (preset) replaceParams(periodUpdates(buildRange(preset, Date.now(), 'date')));
 	}
 
@@ -163,6 +160,7 @@
 		const to = parseDay(customTo);
 		if (from === null || to === null || invalidRange) return;
 		if (from === period.from && to === period.to) return;
+		committed = `${from}|${to}`;
 		replaceParams(periodUpdates({ from, to }));
 	}
 </script>
@@ -203,61 +201,18 @@
 
 	<FilterMenu
 		bind:this={periodMenu}
-		bind:expanded={periodOpen}
 		title={t('stats.period')}
 		value={periodLabel(period, presets)}
-		room={PERIOD_MENU_ROOM}
 		active={selection !== 'all'}
 	>
 		{#snippet children(/** @type {string} */ titleId)}
 			<Listbox
 				options={periodOptions}
-				value={custom ? CUSTOM_PRESET_ID : selection}
+				value={editing ? CUSTOM_PRESET_ID : selection}
 				onpick={pickPeriod}
 				autofocus
 				aria-labelledby={titleId}
 			/>
-			{#if showFields}
-				<div class="vf-fields">
-					<label class="vf-field">
-						<span>{t('filters.from')}</span>
-						<input
-							bind:this={fromField}
-							value={customFrom}
-							class="input input-sm"
-							class:input-error={invalidRange}
-							type="date"
-							max={customTo || undefined}
-							aria-invalid={invalidRange}
-							aria-describedby={invalidRange ? `${uid}-invalid` : undefined}
-							oninput={(event) => editCustom('from', event)}
-						/>
-					</label>
-					<label class="vf-field">
-						<span>{t('filters.to')}</span>
-						<input
-							value={customTo}
-							class="input input-sm"
-							class:input-error={invalidRange}
-							type="date"
-							min={customFrom || undefined}
-							aria-invalid={invalidRange}
-							aria-describedby={invalidRange ? `${uid}-invalid` : undefined}
-							oninput={(event) => editCustom('to', event)}
-						/>
-					</label>
-					{#if invalidRange}
-						<p
-							id={`${uid}-invalid`}
-							class="vf-error"
-							role="alert"
-							{@attach (node) => node.scrollIntoView({ block: 'nearest' })}
-						>
-							{t('filters.invalidRange')}
-						</p>
-					{/if}
-				</div>
-			{/if}
 		{/snippet}
 	</FilterMenu>
 
@@ -280,6 +235,41 @@
 		</FilterMenu>
 	{/if}
 </div>
+
+{#if showRange}
+	<div class="vf-range" role="group" aria-label={t('stats.period')}>
+		<label class="vf-field">
+			<span>{t('filters.from')}</span>
+			<input
+				bind:this={fromField}
+				value={customFrom}
+				class="input"
+				class:input-error={invalidRange}
+				type="date"
+				max={customTo || undefined}
+				aria-invalid={invalidRange}
+				aria-describedby={invalidRange ? `${uid}-invalid` : undefined}
+				oninput={(event) => editCustom('from', event)}
+			/>
+		</label>
+		<label class="vf-field">
+			<span>{t('filters.to')}</span>
+			<input
+				value={customTo}
+				class="input"
+				class:input-error={invalidRange}
+				type="date"
+				min={customFrom || undefined}
+				aria-invalid={invalidRange}
+				aria-describedby={invalidRange ? `${uid}-invalid` : undefined}
+				oninput={(event) => editCustom('to', event)}
+			/>
+		</label>
+		{#if invalidRange}
+			<p id={`${uid}-invalid`} class="vf-error" role="alert">{t('filters.invalidRange')}</p>
+		{/if}
+	</div>
+{/if}
 
 {#if days.day_type === 'all' && hasBothDayTypes(days)}
 	<p class="vf-hint">{t('dayType.hint.all')}</p>
@@ -323,20 +313,22 @@
 		font-size: 0.72rem;
 		line-height: 1.35;
 	}
-	.vf-fields {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: 8px;
-		padding: 6px 4px 4px;
-		border-top: 1px solid color-mix(in oklch, var(--color-base-content) 10%, transparent);
+	.vf-range {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px 12px;
+		margin: -8px 0 16px;
 	}
 	.vf-field {
 		display: flex;
 		min-width: 0;
-		flex-direction: column;
-		gap: 4px;
-		font-size: 0.75rem;
+		max-width: 15rem;
+		flex: 1 1 9rem;
+		align-items: center;
+		gap: 6px;
 		color: var(--ink-muted);
+		font-size: 0.78rem;
 	}
 	.vf-field input {
 		width: 100%;
@@ -345,7 +337,7 @@
 		font-size: 0.85rem;
 	}
 	.vf-error {
-		grid-column: 1 / -1;
+		flex-basis: 100%;
 		color: var(--color-error);
 		font-size: 0.8rem;
 	}
