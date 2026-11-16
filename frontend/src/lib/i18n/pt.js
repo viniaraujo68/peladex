@@ -233,16 +233,6 @@ export default {
 	'dayType.rotation': 'Rodízio',
 	'dayType.single': 'Jogo único',
 	'dayType.all': 'Todos',
-	'dayType.hint.rotation': {
-		one: 'Só dias com vários jogos. {single} dia com jogo único fica de fora.',
-		other: 'Só dias com vários jogos. {single} dias com jogos únicos ficam de fora.'
-	},
-	'dayType.hint.single': {
-		one: 'Só dias de um jogo só. {rotation} dia de rodízio fica de fora.',
-		other: 'Só dias de um jogo só. {rotation} dias de rodízio ficam de fora.'
-	},
-	'dayType.hint.all':
-		'Rodízio e jogo único misturados: aproveitamento e médias por jogo comparam jogos de tamanhos diferentes.',
 	'day.singleGame': 'Jogo único',
 	'player.singleGameBadge': 'jogo único',
 	'day.champion': 'Campeão do dia',
@@ -260,6 +250,10 @@ export default {
 	'filters.count': '{shown} de {total}',
 	'filters.playerSearch': 'Buscar jogador…',
 	'filters.invalidRange': 'A data inicial é depois da final',
+	'filters.menu': '{label}: {value}',
+	'period.since': 'Desde {date}',
+	'period.until': 'Até {date}',
+	'period.range': '{from} – {to}',
 
 	'standings.team': 'Time',
 	'standings.played': 'J',
@@ -559,7 +553,6 @@ export default {
 	},
 	'records.totalAssists': 'Assistências',
 	'stats.period': 'Período',
-	'stats.periodCaption': 'Período:',
 	'stats.periodAll': 'Tudo',
 	'stats.periodMonth': 'Este mês',
 	'stats.periodLastMonth': 'Mês passado',
@@ -744,8 +737,6 @@ export default {
 	'compare.neverFaced': 'Nunca se enfrentaram.',
 	'compare.draws': 'empates',
 	'compare.removePlayer': 'Tirar {name}',
-	'unit.captionBoth': 'Gols e assist.:',
-	'unit.captionGoals': 'Gols:',
 	'metric.matches': 'Mais jogos',
 	'metric.matchesGroup': 'Jogos',
 	'streaks.back': '← Todas as sequências',

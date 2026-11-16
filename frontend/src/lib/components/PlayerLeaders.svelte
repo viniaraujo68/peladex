@@ -1,5 +1,5 @@
 <script>
-	import { SINGLE_GAME_UNITS, getDayTypeView, visibleUnit } from '$lib/dayType.js';
+	import { getDayTypeView, visibleUnit } from '$lib/dayType.js';
 	import { SegmentedControl, Select } from '@viniaraujo68/plinth/components';
 	import { fold } from '$lib/fold.js';
 	import { localeTag, t } from '$lib/i18n.svelte.js';
@@ -11,8 +11,6 @@
 		metricTitle,
 		metricValue,
 		rankRows,
-		unitOptions,
-		unitCaption,
 		variantGroup,
 		variantOptions
 	} from '$lib/metrics.js';
@@ -31,11 +29,10 @@
 	 *   playerHref: (playerId: number) => string,
 	 *   focus: import('$lib/metrics.js').MetricId|null,
 	 *   unit: import('$lib/metrics.js').Unit,
-	 *   onFocus: (id: import('$lib/metrics.js').MetricId|null) => void,
-	 *   onUnit: (unit: import('$lib/metrics.js').Unit) => void
+	 *   onFocus: (id: import('$lib/metrics.js').MetricId|null) => void
 	 * }}
 	 */
-	let { ranking, previousRanking, minMatchdays, playerHref, focus, unit: requestedUnit, onFocus, onUnit } =
+	let { ranking, previousRanking, minMatchdays, playerHref, focus, unit: requestedUnit, onFocus } =
 		$props();
 
 	/** @typedef {import('$lib/metrics.js').MetricId} MetricId */
@@ -56,7 +53,6 @@
 
 	const metrics = $derived(availableMetrics(tracking));
 	const focused = $derived(metrics.find((m) => m.id === focus) ?? null);
-	const hasUnitMetric = $derived(metrics.some((m) => m.perUnit && !m.fixedUnit));
 	const hasPrevious = $derived(previousRanking.length > 0);
 
 	/** @param {MetricId} id */
@@ -72,7 +68,6 @@
 
 	const dayView = getDayTypeView();
 	const unit = $derived(visibleUnit(requestedUnit, dayView.single));
-	const unitChoices = $derived(unitOptions(dayView.single ? SINGLE_GAME_UNITS : undefined));
 	const metricOptions = $derived(
 		metrics
 			.filter((m) => m.id === shownVariant(m.id))
@@ -134,16 +129,6 @@
 	}
 </script>
 
-{#snippet unitBar()}
-	<SegmentedControl
-		options={unitChoices}
-		value={unit}
-		label={t('unit.label')}
-		caption={unitCaption(tracking)}
-		onchange={(id) => onUnit(/** @type {import('$lib/metrics.js').Unit} */ (id))}
-	/>
-{/snippet}
-
 {#snippet variantBar(/** @type {MetricId} */ current)}
 	{@const group = variantGroup(current)}
 	{#if group}
@@ -170,7 +155,6 @@
 			onchange={(id) => id && openFocus(/** @type {MetricId} */ (id))}
 			class="w-full sm:max-w-xs"
 		/>
-		{#if focused.perUnit && !focused.fixedUnit}{@render unitBar()}{/if}
 		{@render variantBar(focused.id)}
 
 		<section class="card bg-base-100 p-2 sm:p-4">
@@ -215,7 +199,7 @@
 		</section>
 	</div>
 {:else}
-	<BoardDeck count={boards.length} label={t('leaders.title')} head={hasUnitMetric ? unitBar : undefined}>
+	<BoardDeck count={boards.length} label={t('leaders.title')}>
 		{#each boards as board (board.metric.id)}
 			<section class="card leader bg-base-100 p-4">
 				<div class="lhead">

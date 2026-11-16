@@ -1,0 +1,363 @@
+<script>
+	import { CUSTOM_PRESET_ID, Dropdown, Listbox, buildRange } from '@viniaraujo68/plinth/components';
+	import { tick, untrack } from 'svelte';
+	import { page } from '$app/state';
+	import {
+		DAY_TYPES,
+		SINGLE_GAME_UNITS,
+		dayTypeParam,
+		hasBothDayTypes,
+		visibleUnit
+	} from '$lib/dayType.js';
+	import { replaceParams } from '$lib/groupView.svelte.js';
+	import { t } from '$lib/i18n.svelte.js';
+	import { DEFAULT_UNIT, parseUnit, unitLabel, unitOptions } from '$lib/metrics.js';
+	import {
+		periodLabel,
+		periodParam,
+		periodPresets,
+		periodSelection,
+		periodUpdates
+	} from '$lib/period.js';
+
+	/**
+	 * @type {{
+	 *   days: import('$lib/types.js').Days,
+	 *   unit?: boolean
+	 * }}
+	 */
+	let { days, unit: withUnit = false } = $props();
+
+	/** @typedef {import('@viniaraujo68/plinth/components').SelectOption} Option */
+
+	const uid = $props.id();
+
+	const params = $derived(page.url.searchParams);
+	const period = $derived(periodParam(params));
+	const presets = $derived(periodPresets());
+	const selection = $derived(periodSelection(period, presets));
+	const single = $derived(days.day_type === 'single');
+	const unit = $derived(visibleUnit(parseUnit(params.get('per')), single));
+
+	const showDayType = $derived(
+		hasBothDayTypes(days) || dayTypeParam(params) !== null || selection !== 'all'
+	);
+	const defaultDayType = $derived(days.rotation_matchdays > 0 ? 'rotation' : 'all');
+
+	/** @type {Record<import('$lib/types.js').DayType, number>} */
+	const dayCounts = $derived({
+		rotation: days.rotation_matchdays,
+		single: days.single_game_matchdays,
+		all: days.rotation_matchdays + days.single_game_matchdays
+	});
+
+	const dayOptions = $derived(DAY_TYPES.map((id) => ({ value: id, label: t(`dayType.${id}`) })));
+	const periodOptions = $derived([
+		...presets.map((preset) => ({ value: preset.id, label: preset.label })),
+		{ value: CUSTOM_PRESET_ID, label: t('stats.periodCustom') }
+	]);
+	const unitChoices = $derived(
+		unitOptions(single ? SINGLE_GAME_UNITS : undefined).map((o) => ({ value: o.id, label: o.label }))
+	);
+
+	let dayMenu = $state(/** @type {Dropdown|undefined} */ (undefined));
+	let periodMenu = $state(/** @type {Dropdown|undefined} */ (undefined));
+	let unitMenu = $state(/** @type {Dropdown|undefined} */ (undefined));
+	let periodOpen = $state(false);
+	let fromField = $state(/** @type {HTMLInputElement|undefined} */ (undefined));
+
+	let custom = $state(false);
+	let customFrom = $state('');
+	let customTo = $state('');
+
+	const showFields = $derived(custom || selection === CUSTOM_PRESET_ID);
+	const invalidRange = $derived(customFrom !== '' && customTo !== '' && customFrom > customTo);
+
+	$effect(() => {
+		if (!periodOpen) return;
+		custom = false;
+		customFrom = untrack(() => period.from);
+		customTo = untrack(() => period.to);
+	});
+
+	/** @param {Option} option */
+	function pickDayType(option) {
+		dayMenu?.close();
+		replaceParams({ day_type: option.value });
+	}
+
+	/** @param {Option} option */
+	function pickUnit(option) {
+		unitMenu?.close();
+		replaceParams({ per: option.value === DEFAULT_UNIT ? null : option.value });
+	}
+
+	/** @param {Option} option */
+	async function pickPeriod(option) {
+		if (option.value === CUSTOM_PRESET_ID) {
+			custom = true;
+			await tick();
+			fromField?.focus();
+			return;
+		}
+		const preset = presets.find((p) => p.id === option.value);
+		periodMenu?.close();
+		if (preset) replaceParams(periodUpdates(buildRange(preset, Date.now(), 'date')));
+	}
+
+	/** @param {string} value */
+	function parseDay(value) {
+		if (value === '') return '';
+		return /^[1-9]\d{3}-\d{2}-\d{2}$/.test(value) ? value : null;
+	}
+
+	/** @param {'from'|'to'} side @param {Event & { currentTarget: HTMLInputElement }} event */
+	function editCustom(side, event) {
+		if (side === 'from') customFrom = event.currentTarget.value;
+		else customTo = event.currentTarget.value;
+		commitCustom();
+	}
+
+	function commitCustom() {
+		const from = parseDay(customFrom);
+		const to = parseDay(customTo);
+		if (from === null || to === null || invalidRange) return;
+		if (from === period.from && to === period.to) return;
+		replaceParams(periodUpdates({ from, to }));
+	}
+</script>
+
+{#snippet trigger(/** @type {string} */ value)}
+	<span class="vf-value">{value}</span>
+	<span class="vf-caret" aria-hidden="true">▾</span>
+{/snippet}
+
+{#snippet menuTitle(/** @type {string} */ id, /** @type {string} */ text)}
+	<p {id} class="vf-title">{text}</p>
+{/snippet}
+
+<div class="viewfilters">
+	{#if showDayType}
+		<Dropdown
+			bind:this={dayMenu}
+			class="vf-trigger"
+			data-active={days.day_type !== defaultDayType || undefined}
+			aria-label={t('filters.menu', {
+				label: t('dayType.label'),
+				value: t(`dayType.${days.day_type}`)
+			})}
+			panelClass="vf-panel rounded-box border border-base-content/10 bg-base-100 p-2 shadow-lg"
+		>
+			{@render trigger(t(`dayType.${days.day_type}`))}
+			{#snippet content()}
+				{@render menuTitle(`${uid}-day`, t('dayType.label'))}
+				<Listbox
+					options={dayOptions}
+					value={days.day_type}
+					onpick={pickDayType}
+					autofocus
+					aria-labelledby={`${uid}-day`}
+				>
+					{#snippet option(/** @type {Option} */ row)}
+						<span class="vf-row">
+							<span>{row.label}</span>
+							<span class="vf-count">
+								{t('common.days', {
+									count: dayCounts[/** @type {import('$lib/types.js').DayType} */ (row.value)]
+								})}
+							</span>
+						</span>
+					{/snippet}
+				</Listbox>
+			{/snippet}
+		</Dropdown>
+	{/if}
+
+	<Dropdown
+		bind:this={periodMenu}
+		bind:expanded={periodOpen}
+		class="vf-trigger"
+		data-active={selection !== 'all' || undefined}
+		aria-label={t('filters.menu', { label: t('stats.period'), value: periodLabel(period, presets) })}
+		panelClass="vf-panel rounded-box border border-base-content/10 bg-base-100 p-2 shadow-lg"
+	>
+		{@render trigger(periodLabel(period, presets))}
+		{#snippet content()}
+			{@render menuTitle(`${uid}-period`, t('stats.period'))}
+			<Listbox
+				options={periodOptions}
+				value={custom ? CUSTOM_PRESET_ID : selection}
+				onpick={pickPeriod}
+				autofocus
+				aria-labelledby={`${uid}-period`}
+			/>
+			{#if showFields}
+				<div class="vf-fields">
+					<label class="vf-field">
+						<span>{t('filters.from')}</span>
+						<input
+							bind:this={fromField}
+							value={customFrom}
+							class="input input-sm"
+							class:input-error={invalidRange}
+							type="date"
+							max={customTo || undefined}
+							aria-invalid={invalidRange}
+							aria-describedby={invalidRange ? `${uid}-invalid` : undefined}
+							oninput={(event) => editCustom('from', event)}
+						/>
+					</label>
+					<label class="vf-field">
+						<span>{t('filters.to')}</span>
+						<input
+							value={customTo}
+							class="input input-sm"
+							class:input-error={invalidRange}
+							type="date"
+							min={customFrom || undefined}
+							aria-invalid={invalidRange}
+							aria-describedby={invalidRange ? `${uid}-invalid` : undefined}
+							oninput={(event) => editCustom('to', event)}
+						/>
+					</label>
+					{#if invalidRange}
+						<p
+							id={`${uid}-invalid`}
+							class="vf-error"
+							role="alert"
+							{@attach (node) => node.scrollIntoView({ block: 'nearest' })}
+						>
+							{t('filters.invalidRange')}
+						</p>
+					{/if}
+				</div>
+			{/if}
+		{/snippet}
+	</Dropdown>
+
+	{#if withUnit}
+		<Dropdown
+			bind:this={unitMenu}
+			class="vf-trigger"
+			data-active={unit !== DEFAULT_UNIT || undefined}
+			aria-label={t('filters.menu', { label: t('unit.label'), value: unitLabel(unit) })}
+			panelClass="vf-panel rounded-box border border-base-content/10 bg-base-100 p-2 shadow-lg"
+		>
+			{@render trigger(unitLabel(unit))}
+			{#snippet content()}
+				{@render menuTitle(`${uid}-unit`, t('unit.label'))}
+				<Listbox
+					options={unitChoices}
+					value={unit}
+					onpick={pickUnit}
+					autofocus
+					aria-labelledby={`${uid}-unit`}
+				/>
+			{/snippet}
+		</Dropdown>
+	{/if}
+</div>
+
+<style>
+	.viewfilters {
+		position: sticky;
+		top: calc(4rem + 1px);
+		z-index: 30;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		margin: -16px 0 16px;
+		padding-block: 6px;
+		border-bottom: 1px solid color-mix(in oklch, var(--color-base-content) 10%, transparent);
+		background-color: var(--color-base-100);
+	}
+	.viewfilters :global(.vf-trigger) {
+		display: inline-flex;
+		min-width: 0;
+		height: 36px;
+		align-items: center;
+		gap: 6px;
+		padding: 0 12px;
+		border: 1px solid color-mix(in oklch, var(--color-base-content) 16%, transparent);
+		border-radius: var(--radius-field);
+		background: var(--color-base-100);
+		color: var(--color-base-content);
+		font-size: 0.85rem;
+		font-weight: 500;
+		cursor: pointer;
+	}
+	.viewfilters :global(.vf-trigger:hover) {
+		border-color: color-mix(in oklch, var(--color-base-content) 32%, transparent);
+	}
+	.viewfilters :global(.vf-trigger:focus-visible) {
+		outline: 2px solid var(--color-primary);
+		outline-offset: 2px;
+	}
+	.viewfilters :global(.vf-trigger[data-active]) {
+		border-color: color-mix(in oklch, var(--color-primary) 45%, transparent);
+		background: color-mix(in oklch, var(--color-primary) 10%, var(--color-base-100));
+		color: var(--ink-primary);
+	}
+	.vf-value {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.vf-caret {
+		flex: none;
+		font-size: 0.7em;
+		opacity: 0.6;
+	}
+	:global(.vf-panel) {
+		width: min(18rem, calc(100vw - 1rem));
+		max-height: calc(100% - 0.5rem);
+		margin-block: 0.25rem;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+	}
+	.vf-title {
+		padding: 4px 12px 2px;
+		color: var(--ink-muted);
+		font-size: 0.72rem;
+		font-weight: 600;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+	}
+	.vf-row {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 12px;
+	}
+	.vf-count {
+		color: var(--ink-muted);
+		font-size: 0.78rem;
+		font-variant-numeric: tabular-nums;
+	}
+	.vf-fields {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 8px;
+		padding: 6px 4px 4px;
+		border-top: 1px solid color-mix(in oklch, var(--color-base-content) 10%, transparent);
+	}
+	.vf-field {
+		display: flex;
+		min-width: 0;
+		flex-direction: column;
+		gap: 4px;
+		font-size: 0.75rem;
+		color: var(--ink-muted);
+	}
+	.vf-field input {
+		width: 100%;
+		min-width: 0;
+		height: 2.5rem;
+		font-size: 0.85rem;
+	}
+	.vf-error {
+		grid-column: 1 / -1;
+		color: var(--color-error);
+		font-size: 0.8rem;
+	}
+</style>

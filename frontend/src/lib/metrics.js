@@ -149,11 +149,6 @@ export function variantOptions(group) {
 	return group.variants.map((id) => ({ id, label: t(`metric.variant.${id}`) }));
 }
 
-/** @param {import('./tracking.svelte.js').Tracking} tracking */
-export function unitCaption(tracking) {
-	return tracking.trackAssists ? t('unit.captionBoth') : t('unit.captionGoals');
-}
-
 /** @param {Unit[]} [units] */
 export function unitOptions(units = UNITS) {
 	return units.map((id) => ({ id, label: unitLabel(id) }));

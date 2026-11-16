@@ -1,8 +1,7 @@
 <script>
-	import { SINGLE_GAME_UNITS, getDayTypeView, visibleUnit } from '$lib/dayType.js';
+	import { getDayTypeView, visibleUnit } from '$lib/dayType.js';
 	import { SegmentedControl } from '@viniaraujo68/plinth/components';
 	import { t } from '$lib/i18n.svelte.js';
-	import { unitOptions } from '$lib/metrics.js';
 	import { getTracking } from '$lib/tracking.svelte.js';
 	import EvolutionChart from './EvolutionChart.svelte';
 
@@ -10,11 +9,10 @@
 	 * @type {{
 	 *   evolution: import('$lib/types.js').Evolution,
 	 *   minMatchdays: number,
-	 *   unit: import('$lib/metrics.js').Unit,
-	 *   onUnit: (unit: import('$lib/metrics.js').Unit) => void
+	 *   unit: import('$lib/metrics.js').Unit
 	 * }}
 	 */
-	let { evolution, minMatchdays, unit: requestedUnit, onUnit } = $props();
+	let { evolution, minMatchdays, unit: requestedUnit } = $props();
 
 	const tracking = getTracking();
 
@@ -34,7 +32,6 @@
 
 	const dayView = getDayTypeView();
 	const unit = $derived(visibleUnit(requestedUnit, dayView.single));
-	const unitChoices = $derived(unitOptions(dayView.single ? SINGLE_GAME_UNITS : undefined));
 
 	const title = $derived.by(() => {
 		if (metric === 'win_rate') return t('stats.evolution');
@@ -51,22 +48,12 @@
 	<div class="card flex flex-col gap-4 bg-base-100 p-5">
 		<div class="charthead">
 			<h3 class="font-semibold">{title}</h3>
-			<div class="controls">
-				<SegmentedControl
-					options={metrics}
-					value={metric}
-					label={t('chart.metric')}
-					onchange={(id) => (metric = /** @type {any} */ (id))}
-				/>
-				{#if metric !== 'win_rate'}
-					<SegmentedControl
-						options={unitChoices}
-						value={unit}
-						label={t('unit.label')}
-						onchange={(id) => onUnit(/** @type {import('$lib/metrics.js').Unit} */ (id))}
-					/>
-				{/if}
-			</div>
+			<SegmentedControl
+				options={metrics}
+				value={metric}
+				label={t('chart.metric')}
+				onchange={(id) => (metric = /** @type {any} */ (id))}
+			/>
 		</div>
 		<EvolutionChart {evolution} {metric} {unit} {minMatchdays} />
 	</div>
@@ -79,16 +66,5 @@
 		align-items: flex-start;
 		justify-content: space-between;
 		gap: 10px;
-	}
-	.controls {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-end;
-		gap: 6px;
-	}
-	@media (max-width: 560px) {
-		.controls {
-			align-items: flex-start;
-		}
 	}
 </style>

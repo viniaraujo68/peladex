@@ -18,11 +18,10 @@
 	 *   players: { id: number, name: string }[],
 	 *   period: { from: string, to: string },
 	 *   dayType: import('$lib/dayType.js').DayType|null,
-	 *   playerHref: (playerId: number) => string,
-	 *   before?: import('svelte').Snippet
+	 *   playerHref: (playerId: number) => string
 	 * }}
 	 */
-	let { root, access = '', ranking, players, period, dayType, playerHref, before } = $props();
+	let { root, access = '', ranking, players, period, dayType, playerHref } = $props();
 
 	const DEFAULT_MIN_DAYS = 3;
 
@@ -74,7 +73,6 @@
 </script>
 
 <div class="flex flex-col gap-4">
-	{@render before?.()}
 	<div bind:this={top} class="anchor">
 		<PlayerCompare {ranking} {players} {a} {b} {period} onPick={setSides} {runCombo} {playerHref} />
 	</div>
@@ -92,7 +90,7 @@
 
 <style>
 	.anchor {
-		scroll-margin-top: 80px;
+		scroll-margin-top: 128px;
 	}
 	.boards {
 		display: grid;

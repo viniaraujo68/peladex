@@ -8,24 +8,16 @@
 	 *   stats: import('$lib/types.js').Stats,
 	 *   evolution: import('$lib/types.js').Evolution,
 	 *   view: ReturnType<typeof import('$lib/groupView.svelte.js').createGroupView<any>>,
-	 *   playerHref: (playerId: number) => string,
-	 *   before?: import('svelte').Snippet
+	 *   playerHref: (playerId: number) => string
 	 * }}
 	 */
-	let {
-		stats,
-		evolution,
-		view,
-		playerHref,
-		before
-	} = $props();
+	let { stats, evolution, view, playerHref } = $props();
 
 	const STREAK_PREFIX = 'streak-';
 	const streakFocused = $derived(view.focus?.startsWith(STREAK_PREFIX) ?? false);
 </script>
 
 <div class="flex flex-col gap-4">
-	{@render before?.()}
 	{#if !streakFocused}
 		<PlayerLeaders
 			ranking={stats.ranking}
@@ -35,7 +27,6 @@
 			focus={view.focus}
 			unit={view.unit}
 			onFocus={view.setFocus}
-			onUnit={view.setUnit}
 		/>
 	{/if}
 	{#if !view.focus || streakFocused}
@@ -51,6 +42,5 @@
 		{evolution}
 		minMatchdays={stats.min_matchdays}
 		unit={view.unit}
-		onUnit={view.setUnit}
 	/>
 </div>
