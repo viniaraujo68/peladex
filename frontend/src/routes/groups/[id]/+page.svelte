@@ -211,21 +211,23 @@
 	{/if}
 
 	{#if showMismatchBadge && mismatchCount > 0}
-		{#if view.tab === 'matchdays'}
-			<span class="badge badge-soft badge-warning warn">
-				<Icon name="warning" class="h-[1lh] w-[1em] shrink-0" />
-				{t('group.mismatch', { count: mismatchCount })}
-			</span>
-		{:else}
-			<button
-				class="badge badge-soft badge-warning warn tappable"
-				title={t('group.mismatchGoTo')}
-				onclick={() => view.setTab('matchdays')}
-			>
-				<Icon name="warning" class="h-[1lh] w-[1em] shrink-0" />
-				{t('group.mismatch', { count: mismatchCount })}
-			</button>
-		{/if}
+		<div class="warnrow" class:narrow={view.tab === 'matchdays'}>
+			{#if view.tab === 'matchdays'}
+				<span class="badge badge-soft badge-warning warn">
+					<Icon name="warning" class="h-[1lh] w-[1em] shrink-0" />
+					{t('group.mismatch', { count: mismatchCount })}
+				</span>
+			{:else}
+				<button
+					class="badge badge-soft badge-warning warn tappable"
+					title={t('group.mismatchGoTo')}
+					onclick={() => view.setTab('matchdays')}
+				>
+					<Icon name="warning" class="h-[1lh] w-[1em] shrink-0" />
+					{t('group.mismatch', { count: mismatchCount })}
+				</button>
+			{/if}
+		</div>
 	{/if}
 
 	<div
@@ -277,11 +279,17 @@
 {/if}
 
 <style>
+	.warnrow {
+		margin: -14px 0 20px;
+	}
+	.warnrow.narrow {
+		max-width: var(--form-width);
+		margin-inline: auto;
+	}
 	.warn {
 		display: inline-flex;
 		align-items: flex-start;
 		height: auto;
-		margin: -14px 0 20px;
 		padding: 6px 12px;
 		font-size: 0.8rem;
 		text-align: left;
@@ -290,13 +298,13 @@
 		max-width: 100%;
 	}
 	@media (max-width: 560px) {
-		.warn {
+		.warnrow {
 			margin-top: -6px;
 		}
 	}
-	:global(.viewfilters) + .warn,
-	:global(.vf-range) + .warn,
-	:global(.vf-hint) + .warn {
+	:global(.viewfilters) + .warnrow,
+	:global(.vf-range) + .warnrow,
+	:global(.vf-hint) + .warnrow {
 		margin-top: -4px;
 	}
 	.tappable {
