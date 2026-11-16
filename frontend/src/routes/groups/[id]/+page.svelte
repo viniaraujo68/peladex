@@ -166,9 +166,9 @@
 {#if loading}
 	<div class="flex flex-col gap-4" role="status">
 		<span class="sr-only">{t('common.loading')}</span>
-		<Skeleton class="h-[30px] w-[min(280px,70%)]" />
-		<Skeleton class="mb-2 h-3 w-[min(200px,50%)]" />
-		<div class="mb-2 flex gap-1 border-b border-base-content/10 pb-2.5">
+		<Skeleton class="mx-auto h-[38px] w-[min(280px,70%)]" />
+		<Skeleton class="mx-auto mb-2 h-3 w-[min(320px,80%)]" />
+		<div class="mb-2 flex justify-center gap-1 border-b border-base-content/10 pb-2.5">
 			{#each OWNER_TAB_IDS as id (id)}<Skeleton class="h-[18px] w-[72px]" />{/each}
 		</div>
 		{#each [0, 1, 2] as i (i)}
@@ -195,6 +195,7 @@
 		label={t('tab.sections')}
 		idPrefix="tab"
 		controls="group-panel"
+		center
 		class="mb-6"
 	/>
 
