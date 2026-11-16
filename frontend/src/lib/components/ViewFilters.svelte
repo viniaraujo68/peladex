@@ -117,16 +117,23 @@
 		customTo = untrack(() => period.to);
 	});
 
-	let pressing = false;
-
-	/**
-	 * @param {FocusEvent & { currentTarget: HTMLElement }} event
-	 * @param {Dropdown|undefined} menu
-	 */
-	function leaveMenu(event, menu) {
-		const next = /** @type {Node|null} */ (event.relatedTarget);
-		const panel = event.currentTarget.querySelector('.vf-panel');
-		if (next && !pressing && !panel?.contains(next)) menu?.close();
+	/** @param {() => Dropdown|undefined} getMenu */
+	function closeOnTabOut(getMenu) {
+		/** @param {HTMLElement} node */
+		return (node) => {
+			/** @param {KeyboardEvent} event */
+			const onKeydown = (event) => {
+				if (event.key !== 'Tab') return;
+				setTimeout(() => {
+					const panel = node.querySelector('.vf-panel');
+					if (panel?.matches(':popover-open') && !panel.contains(document.activeElement)) {
+						getMenu()?.close();
+					}
+				});
+			};
+			node.addEventListener('keydown', onKeydown);
+			return () => node.removeEventListener('keydown', onKeydown);
+		};
 	}
 
 	/** @param {Option} option */
@@ -176,8 +183,6 @@
 	}
 </script>
 
-<svelte:window onpointerdown={() => (pressing = true)} onpointerup={() => (pressing = false)} />
-
 {#snippet trigger(/** @type {string} */ value)}
 	<span class="vf-value">{value}</span>
 	<span class="vf-caret" aria-hidden="true">▾</span>
@@ -189,7 +194,7 @@
 
 <div class="viewfilters" bind:offsetHeight={barHeight}>
 	{#if showDayType}
-		<span class="vf-menu" onfocusout={(event) => leaveMenu(event, dayMenu)}>
+		<span class="vf-menu" {@attach closeOnTabOut(() => dayMenu)}>
 			<Dropdown
 				bind:this={dayMenu}
 				class="vf-trigger"
@@ -230,7 +235,7 @@
 		</span>
 	{/if}
 
-	<span class="vf-menu" onfocusout={(event) => leaveMenu(event, periodMenu)}>
+	<span class="vf-menu" {@attach closeOnTabOut(() => periodMenu)}>
 		<Dropdown
 			bind:this={periodMenu}
 			bind:expanded={periodOpen}
@@ -296,7 +301,7 @@
 	</span>
 
 	{#if withUnit}
-		<span class="vf-menu" onfocusout={(event) => leaveMenu(event, unitMenu)}>
+		<span class="vf-menu" {@attach closeOnTabOut(() => unitMenu)}>
 			<Dropdown
 				bind:this={unitMenu}
 				class="vf-trigger"
