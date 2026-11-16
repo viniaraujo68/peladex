@@ -1,5 +1,5 @@
 <script>
-	import { CUSTOM_PRESET_ID, Dropdown, Listbox, buildRange } from '@viniaraujo68/plinth/components';
+	import { CUSTOM_PRESET_ID, Listbox, buildRange } from '@viniaraujo68/plinth/components';
 	import { tick, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import {
@@ -11,6 +11,7 @@
 	} from '$lib/dayType.js';
 	import { replaceParams } from '$lib/groupView.svelte.js';
 	import { t } from '$lib/i18n.svelte.js';
+	import FilterMenu from './FilterMenu.svelte';
 	import { DEFAULT_UNIT, parseUnit, unitLabel, unitOptions } from '$lib/metrics.js';
 	import {
 		periodLabel,
@@ -63,9 +64,9 @@
 		unitOptions(single ? SINGLE_GAME_UNITS : undefined).map((o) => ({ value: o.id, label: o.label }))
 	);
 
-	let dayMenu = $state(/** @type {Dropdown|undefined} */ (undefined));
-	let periodMenu = $state(/** @type {Dropdown|undefined} */ (undefined));
-	let unitMenu = $state(/** @type {Dropdown|undefined} */ (undefined));
+	let dayMenu = $state(/** @type {FilterMenu|undefined} */ (undefined));
+	let periodMenu = $state(/** @type {FilterMenu|undefined} */ (undefined));
+	let unitMenu = $state(/** @type {FilterMenu|undefined} */ (undefined));
 	let periodOpen = $state(false);
 	let fromField = $state(/** @type {HTMLInputElement|undefined} */ (undefined));
 
@@ -117,25 +118,6 @@
 		customTo = untrack(() => period.to);
 	});
 
-	/** @param {() => Dropdown|undefined} getMenu */
-	function closeOnTabOut(getMenu) {
-		/** @param {HTMLElement} node */
-		return (node) => {
-			/** @param {KeyboardEvent} event */
-			const onKeydown = (event) => {
-				if (event.key !== 'Tab') return;
-				setTimeout(() => {
-					const panel = node.querySelector('.vf-panel');
-					if (panel?.matches(':popover-open') && !panel.contains(document.activeElement)) {
-						getMenu()?.close();
-					}
-				});
-			};
-			node.addEventListener('keydown', onKeydown);
-			return () => node.removeEventListener('keydown', onKeydown);
-		};
-	}
-
 	/** @param {Option} option */
 	function pickDayType(option) {
 		dayMenu?.close();
@@ -183,146 +165,116 @@
 	}
 </script>
 
-{#snippet trigger(/** @type {string} */ value)}
-	<span class="vf-value">{value}</span>
-	<span class="vf-caret" aria-hidden="true">▾</span>
-{/snippet}
-
-{#snippet menuTitle(/** @type {string} */ id, /** @type {string} */ text)}
-	<p {id} class="vf-title">{text}</p>
-{/snippet}
-
 <div class="viewfilters" bind:offsetHeight={barHeight}>
 	{#if showDayType}
-		<span class="vf-menu" {@attach closeOnTabOut(() => dayMenu)}>
-			<Dropdown
-				bind:this={dayMenu}
-				class="vf-trigger"
-				aria-haspopup="listbox"
-				data-active={days.day_type !== defaultDayType || undefined}
-				aria-label={t('filters.menu', {
-					label: t('dayType.label'),
-					value: t(`dayType.${days.day_type}`)
-				})}
-				panelClass="vf-panel rounded-box border border-base-content/10 bg-base-100 p-2 shadow-lg"
-			>
-				{@render trigger(t(`dayType.${days.day_type}`))}
-				{#snippet content()}
-					{@render menuTitle(`${uid}-day`, t('dayType.label'))}
-					<Listbox
-						options={dayOptions}
-						value={days.day_type}
-						onpick={pickDayType}
-						autofocus
-						aria-labelledby={`${uid}-day`}
-					>
-						{#snippet option(/** @type {Option} */ row)}
-							<span class="vf-row">
-								<span>{row.label}</span>
-								<span class="vf-count">
-									{t('common.days', {
-										count: dayCounts[/** @type {import('$lib/types.js').DayType} */ (row.value)]
-									})}
-								</span>
+		<FilterMenu
+			bind:this={dayMenu}
+			title={t('dayType.label')}
+			value={t(`dayType.${days.day_type}`)}
+			active={days.day_type !== defaultDayType}
+		>
+			{#snippet children(/** @type {string} */ titleId)}
+				<Listbox
+					options={dayOptions}
+					value={days.day_type}
+					onpick={pickDayType}
+					autofocus
+					aria-labelledby={titleId}
+				>
+					{#snippet option(/** @type {Option} */ row)}
+						<span class="vf-row">
+							<span>{row.label}</span>
+							<span class="vf-count">
+								{t('common.days', {
+									count: dayCounts[/** @type {import('$lib/types.js').DayType} */ (row.value)]
+								})}
 							</span>
-							{#if row.value === 'all'}
-								<span class="vf-note">{t('dayType.hint.all')}</span>
-							{/if}
-						{/snippet}
-					</Listbox>
-				{/snippet}
-			</Dropdown>
-		</span>
+						</span>
+						{#if row.value === 'all'}
+							<span class="vf-note">{t('dayType.hint.all')}</span>
+						{/if}
+					{/snippet}
+				</Listbox>
+			{/snippet}
+		</FilterMenu>
 	{/if}
 
-	<span class="vf-menu" {@attach closeOnTabOut(() => periodMenu)}>
-		<Dropdown
-			bind:this={periodMenu}
-			bind:expanded={periodOpen}
-			class="vf-trigger"
-			aria-haspopup="listbox"
-			data-active={selection !== 'all' || undefined}
-			aria-label={t('filters.menu', { label: t('stats.period'), value: periodLabel(period, presets) })}
-			panelClass="vf-panel rounded-box border border-base-content/10 bg-base-100 p-2 shadow-lg"
-		>
-			{@render trigger(periodLabel(period, presets))}
-			{#snippet content()}
-				{@render menuTitle(`${uid}-period`, t('stats.period'))}
-				<Listbox
-					options={periodOptions}
-					value={custom ? CUSTOM_PRESET_ID : selection}
-					onpick={pickPeriod}
-					autofocus
-					aria-labelledby={`${uid}-period`}
-				/>
-				{#if showFields}
-					<div class="vf-fields">
-						<label class="vf-field">
-							<span>{t('filters.from')}</span>
-							<input
-								bind:this={fromField}
-								value={customFrom}
-								class="input input-sm"
-								class:input-error={invalidRange}
-								type="date"
-								max={customTo || undefined}
-								aria-invalid={invalidRange}
-								aria-describedby={invalidRange ? `${uid}-invalid` : undefined}
-								oninput={(event) => editCustom('from', event)}
-							/>
-						</label>
-						<label class="vf-field">
-							<span>{t('filters.to')}</span>
-							<input
-								value={customTo}
-								class="input input-sm"
-								class:input-error={invalidRange}
-								type="date"
-								min={customFrom || undefined}
-								aria-invalid={invalidRange}
-								aria-describedby={invalidRange ? `${uid}-invalid` : undefined}
-								oninput={(event) => editCustom('to', event)}
-							/>
-						</label>
-						{#if invalidRange}
-							<p
-								id={`${uid}-invalid`}
-								class="vf-error"
-								role="alert"
-								{@attach (node) => node.scrollIntoView({ block: 'nearest' })}
-							>
-								{t('filters.invalidRange')}
-							</p>
-						{/if}
-					</div>
-				{/if}
-			{/snippet}
-		</Dropdown>
-	</span>
+	<FilterMenu
+		bind:this={periodMenu}
+		bind:expanded={periodOpen}
+		title={t('stats.period')}
+		value={periodLabel(period, presets)}
+		active={selection !== 'all'}
+	>
+		{#snippet children(/** @type {string} */ titleId)}
+			<Listbox
+				options={periodOptions}
+				value={custom ? CUSTOM_PRESET_ID : selection}
+				onpick={pickPeriod}
+				autofocus
+				aria-labelledby={titleId}
+			/>
+			{#if showFields}
+				<div class="vf-fields">
+					<label class="vf-field">
+						<span>{t('filters.from')}</span>
+						<input
+							bind:this={fromField}
+							value={customFrom}
+							class="input input-sm"
+							class:input-error={invalidRange}
+							type="date"
+							max={customTo || undefined}
+							aria-invalid={invalidRange}
+							aria-describedby={invalidRange ? `${uid}-invalid` : undefined}
+							oninput={(event) => editCustom('from', event)}
+						/>
+					</label>
+					<label class="vf-field">
+						<span>{t('filters.to')}</span>
+						<input
+							value={customTo}
+							class="input input-sm"
+							class:input-error={invalidRange}
+							type="date"
+							min={customFrom || undefined}
+							aria-invalid={invalidRange}
+							aria-describedby={invalidRange ? `${uid}-invalid` : undefined}
+							oninput={(event) => editCustom('to', event)}
+						/>
+					</label>
+					{#if invalidRange}
+						<p
+							id={`${uid}-invalid`}
+							class="vf-error"
+							role="alert"
+							{@attach (node) => node.scrollIntoView({ block: 'nearest' })}
+						>
+							{t('filters.invalidRange')}
+						</p>
+					{/if}
+				</div>
+			{/if}
+		{/snippet}
+	</FilterMenu>
 
 	{#if withUnit}
-		<span class="vf-menu" {@attach closeOnTabOut(() => unitMenu)}>
-			<Dropdown
-				bind:this={unitMenu}
-				class="vf-trigger"
-				aria-haspopup="listbox"
-				data-active={unit !== DEFAULT_UNIT || undefined}
-				aria-label={t('filters.menu', { label: unitHeading, value: unitLabel(unit) })}
-				panelClass="vf-panel rounded-box border border-base-content/10 bg-base-100 p-2 shadow-lg"
-			>
-				{@render trigger(unitLabel(unit))}
-				{#snippet content()}
-					{@render menuTitle(`${uid}-unit`, unitHeading)}
-					<Listbox
-						options={unitChoices}
-						value={unit}
-						onpick={pickUnit}
-						autofocus
-						aria-labelledby={`${uid}-unit`}
-					/>
-				{/snippet}
-			</Dropdown>
-		</span>
+		<FilterMenu
+			bind:this={unitMenu}
+			title={unitHeading}
+			value={unitLabel(unit)}
+			active={unit !== DEFAULT_UNIT}
+		>
+			{#snippet children(/** @type {string} */ titleId)}
+				<Listbox
+					options={unitChoices}
+					value={unit}
+					onpick={pickUnit}
+					autofocus
+					aria-labelledby={titleId}
+				/>
+			{/snippet}
+		</FilterMenu>
 	{/if}
 </div>
 
@@ -343,69 +295,6 @@
 		padding-block: 6px;
 		border-bottom: 1px solid color-mix(in oklch, var(--color-base-content) 10%, transparent);
 		background-color: var(--color-base-100);
-	}
-	.viewfilters :global(.vf-trigger) {
-		display: inline-flex;
-		flex: none;
-		height: 36px;
-		align-items: center;
-		gap: 6px;
-		padding: 0 10px;
-		border: 1px solid color-mix(in oklch, var(--color-base-content) 16%, transparent);
-		border-radius: var(--radius-field);
-		background: var(--color-base-100);
-		color: var(--color-base-content);
-		font-size: 0.85rem;
-		font-weight: 500;
-		cursor: pointer;
-	}
-	.viewfilters :global(.vf-trigger:hover) {
-		border-color: color-mix(in oklch, var(--color-base-content) 32%, transparent);
-	}
-	.viewfilters :global(.vf-trigger:focus-visible) {
-		outline: 2px solid var(--color-primary);
-		outline-offset: 2px;
-	}
-	.viewfilters :global(.vf-trigger[data-active]) {
-		border-color: color-mix(in oklch, var(--color-primary) 45%, transparent);
-		background: color-mix(in oklch, var(--color-primary) 10%, var(--color-base-100));
-		color: var(--ink-primary);
-	}
-	.vf-menu {
-		display: contents;
-	}
-	.vf-value {
-		white-space: nowrap;
-	}
-	.vf-caret {
-		flex: none;
-		font-size: 0.7em;
-		opacity: 0.6;
-	}
-	:global(div.vf-panel[popover]) {
-		position-try: most-height top;
-	}
-	:global(.vf-panel [role='listbox']) {
-		max-height: none;
-	}
-	:global(.vf-panel [role='option']) {
-		min-height: 2.625rem;
-	}
-	:global(.vf-panel) {
-		width: min(18rem, calc(100vw - 1rem));
-		max-height: calc(100% - 0.5rem);
-		margin-block: 0.25rem;
-		overflow-y: auto;
-		overscroll-behavior: contain;
-	}
-	.vf-title {
-		padding: 2px 12px 0;
-		line-height: 1.4;
-		color: var(--ink-muted);
-		font-size: 0.72rem;
-		font-weight: 600;
-		letter-spacing: 0.04em;
-		text-transform: uppercase;
 	}
 	.vf-row {
 		display: flex;
