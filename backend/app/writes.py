@@ -65,6 +65,10 @@ def validate_payload(db: DBSession, group_id: int, body: schemas.MatchdayCreate)
             if goal.player_id not in seen:
                 raise api_error(status.HTTP_400_BAD_REQUEST, "scorer_not_playing",
                                 "Um artilheiro não está escalado neste dia")
+            if goal.own_goal and seen[goal.player_id] not in (match.home_team_index,
+                                                              match.away_team_index):
+                raise api_error(status.HTTP_400_BAD_REQUEST, "own_goal_off_match",
+                                "Um gol contra é de alguém que não joga essa partida")
             if goal.assist_player_id is None:
                 continue
             if goal.own_goal:

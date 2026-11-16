@@ -516,6 +516,7 @@ export default {
 	'apiError.same_team_twice': 'Um time não pode jogar contra ele mesmo.',
 	'apiError.unknown_team': 'O jogo aponta para um time que não existe neste dia.',
 	'apiError.scorer_not_playing': 'Um artilheiro não está escalado neste dia.',
+	'apiError.own_goal_off_match': 'Um gol contra é de alguém que não joga essa partida.',
 	'apiError.own_goal_assist': 'Gol contra não pode ter assistência.',
 	'apiError.self_assist': 'Um jogador não pode dar assistência para si mesmo.',
 	'apiError.assist_other_team': 'A assistência tem que ser de alguém do mesmo time.',
@@ -539,6 +540,7 @@ export default {
 	'day.goalOf': 'Gol de {name}',
 	'day.markOwnGoal': 'Gol contra',
 	'day.removeGoal': 'Remover gol',
+	'day.goalOffMatch': '{name} não joga mais neste jogo. Tire o gol ou devolva o jogador ao time.',
 	'day.tapToEdit': 'Toque num gol para trocar a assistência ou marcar gol contra.',
 	'day.totalAssists': {
 		one: '{count} assistência',

@@ -129,6 +129,30 @@ def test_a_scorer_must_be_playing_that_day(api, group):
     assert r.json()["detail"]["code"] == "scorer_not_playing"
 
 
+def test_an_own_goal_by_someone_off_the_match_is_refused_on_create_and_update(api, group):
+    a, b, c = api.player(group), api.player(group), api.player(group)
+    lineup = teams(("BRANCO", [a]), ("AZUL", [b]), ("VERDE", [c]))
+    body = {"date": "2026-09-16", "teams": lineup,
+            "matches": one_match(1, 0, [{"player_id": c, "own_goal": True}])}
+    created = api.post(f"/api/groups/{group}/matchdays", json=body)
+    assert created.status_code == 400
+    assert created.json()["detail"]["code"] == "own_goal_off_match"
+
+    day = api.matchday(group, "2026-09-16", lineup, one_match(1, 0, [{"player_id": a}]))
+    updated = api.put(f"/api/groups/{group}/matchdays/{day['id']}", json=body)
+    assert updated.status_code == 400
+    assert updated.json()["detail"]["code"] == "own_goal_off_match"
+
+
+def test_a_regular_goal_by_someone_off_the_match_is_still_accepted(api, group):
+    a, b, c = api.player(group), api.player(group), api.player(group)
+    r = api.post(f"/api/groups/{group}/matchdays", json={
+        "date": "2026-09-16", "teams": teams(("BRANCO", [a]), ("AZUL", [b]), ("VERDE", [c])),
+        "matches": one_match(1, 0, [{"player_id": c}]),
+    })
+    assert r.status_code == 201, r.text
+
+
 def test_a_player_from_another_group_is_rejected(api, other_api, group):
     stranger = other_api.player(other_api.group())
     r = api.post(f"/api/groups/{group}/matchdays", json={
