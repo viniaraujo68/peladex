@@ -31,6 +31,7 @@
 	/** @typedef {import('@viniaraujo68/plinth/components').SelectOption} Option */
 
 	const uid = $props.id();
+	const REANCHOR_MS = 60_000;
 
 	const params = $derived(page.url.searchParams);
 	const period = $derived(periodParam(params));
@@ -72,6 +73,32 @@
 
 	const showFields = $derived(custom || selection === CUSTOM_PRESET_ID);
 	const invalidRange = $derived(customFrom !== '' && customTo !== '' && customFrom > customTo);
+
+	const periodKey = $derived(`${period.from}|${period.to}`);
+	let anchored = $state(/** @type {string|null} */ (null));
+
+	$effect(() => {
+		void periodKey;
+		anchored = untrack(() => {
+			const current = periodSelection(period, presets);
+			return current === CUSTOM_PRESET_ID ? null : current;
+		});
+	});
+
+	$effect(() => {
+		const reanchor = () => {
+			const preset = presets.find((p) => p.id === anchored);
+			if (!preset || document.hidden) return;
+			const range = buildRange(preset, Date.now(), 'date');
+			if (range.from !== period.from || range.to !== period.to) replaceParams(periodUpdates(range));
+		};
+		const timer = setInterval(reanchor, REANCHOR_MS);
+		document.addEventListener('visibilitychange', reanchor);
+		return () => {
+			clearInterval(timer);
+			document.removeEventListener('visibilitychange', reanchor);
+		};
+	});
 
 	$effect(() => {
 		if (!periodOpen) return;
