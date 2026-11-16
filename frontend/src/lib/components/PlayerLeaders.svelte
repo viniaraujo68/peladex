@@ -17,6 +17,7 @@
 		variantOptions
 	} from '$lib/metrics.js';
 	import { getTracking } from '$lib/tracking.svelte.js';
+	import BoardDeck from './BoardDeck.svelte';
 	import FocusBar from './FocusBar.svelte';
 	import RankMove from './RankMove.svelte';
 
@@ -208,54 +209,51 @@
 		</section>
 	</div>
 {:else}
-	<div class="wrap">
-		{#if hasUnitMetric}{@render unitBar()}{/if}
-		<div class="board">
-			{#each boards as board (board.metric.id)}
-				<section class="card leader bg-base-100 p-4">
-					<div class="lhead">
-						<h3 class="ltitle">{metricTitle(board.metric, unit)}</h3>
-						{#if board.group}
-							{@const group = board.group}
-							<SegmentedControl
-								size="sm"
-								options={variantOptions(group)}
-								value={variants[group.id]}
-								label={t(`metric.${group.id}`)}
-								onchange={(id) => (variants[group.id] = /** @type {MetricId} */ (id))}
-							/>
-						{/if}
-					</div>
-					{#if board.shown.length === 0}
-						<p class="lempty">{t('leaders.empty')}</p>
-					{:else}
-						<ol class="list">
-							{#each board.shown as entry (entry.row.player_id)}
-								<li class="lrow compact">
-									<span class="rank" data-top={entry.rank !== null && entry.rank <= 3}>
-										{entry.rank}
-									</span>
-									<span class="lname">
-										<a class="link-hover" href={playerHref(entry.row.player_id)}>{entry.row.name}</a>
-										{#if hasPrevious}<RankMove rank={entry.rank} previous={entry.previous} />{/if}
-									</span>
-									<span class="lvalue">
-										{formatMetric(metricValue(entry.row, board.metric, unit), board.metric, unit)}
-									</span>
-								</li>
-							{/each}
-						</ol>
-						{#if board.tiedOut > 0}
-							<p class="tied">{t('leaders.tiedOut', { count: board.tiedOut })}</p>
-						{/if}
+	<BoardDeck count={boards.length} label={t('leaders.title')} head={hasUnitMetric ? unitBar : undefined}>
+		{#each boards as board (board.metric.id)}
+			<section class="card leader bg-base-100 p-4">
+				<div class="lhead">
+					<h3 class="ltitle">{metricTitle(board.metric, unit)}</h3>
+					{#if board.group}
+						{@const group = board.group}
+						<SegmentedControl
+							size="sm"
+							options={variantOptions(group)}
+							value={variants[group.id]}
+							label={t(`metric.${group.id}`)}
+							onchange={(id) => (variants[group.id] = /** @type {MetricId} */ (id))}
+						/>
 					{/if}
-					<button type="button" class="btn btn-sm btn-ghost more" onclick={() => openFocus(board.metric.id)}>
-						{t('leaders.seeAll')}
-					</button>
-				</section>
-			{/each}
-		</div>
-	</div>
+				</div>
+				{#if board.shown.length === 0}
+					<p class="lempty">{t('leaders.empty')}</p>
+				{:else}
+					<ol class="list">
+						{#each board.shown as entry (entry.row.player_id)}
+							<li class="lrow compact">
+								<span class="rank" data-top={entry.rank !== null && entry.rank <= 3}>
+									{entry.rank}
+								</span>
+								<span class="lname">
+									<a class="link-hover" href={playerHref(entry.row.player_id)}>{entry.row.name}</a>
+									{#if hasPrevious}<RankMove rank={entry.rank} previous={entry.previous} />{/if}
+								</span>
+								<span class="lvalue">
+									{formatMetric(metricValue(entry.row, board.metric, unit), board.metric, unit)}
+								</span>
+							</li>
+						{/each}
+					</ol>
+					{#if board.tiedOut > 0}
+						<p class="tied">{t('leaders.tiedOut', { count: board.tiedOut })}</p>
+					{/if}
+				{/if}
+				<button type="button" class="btn btn-sm btn-ghost more" onclick={() => openFocus(board.metric.id)}>
+					{t('leaders.seeAll')}
+				</button>
+			</section>
+		{/each}
+	</BoardDeck>
 {/if}
 
 <style>
@@ -263,11 +261,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: 14px;
-	}
-	.board {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-		gap: 12px;
 	}
 	.leader {
 		display: flex;
@@ -353,6 +346,18 @@
 	.more {
 		align-self: flex-start;
 		margin-top: auto;
+	}
+	@media (min-width: 1000px) {
+		.leader {
+			padding: 12px;
+		}
+		.lrow.compact {
+			grid-template-columns: 1.5em minmax(0, 1fr) auto;
+			gap: 6px;
+		}
+		.compact .lvalue {
+			min-width: 0;
+		}
 	}
 	@media (max-width: 560px) {
 		.lrow {

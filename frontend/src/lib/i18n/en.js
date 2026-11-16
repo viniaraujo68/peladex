@@ -672,6 +672,7 @@ export default {
 	'unit.short.match': 'match',
 	'unit.short.day': 'day',
 	'leaders.back': '← All leaders',
+	'leaders.title': 'Leaders',
 	'leaders.fewDays': {
 		one: 'Too few matches — under {count} day',
 		other: 'Too few matches — under {count} days'
