@@ -7,11 +7,7 @@
 	import { revealActiveTab } from '$lib/scroll.js';
 	import { t } from '$lib/i18n.svelte.js';
 	import { setGroupTracking } from '$lib/tracking.svelte.js';
-	import GroupStats from '$lib/components/GroupStats.svelte';
-	import CombosTab from '$lib/components/CombosTab.svelte';
-	import PlayersTab from '$lib/components/PlayersTab.svelte';
-	import RankingTab from '$lib/components/RankingTab.svelte';
-	import TimelineCharts from '$lib/components/TimelineCharts.svelte';
+	import GroupAnalysisPanel from '$lib/components/GroupAnalysisPanel.svelte';
 	import MatchdaysList from '$lib/components/MatchdaysList.svelte';
 	import { Tabs } from '@viniaraujo68/plinth/components';
 	import PublicGroupHeader from '$lib/components/PublicGroupHeader.svelte';
@@ -155,28 +151,7 @@
 		aria-labelledby={`ptab-${view.tab}`}
 		bind:this={view.panel}
 	>
-		{#if view.tab === 'ranking'}
-			<RankingTab stats={group.stats} {view} {playerHref} />
-		{:else if view.tab === 'players'}
-			<PlayersTab stats={group.stats} evolution={group.evolution} {view} {playerHref} />
-		{:else if view.tab === 'combos'}
-			<CombosTab
-				root={base}
-				access={tokenQuery}
-				ranking={group.stats.ranking}
-				{players}
-				{period}
-				{dayType}
-				{playerHref}
-			/>
-		{:else if view.tab === 'stats'}
-			<div class="flex flex-col gap-4">
-				<GroupStats stats={group.stats} />
-				{#if timeline}
-					<TimelineCharts {timeline} />
-				{/if}
-			</div>
-		{:else if view.tab === 'matchdays'}
+		{#if view.tab === 'matchdays'}
 			<MatchdaysList
 				matchdays={group.matchdays}
 				{period}
@@ -186,6 +161,19 @@
 				photoUrl={(playerId, version) => publicPhotoUrl(slug, playerId, version, token)}
 				groupName={group.name}
 				shareLink={`${shareUrl}${token ? `?t=${encodeURIComponent(token)}` : ''}`}
+			/>
+		{:else}
+			<GroupAnalysisPanel
+				{view}
+				stats={group.stats}
+				evolution={group.evolution}
+				{timeline}
+				comboRoot={base}
+				comboAccess={tokenQuery}
+				{players}
+				{period}
+				{dayType}
+				{playerHref}
 			/>
 		{/if}
 	</div>
