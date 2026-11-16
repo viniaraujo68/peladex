@@ -9,6 +9,15 @@
 	import { i18n, localeTag, t, teamName } from '$lib/i18n.svelte.js';
 	import { nextMatch } from '$lib/rotation.js';
 	import { explicitTeamColor } from '$lib/teamColor.js';
+	import {
+		clampScore,
+		creditedSide,
+		goalTally,
+		moveGoalCredit,
+		scoreOf,
+		setScore,
+		shiftScore
+	} from '$lib/matchDraft.js';
 	import { createFormDraft, draftDate, draftKey } from '$lib/formDraft.svelte.js';
 	import GoalMark from './GoalMark.svelte';
 	import Icon from './Icon.svelte';
@@ -75,8 +84,8 @@
 	const yesterday = $derived(ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)));
 
 	/** @typedef {{ key: number, name: string, color: string, playerIds: number[] }} TeamDraft */
-	/** @typedef {{ playerId: number, ownGoal: boolean, assistId: number|null }} GoalDraft */
-	/** @typedef {{ home: number, away: number, homeScore: number, awayScore: number, goals: GoalDraft[] }} MatchDraft */
+	/** @typedef {import('$lib/matchDraft.js').GoalDraft} GoalDraft */
+	/** @typedef {import('$lib/matchDraft.js').MatchDraft} MatchDraft */
 
 	let teamKeys = 0;
 	const nextTeamKey = () => ++teamKeys;
@@ -172,6 +181,8 @@
 		});
 		return map;
 	});
+	/** @param {number} playerId */
+	const teamOf = (playerId) => assigned.get(playerId);
 
 	const rosterPlayers = $derived(players.filter((p) => p.active || assigned.has(p.id)));
 	const playingIds = $derived([...assigned.keys()]);
@@ -348,8 +359,8 @@
 	/** @param {number} matchIndex @param {'home'|'away'} side @param {number} delta */
 	function bumpScore(matchIndex, side, delta) {
 		const match = matches[matchIndex];
-		if (delta < 0 && goalTally(match)[side] >= scoreOf(match, side)) {
-			const last = match.goals.findLastIndex((goal) => creditedSide(match, goal) === side);
+		if (delta < 0 && goalTally(match, teamOf)[side] >= scoreOf(match, side)) {
+			const last = match.goals.findLastIndex((goal) => creditedSide(match, goal, teamOf) === side);
 			if (last !== -1) {
 				removeGoal(matchIndex, last);
 				return;
@@ -358,46 +369,10 @@
 		shiftScore(match, side, delta);
 	}
 
-	/** @param {MatchDraft} match @param {GoalDraft} goal */
-	function creditedSide(match, goal) {
-		const team = assigned.get(goal.playerId);
-		if (team === match.home) return goal.ownGoal ? 'away' : 'home';
-		if (team === match.away) return goal.ownGoal ? 'home' : 'away';
-		return null;
-	}
-
-	/** @param {MatchDraft} match @param {'home'|'away'|null} side @param {number} delta */
-	function shiftScore(match, side, delta) {
-		if (side) setScore(match, side, scoreOf(match, side) + delta);
-	}
-
-	/** @param {number} score */
-	function clampScore(score) {
-		return Number.isFinite(score) ? Math.max(0, Math.min(99, Math.trunc(score))) : 0;
-	}
-
-	/** @param {MatchDraft} match @param {'home'|'away'} side @param {number} score */
-	function setScore(match, side, score) {
-		if (side === 'home') match.homeScore = clampScore(score);
-		else match.awayScore = clampScore(score);
-	}
-
 	/** @param {MatchDraft} match @param {'home'|'away'} side @param {HTMLInputElement} input @param {boolean} commit */
 	function typeScore(match, side, input, commit) {
 		if (input.value !== '') setScore(match, side, Number(input.value));
 		if (commit) input.value = String(scoreOf(match, side));
-	}
-
-	/** @param {MatchDraft} match @param {'home'|'away'} side */
-	function scoreOf(match, side) {
-		return side === 'home' ? match.homeScore : match.awayScore;
-	}
-
-	/** @param {MatchDraft} match @param {'home'|'away'|null} from @param {'home'|'away'|null} to */
-	function moveGoalCredit(match, from, to) {
-		const tally = goalTally(match);
-		if (from && tally[from] === scoreOf(match, from)) shiftScore(match, from, -1);
-		if (to && tally[to] >= scoreOf(match, to)) shiftScore(match, to, 1);
 	}
 
 	/** @param {number} matchIndex @param {number} playerId */
@@ -405,9 +380,9 @@
 		const match = matches[matchIndex];
 		/** @type {GoalDraft} */
 		const goal = { playerId, ownGoal: false, assistId: null };
-		const side = creditedSide(match, goal);
+		const side = creditedSide(match, goal, teamOf);
 		if (side === null) return;
-		moveGoalCredit(match, null, side);
+		moveGoalCredit(match, null, side, teamOf);
 		match.goals = [...match.goals, goal];
 		editingGoal = trackAssists ? { match: matchIndex, goal: match.goals.length - 1 } : null;
 	}
@@ -415,7 +390,7 @@
 	/** @param {number} matchIndex @param {number} goalIndex */
 	function removeGoal(matchIndex, goalIndex) {
 		const match = matches[matchIndex];
-		moveGoalCredit(match, creditedSide(match, match.goals[goalIndex]), null);
+		moveGoalCredit(match, creditedSide(match, match.goals[goalIndex], teamOf), null, teamOf);
 		match.goals = match.goals.filter((_, i) => i !== goalIndex);
 		editingGoal = null;
 	}
@@ -424,8 +399,8 @@
 	function toggleOwnGoal(matchIndex, goalIndex) {
 		const match = matches[matchIndex];
 		const goal = match.goals[goalIndex];
-		const from = creditedSide(match, goal);
-		if (from) moveGoalCredit(match, from, from === 'home' ? 'away' : 'home');
+		const from = creditedSide(match, goal, teamOf);
+		if (from) moveGoalCredit(match, from, from === 'home' ? 'away' : 'home', teamOf);
 		goal.ownGoal = !goal.ownGoal;
 		if (goal.ownGoal) goal.assistId = null;
 	}
@@ -456,26 +431,9 @@
 	}
 
 	/** @param {MatchDraft} match */
-	function goalTally(match) {
-		let home = 0;
-		let away = 0;
-		for (const goal of match.goals) {
-			const team = assigned.get(goal.playerId);
-			if (team === match.home) {
-				if (goal.ownGoal) away++;
-				else home++;
-			} else if (team === match.away) {
-				if (goal.ownGoal) home++;
-				else away++;
-			}
-		}
-		return { home, away };
-	}
-
-	/** @param {MatchDraft} match */
 	function mismatched(match) {
 		if (!trackScorers) return false;
-		const tally = goalTally(match);
+		const tally = goalTally(match, teamOf);
 		return tally.home !== match.homeScore || tally.away !== match.awayScore;
 	}
 
@@ -697,6 +655,32 @@
 </script>
 
 <svelte:window onpagehide={onPageHide} onfocus={refreshNow} />
+
+{#snippet scoreStepper(
+	/** @type {number} */ index,
+	/** @type {MatchDraft} */ match,
+	/** @type {'home'|'away'} */ side
+)}
+	<div class="stepper {side}-score">
+		<button type="button" class="stepbtn" aria-label="-" onclick={() => bumpScore(index, side, -1)}
+			>−</button
+		>
+		<input
+			class="scoreinput"
+			type="number"
+			min="0"
+			max="99"
+			inputmode="numeric"
+			value={scoreOf(match, side)}
+			oninput={(event) => typeScore(match, side, event.currentTarget, false)}
+			onchange={(event) => typeScore(match, side, event.currentTarget, true)}
+			aria-label={t(side === 'home' ? 'standings.goalsFor' : 'standings.goalsAgainst')}
+		/>
+		<button type="button" class="stepbtn" aria-label="+" onclick={() => bumpScore(index, side, 1)}
+			>+</button
+		>
+	</div>
+{/snippet}
 <svelte:document onvisibilitychange={onVisibilityChange} />
 
 <form class="sheet" onsubmit={submit}>
@@ -989,59 +973,11 @@
 							{/each}
 						</select>
 
-						<div class="stepper home-score">
-							<button
-								type="button"
-								class="stepbtn"
-								aria-label="-"
-								onclick={() => bumpScore(index, 'home', -1)}>−</button
-							>
-							<input
-								class="scoreinput"
-								type="number"
-								min="0"
-								max="99"
-								inputmode="numeric"
-								value={match.homeScore}
-								oninput={(event) => typeScore(match, 'home', event.currentTarget, false)}
-								onchange={(event) => typeScore(match, 'home', event.currentTarget, true)}
-								aria-label={t('standings.goalsFor')}
-							/>
-							<button
-								type="button"
-								class="stepbtn"
-								aria-label="+"
-								onclick={() => bumpScore(index, 'home', 1)}>+</button
-							>
-						</div>
+						{@render scoreStepper(index, match, 'home')}
 
 						<span class="xsep">x</span>
 
-						<div class="stepper away-score">
-							<button
-								type="button"
-								class="stepbtn"
-								aria-label="-"
-								onclick={() => bumpScore(index, 'away', -1)}>−</button
-							>
-							<input
-								class="scoreinput"
-								type="number"
-								min="0"
-								max="99"
-								inputmode="numeric"
-								value={match.awayScore}
-								oninput={(event) => typeScore(match, 'away', event.currentTarget, false)}
-								onchange={(event) => typeScore(match, 'away', event.currentTarget, true)}
-								aria-label={t('standings.goalsAgainst')}
-							/>
-							<button
-								type="button"
-								class="stepbtn"
-								aria-label="+"
-								onclick={() => bumpScore(index, 'away', 1)}>+</button
-							>
-						</div>
+						{@render scoreStepper(index, match, 'away')}
 
 						<select class="select select-sm tsel away-team" bind:value={match.away}>
 							{#each teams as _team, i (i)}
@@ -1096,10 +1032,10 @@
 												</button>
 											{/each}
 										</div>
-										{#if match.goals.some((goal) => creditedSide(match, goal) === side)}
+										{#if match.goals.some((goal) => creditedSide(match, goal, teamOf) === side)}
 											<div class="sidegoals">
 												{#each match.goals as goal, goalIndex (goalIndex)}
-													{#if creditedSide(match, goal) === side}
+													{#if creditedSide(match, goal, teamOf) === side}
 														{@render goalTag(goal, goalIndex)}
 													{/if}
 												{/each}
@@ -1109,10 +1045,10 @@
 								{/each}
 							</div>
 						{/if}
-						{#if match.goals.some((goal) => creditedSide(match, goal) === null)}
+						{#if match.goals.some((goal) => creditedSide(match, goal, teamOf) === null)}
 							<div class="goallist">
 								{#each match.goals as goal, goalIndex (goalIndex)}
-									{#if creditedSide(match, goal) === null}
+									{#if creditedSide(match, goal, teamOf) === null}
 										<p class="flex w-full items-start gap-2 text-xs text-[var(--ink-warning)]">
 											<Icon name="warning" class="size-4 shrink-0" />
 											<span>
