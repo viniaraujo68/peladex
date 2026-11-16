@@ -555,6 +555,9 @@
 	.ranking :global(.table) {
 		--table-ink-muted: var(--ink-muted);
 	}
+	.ranking :global(.plinth-table-filters) {
+		flex-basis: 0;
+	}
 	.rank {
 		display: inline-grid;
 		place-items: center;
