@@ -115,6 +115,14 @@
 	const activeFilterCount = $derived(
 		(venueFilter !== '' ? 1 : 0) + selectedPlayers.size
 	);
+	const activeSummary = $derived(
+		[
+			venues.find((v) => String(v.id) === venueFilter)?.name,
+			...players.filter((p) => selectedPlayers.has(p.id)).map((p) => p.name)
+		]
+			.filter(Boolean)
+			.join(', ')
+	);
 
 	const PAGE = 15;
 	let shown = $state(PAGE);
@@ -158,7 +166,7 @@
 	</div>
 {:else}
 	<div class="matchday-list">
-		<div class="card filters bg-base-100 p-4">
+		<div class="card filters bg-base-100 px-4 py-2">
 			<button
 				type="button"
 				class="fsummary"
@@ -167,6 +175,7 @@
 				onclick={() => (filtersOpen = !filtersOpen)}
 			>
 				<span class="fs-label">{t('filters.title')}</span>
+				<span class="fs-active">{activeSummary}</span>
 				{#if activeFilterCount > 0}
 					<span class="badge badge-soft badge-primary flex-none">{activeFilterCount}</span>
 				{/if}
@@ -280,7 +289,7 @@
 		margin-inline: auto;
 	}
 	.fsummary {
-		display: none;
+		display: flex;
 		align-items: center;
 		gap: 8px;
 		width: 100%;
@@ -292,10 +301,19 @@
 		cursor: pointer;
 	}
 	.fs-label {
-		flex: 1;
-		text-align: left;
+		flex: none;
 		font-weight: 600;
 		font-size: 0.86rem;
+	}
+	.fs-active {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-align: left;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		color: var(--ink-muted);
+		font-size: 0.82rem;
 	}
 	.fs-caret {
 		display: inline-flex;
@@ -305,9 +323,13 @@
 		transform: rotate(180deg);
 	}
 	.fbody {
-		display: flex;
+		display: none;
 		flex-direction: column;
 		gap: 12px;
+	}
+	.fbody.open {
+		display: flex;
+		margin-block: 6px 8px;
 	}
 	.ftop {
 		display: grid;
@@ -364,17 +386,5 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 8px;
-	}
-	@media (max-width: 640px) {
-		.fsummary {
-			display: flex;
-		}
-		.fbody {
-			display: none;
-		}
-		.fbody.open {
-			display: flex;
-			margin-top: 10px;
-		}
 	}
 </style>
