@@ -134,7 +134,7 @@
 	{#if hasViewFilters(view.tab)}
 		<ViewFilters
 			days={group.stats.days}
-			unit={hasUnitFilter(view.tab, group.track_scorers)}
+			unit={hasUnitFilter(view.tab, group.track_scorers, view.focus)}
 			unitTitle={unitFilterTitle(view.tab, group.track_scorers && group.track_assists)}
 		/>
 	{/if}
