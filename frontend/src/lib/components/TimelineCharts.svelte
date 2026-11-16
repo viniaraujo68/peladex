@@ -163,9 +163,12 @@
 
 <style>
 	.timeline {
-		display: flex;
-		flex-direction: column;
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(560px, 100%), 1fr));
 		gap: 16px;
+	}
+	.timeline > section {
+		min-width: 0;
 	}
 	.charthead {
 		display: flex;
