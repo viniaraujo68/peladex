@@ -7,17 +7,18 @@
 	 *   name: string,
 	 *   age?: number|null,
 	 *   positions?: string[],
-	 *   photoUrl?: string|null
+	 *   photoUrl?: string|null,
+	 *   titled?: boolean
 	 * }}
 	 */
-	let { name, age = null, positions = [], photoUrl = null } = $props();
+	let { name, age = null, positions = [], photoUrl = null, titled = true } = $props();
 
 </script>
 
 <div class="player-card">
 	<Avatar {name} src={photoUrl} size="3.5rem" />
 	<div class="flex min-w-0 flex-col gap-0.5">
-		<h1 class="text-2xl font-semibold tracking-tight">{name}</h1>
+		{#if titled}<h1 class="text-2xl font-semibold tracking-tight">{name}</h1>{/if}
 		{#if age !== null}
 			<p class="age">{t('player.age', { count: age })}</p>
 		{/if}

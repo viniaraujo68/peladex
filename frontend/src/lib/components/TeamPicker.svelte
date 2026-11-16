@@ -91,7 +91,7 @@
 
 <script>
 	import { onMount, tick } from 'svelte';
-	import { Avatar, Modal, SegmentedControl } from '@viniaraujo68/plinth/components';
+	import { Modal, SegmentedControl } from '@viniaraujo68/plinth/components';
 	import { dayTypeOptions, hasBothDayTypes } from '$lib/dayType.js';
 	import { confirm } from '@viniaraujo68/plinth/confirm';
 	import { localeTag, t } from '$lib/i18n.svelte.js';
@@ -105,12 +105,13 @@
 		unitValue
 	} from '$lib/metrics.js';
 	import { ownerPhotoUrl } from '$lib/photo.js';
+	import { LINES } from '$lib/positions.js';
 	import FormDots from './FormDots.svelte';
 	import Icon from './Icon.svelte';
+	import PlayerCard from './PlayerCard.svelte';
 	import PlayerChipPicker from './PlayerChipPicker.svelte';
 	import TeamCrest from './TeamCrest.svelte';
 
-	const LINES = ['goalkeeper', 'defense', 'midfield', 'attack'];
 
 	/**
 	 * @type {{
@@ -696,25 +697,13 @@
 >
 	{#if cardPlayer}
 		<div class="pcard">
-			<div class="chead">
-				<Avatar
-					name={cardPlayer.name}
-					src={ownerPhotoUrl(groupId, cardPlayer.id, cardPlayer.photo_version)}
-					size="3.5rem"
-				/>
-				<div class="flex min-w-0 flex-col gap-1">
-					{#if cardPlayer.age !== null}
-						<span class="cage">{t('player.age', { count: cardPlayer.age })}</span>
-					{/if}
-					{#if cardPlayer.positions.length}
-						<div class="flex flex-wrap gap-1.5">
-							{#each cardPlayer.positions as code (code)}
-								<span class="badge badge-soft badge-sm">{t(`position.${code}`)}</span>
-							{/each}
-						</div>
-					{/if}
-				</div>
-			</div>
+			<PlayerCard
+				name={cardPlayer.name}
+				age={cardPlayer.age}
+				positions={cardPlayer.positions}
+				photoUrl={ownerPhotoUrl(groupId, cardPlayer.id, cardPlayer.photo_version)}
+				titled={false}
+			/>
 			<dl class="cstats">
 				<div>
 					<dt>{t('metric.win_rate')}</dt>
@@ -1004,15 +993,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: 14px;
-	}
-	.chead {
-		display: flex;
-		align-items: center;
-		gap: 14px;
-	}
-	.cage {
-		font-size: 0.86rem;
-		color: var(--ink-muted);
 	}
 	.cstats {
 		display: grid;

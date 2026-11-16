@@ -4,6 +4,7 @@
 	import { del, patch, put, errorMessage } from '$lib/http.js';
 	import { t } from '$lib/i18n.svelte.js';
 	import { ownerPhotoUrl, shrinkPhoto } from '$lib/photo.js';
+	import { FIELD_ROWS, positionSide } from '$lib/positions.js';
 	import PitchField from './PitchField.svelte';
 
 	/**
@@ -23,16 +24,11 @@
 	let photoBusy = $state(false);
 	let error = $state('');
 
-	const FIELD_LINES = ['attack', 'midfield', 'defense', 'goalkeeper'];
-
 	const field = $derived(
-		FIELD_LINES.flatMap((line) =>
+		FIELD_ROWS.flatMap((line) =>
 			positions.filter((position) => position.line === line).map((position) => position.code)
 		)
 	);
-
-	/** @param {string} code */
-	const fieldColumn = (code) => (code.startsWith('left_') ? 1 : code.startsWith('right_') ? 3 : 2);
 
 	const photoUrl = $derived(player ? ownerPhotoUrl(groupId, player.id, player.photo_version) : null);
 
@@ -173,7 +169,7 @@
 							class="spot"
 							class:on={rank > 0}
 							aria-pressed={rank > 0}
-							style:grid-column={fieldColumn(code)}
+							style:grid-column={positionSide(code) + 1}
 							onclick={() => toggle(code)}
 						>
 							<span class="dot">{rank > 0 ? rank : ''}</span>
