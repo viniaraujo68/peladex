@@ -88,45 +88,47 @@
 	</title>
 </svelte:head>
 
-<div class="head mb-5">
-	<a
-		href={`/groups/${groupId}`}
-		class="mb-2 inline-block text-sm text-base-content/80 hover:text-base-content"
-	>
-		{t('day.backToGroup')}
-	</a>
-	<h1 class="text-2xl font-semibold tracking-tight">
-		{editing ? t('day.edit') : t('day.new')}
-	</h1>
-	{#if group}<p class="mt-1 text-base-content/80">{group.name}</p>{/if}
-</div>
-
-{#if loading}
-	<div class="flex flex-col gap-4" role="status">
-		<span class="sr-only">{t('common.loading')}</span>
-		{#each [0, 1, 2] as i (i)}
-			<div class="card flex flex-col gap-3 bg-base-100 p-5">
-				<Skeleton class="h-3 w-[120px]" />
-				<Skeleton class="h-10 w-full" />
-				<Skeleton class="h-10 w-3/4" />
-			</div>
-		{/each}
+<div class="mx-auto max-w-[1040px]">
+	<div class="head mb-5">
+		<a
+			href={`/groups/${groupId}`}
+			class="mb-2 inline-block text-sm text-base-content/80 hover:text-base-content"
+		>
+			{t('day.backToGroup')}
+		</a>
+		<h1 class="text-2xl font-semibold tracking-tight">
+			{editing ? t('day.edit') : t('day.new')}
+		</h1>
+		{#if group}<p class="mt-1 text-base-content/80">{group.name}</p>{/if}
 	</div>
-{:else if error}
-	<div class="alert alert-soft alert-error">{error}</div>
-	<a href={`/groups/${groupId}`} class="btn mt-4">{t('day.backToGroup')}</a>
-{:else}
-	<MatchdayForm
-		{groupId}
-		catalogs={{ players, venues }}
-		{matchday}
-		{lastMatchday}
-		{editing}
-		{saving}
-		trackScorers={group?.track_scorers ?? true}
-		trackAssists={group?.track_assists ?? false}
-		defaultVenueId={group?.default_venue_id ?? null}
-		onsubmit={submit}
-		oncancel={cancel}
-	/>
-{/if}
+
+	{#if loading}
+		<div class="flex flex-col gap-4" role="status">
+			<span class="sr-only">{t('common.loading')}</span>
+			{#each [0, 1, 2] as i (i)}
+				<div class="card flex flex-col gap-3 bg-base-100 p-5">
+					<Skeleton class="h-3 w-[120px]" />
+					<Skeleton class="h-10 w-full" />
+					<Skeleton class="h-10 w-3/4" />
+				</div>
+			{/each}
+		</div>
+	{:else if error}
+		<div class="alert alert-soft alert-error">{error}</div>
+		<a href={`/groups/${groupId}`} class="btn mt-4">{t('day.backToGroup')}</a>
+	{:else}
+		<MatchdayForm
+			{groupId}
+			catalogs={{ players, venues }}
+			{matchday}
+			{lastMatchday}
+			{editing}
+			{saving}
+			trackScorers={group?.track_scorers ?? true}
+			trackAssists={group?.track_assists ?? false}
+			defaultVenueId={group?.default_venue_id ?? null}
+			onsubmit={submit}
+			oncancel={cancel}
+		/>
+	{/if}
+</div>
