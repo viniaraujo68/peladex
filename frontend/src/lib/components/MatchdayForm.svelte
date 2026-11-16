@@ -1261,11 +1261,6 @@
 		flex-direction: column;
 		gap: 6px;
 	}
-	.blabel {
-		font-size: 0.72rem;
-		font-weight: 600;
-		color: color-mix(in oklch, var(--color-base-content) 82%, transparent);
-	}
 	.chips {
 		display: flex;
 		flex-wrap: wrap;
@@ -1320,16 +1315,6 @@
 	.teamtab.sel .tname {
 		font-weight: 700;
 		color: var(--ink-primary);
-	}
-	.tcount {
-		display: inline-grid;
-		place-items: center;
-		min-width: 1.5em;
-		height: 1.5em;
-		border-radius: 999px;
-		background: color-mix(in oklch, var(--color-base-content) 10%, transparent);
-		font-size: 0.7rem;
-		font-variant-numeric: tabular-nums;
 	}
 	.teamtab-x {
 		display: grid;

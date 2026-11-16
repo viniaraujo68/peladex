@@ -180,8 +180,6 @@
 	}
 	.hint {
 		margin-top: 3px;
-		font-size: 0.76rem;
-		color: var(--ink-muted);
 	}
 	.wrap {
 		position: relative;

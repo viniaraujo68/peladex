@@ -802,10 +802,8 @@
 		flex-direction: column;
 		gap: 6px;
 	}
-	.blabel {
-		font-size: 0.72rem;
-		font-weight: 600;
-		color: color-mix(in oklch, var(--color-base-content) 82%, transparent);
+	.blabel .tcount {
+		margin-left: 2px;
 	}
 	.blabels {
 		display: flex;
@@ -832,18 +830,6 @@
 	.capbtn:disabled {
 		opacity: 0.4;
 		cursor: default;
-	}
-	.tcount {
-		display: inline-grid;
-		place-items: center;
-		min-width: 1.5em;
-		height: 1.5em;
-		margin-left: 2px;
-		padding: 0 0.4em;
-		border-radius: 999px;
-		background: color-mix(in oklch, var(--color-base-content) 10%, transparent);
-		font-size: 0.7rem;
-		font-variant-numeric: tabular-nums;
 	}
 	.turn {
 		display: flex;
@@ -980,11 +966,11 @@
 		gap: 3px;
 		margin-left: auto;
 	}
-	.pdays.few,
-	.cfew {
+	.pdays.few {
 		color: var(--color-warning);
 	}
 	.cfew {
+		color: var(--color-warning);
 		display: flex;
 		align-items: center;
 		gap: 6px;

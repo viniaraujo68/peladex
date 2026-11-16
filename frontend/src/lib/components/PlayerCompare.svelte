@@ -293,7 +293,6 @@
 	}
 	.hint {
 		font-size: 0.74rem;
-		color: var(--ink-muted);
 	}
 	.titlerow,
 	.eachhead {

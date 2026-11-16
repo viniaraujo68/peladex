@@ -190,8 +190,4 @@
 		font-size: 0.7rem;
 		color: var(--ink-muted);
 	}
-	.hint {
-		font-size: 0.76rem;
-		color: var(--ink-muted);
-	}
 </style>
