@@ -179,7 +179,7 @@
 					{t('players.noResults', { query })}
 				</p>
 			{/if}
-			<ol class="list">
+			<ol class="list spread">
 				{#each full.ranked as entry (entry.row.player_id)}
 					<li class="lrow">
 						<span class="rank" data-top={entry.rank !== null && entry.rank <= 3}>
@@ -198,7 +198,7 @@
 			</ol>
 			{#if full.unranked.length}
 				<p class="divider-label">{t('leaders.fewDays', { count: minMatchdays })}</p>
-				<ol class="list muted">
+				<ol class="list spread muted">
 					{#each full.unranked as row (row.player_id)}
 						<li class="lrow">
 							<span class="rank">—</span>
@@ -300,6 +300,14 @@
 	}
 	.lrow:last-child {
 		border-bottom: 0;
+	}
+	.list.spread {
+		display: block;
+		column-width: 30rem;
+		column-gap: 32px;
+	}
+	.spread > .lrow {
+		break-inside: avoid;
 	}
 	.lrow.compact {
 		grid-template-columns: 1.8em minmax(0, 1fr) auto;
