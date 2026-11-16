@@ -9,7 +9,6 @@
 	import { t } from '$lib/i18n.svelte.js';
 	import { setGroupTracking } from '$lib/tracking.svelte.js';
 	import DayTypeFilter from '$lib/components/DayTypeFilter.svelte';
-	import OwnerGroupHeader from '$lib/components/OwnerGroupHeader.svelte';
 	import PlayerProfile from '$lib/components/PlayerProfile.svelte';
 	import PlayerTitle from '$lib/components/PlayerTitle.svelte';
 	import { ownerTabs } from '$lib/groupTabs.js';
@@ -73,7 +72,9 @@
 </svelte:head>
 
 {#if group}
-	<OwnerGroupHeader {groupId} name={group.name} description={group.description} />
+	<a href={tabHref('players')} class="mb-2 inline-block text-sm text-base-content/80 hover:text-base-content">
+		← {group.name}
+	</a>
 	<Tabs
 		tabs={ownerTabs()}
 		value="players"
@@ -99,10 +100,10 @@
 	{:else if detail && evolution}
 		<PlayerTitle
 			name={detail.name}
+			summary={detail.summary}
 			age={detail.age}
 			positions={detail.positions}
 			photoUrl={ownerPhotoUrl(groupId, detail.player_id, detail.photo_version)}
-			playersHref={tabHref('players')}
 		/>
 		<div class="mb-4">
 			<DayTypeFilter days={detail.days} onchange={(value) => replaceParams({ day_type: value })} />

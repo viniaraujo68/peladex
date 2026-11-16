@@ -7,7 +7,6 @@
 	import DayTypeFilter from '$lib/components/DayTypeFilter.svelte';
 	import PlayerProfile from '$lib/components/PlayerProfile.svelte';
 	import PlayerTitle from '$lib/components/PlayerTitle.svelte';
-	import PublicGroupHeader from '$lib/components/PublicGroupHeader.svelte';
 	import { Tabs } from '@viniaraujo68/plinth/components';
 	import { publicTabs } from '$lib/groupTabs.js';
 	import { dayTypeParam, dayTypeQuery, setDayTypeContext } from '$lib/dayType.js';
@@ -73,7 +72,9 @@
 {#if error}
 	<div class="card bg-base-100 px-5 py-12 text-center text-base-content/65">{error}</div>
 {:else if detail && group}
-	<PublicGroupHeader name={group.name} description={group.description} />
+	<a href={tabHref('players')} class="mb-2 inline-block text-sm text-base-content/80 hover:text-base-content">
+		← {group.name}
+	</a>
 	<Tabs
 		tabs={publicTabs()}
 		value="players"
@@ -87,10 +88,10 @@
 	<div id="public-panel" role="tabpanel" aria-labelledby="ptab-players">
 		<PlayerTitle
 			name={detail.name}
+			summary={detail.summary}
 			age={detail.age}
 			positions={detail.positions}
 			photoUrl={publicPhotoUrl(slug, detail.player_id, detail.photo_version, token)}
-			playersHref={tabHref('players')}
 		/>
 		<div class="mb-4">
 			<DayTypeFilter days={detail.days} onchange={(value) => replaceParams({ day_type: value })} />

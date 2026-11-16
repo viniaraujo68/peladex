@@ -6,7 +6,6 @@
 	const tracking = getTracking();
 	import Icon from './Icon.svelte';
 	import FormDots from './FormDots.svelte';
-	import RankMove from './RankMove.svelte';
 	import PairList from './PairList.svelte';
 	import PlayerCharts from './PlayerCharts.svelte';
 
@@ -34,98 +33,19 @@
 </script>
 
 <div class="profile">
-	<section class="tiles">
-		<div class="tile">
-			<span class="tl">{t('ranking.winRate')}</span>
-			<span class="tv primary">{formatRate(summary.win_rate)}</span>
-			<span class="ts">
-				{t('short.points', { count: summary.points })} ·
-				{t('short.matches', { count: summary.matches })}
-			</span>
-			{#if summary.rank !== null}
-				<span class="ts">
-					{t('player.rankOf', { rank: summary.rank })}
-					<RankMove rank={summary.rank} previous={summary.previous_rank} />
-				</span>
-			{/if}
-			{#if !summary.qualified}
-				<span class="ts">{t('player.notQualified')}</span>
-			{/if}
-		</div>
-		<div class="tile">
-			<span class="tl">{t('ranking.matchdays')}</span>
-			<span class="tv">{summary.matchdays}</span>
-			<span class="ts">{summary.wins}V · {summary.draws}E · {summary.losses}D</span>
-			<span class="ts">
-				{t('player.matchesPerDay', { value: formatNumber(summary.matches_per_matchday) })}
-			</span>
-		</div>
-		{#if showGoals}
-		<div class="tile">
-			<span class="tl">{t('ranking.goals')}</span>
-			<span class="tv">{summary.goals}</span>
-			<span class="ts">
-				{t('player.perMatch', { value: formatNumber(summary.goals_per_match) })}
-				· {t('player.perDay', { value: formatNumber(summary.goals_per_matchday) })}
-			</span>
-			{#if summary.goals > 0}
-				<span class="ts">
-					{t('player.goalEvery', { value: formatNumber(summary.matches / summary.goals) })}
-				</span>
-			{/if}
-		</div>
-		<div class="tile">
-			<span class="tl">{t('player.goalShare')}</span>
-			<span class="tv">{formatRate(summary.goal_share)}</span>
-			<span class="ts">
-				{t('player.shareOf', { value: summary.goals, total: summary.team_goals })}
-			</span>
-		</div>
-		{/if}
-		{#if showAssists}
-			<div class="tile">
-				<span class="tl">{t('ranking.assists')}</span>
-				<span class="tv">{summary.assists}</span>
-				<span class="ts">
-					{t('player.perMatch', { value: formatNumber(summary.assists_per_match) })}
-					· {t('player.contributions')}: {summary.contributions}
-				</span>
-			</div>
-			<div class="tile">
-				<span class="tl">{t('player.assistShare')}</span>
-				<span class="tv">{formatRate(summary.assist_share)}</span>
-				<span class="ts">
-					{t('player.shareOf', { value: summary.assists, total: summary.team_goals })}
-				</span>
-			</div>
-		{/if}
-		<div class="tile">
-			<span class="tl">{t('ranking.titles')}</span>
-			<span class="tv">{summary.titles}</span>
-			<span class="ts">{formatRate(summary.title_rate)}</span>
-		</div>
-		<div class="tile">
-			<span class="tl">{t('ranking.mvp')}</span>
-			<span class="tv">{summary.mvp_count}</span>
-		</div>
-		<div class="tile">
+	<section class="sgroup form">
+		<div class="fcell">
 			<span class="tl">{t('ranking.form')}</span>
-			<span class="tv">{formatRate(summary.recent_win_rate)}</span>
-			<FormDots form={summary.recent_form} />
-			<span class="ts">
-				{t('ranking.presence')} {formatRate(summary.presence)}
+			<span class="fline">
+				<span class="tv">{formatRate(summary.recent_win_rate)}</span>
+				<FormDots form={summary.recent_form} />
 			</span>
 		</div>
-		<div class="tile">
-			<span class="tl">{t('ranking.streak')}</span>
-			<span class="tv">{summary.title_streak}</span>
-			<span class="ts">
-				{t('records.most_titles')}: {t('ranking.streakValue', {
-					count: summary.best_title_streak
-				})}
-			</span>
+		<div class="fcell">
+			<span class="tl">{t('ranking.presence')}</span>
+			<span class="tv">{formatRate(summary.presence)}</span>
 		</div>
-		<div class="tile">
+		<div class="fcell">
 			<span class="tl">{t('player.runs')}</span>
 			{#if showGoals}
 				<span class="ts strong">
@@ -141,6 +61,98 @@
 			</span>
 		</div>
 	</section>
+
+	<div class="groups">
+		<section class="sgroup" style:--cols={3}>
+			<h3 class="gtitle">{t('player.performance')}</h3>
+			<div class="pstat">
+				<span class="tl">{t('ranking.matches')}</span>
+				<span class="tv">{summary.matches}</span>
+				<span class="ts">
+					{t('player.matchesPerDay', { value: formatNumber(summary.matches_per_matchday) })}
+				</span>
+			</div>
+			<div class="pstat">
+				<span class="tl">{t('player.points')}</span>
+				<span class="tv">{summary.points}</span>
+			</div>
+			<div class="pstat">
+				<span class="tl">{t('player.record')}</span>
+				<span class="tv record">
+					{t('player.recordValue', {
+						wins: summary.wins,
+						draws: summary.draws,
+						losses: summary.losses
+					})}
+				</span>
+			</div>
+		</section>
+		{#if showGoals}
+			<section class="sgroup" style:--cols={2}>
+				<h3 class="gtitle">{t('ranking.goals')}</h3>
+				<div class="pstat">
+					<span class="tl">{t('ranking.goals')}</span>
+					<span class="tv">{summary.goals}</span>
+					<span class="ts">
+						{t('player.perMatch', { value: formatNumber(summary.goals_per_match) })}
+					</span>
+					<span class="ts">
+						{t('player.perDay', { value: formatNumber(summary.goals_per_matchday) })}
+					</span>
+					{#if summary.goals > 0}
+						<span class="ts">
+							{t('player.goalEvery', { value: formatNumber(summary.matches / summary.goals) })}
+						</span>
+					{/if}
+				</div>
+				<div class="pstat">
+					<span class="tl">{t('player.goalShare')}</span>
+					<span class="tv">{formatRate(summary.goal_share)}</span>
+					<span class="ts">
+						{t('player.shareOf', { value: summary.goals, total: summary.team_goals })}
+					</span>
+				</div>
+				{#if showAssists}
+					<div class="pstat">
+						<span class="tl">{t('ranking.assists')}</span>
+						<span class="tv">{summary.assists}</span>
+						<span class="ts">
+							{t('player.perMatch', { value: formatNumber(summary.assists_per_match) })}
+						</span>
+						<span class="ts">{t('player.contributions')}: {summary.contributions}</span>
+					</div>
+					<div class="pstat">
+						<span class="tl">{t('player.assistShare')}</span>
+						<span class="tv">{formatRate(summary.assist_share)}</span>
+						<span class="ts">
+							{t('player.shareOf', { value: summary.assists, total: summary.team_goals })}
+						</span>
+					</div>
+				{/if}
+			</section>
+		{/if}
+		<section class="sgroup" style:--cols={3}>
+			<h3 class="gtitle">{t('player.honours')}</h3>
+			<div class="pstat">
+				<span class="tl">{t('ranking.titles')}</span>
+				<span class="tv">{summary.titles}</span>
+				<span class="ts">{formatRate(summary.title_rate)}</span>
+			</div>
+			<div class="pstat">
+				<span class="tl">{t('ranking.streak')}</span>
+				<span class="tv">{summary.title_streak}</span>
+				<span class="ts">
+					{t('records.most_titles')}: {t('ranking.streakValue', {
+						count: summary.best_title_streak
+					})}
+				</span>
+			</div>
+			<div class="pstat">
+				<span class="tl">{t('ranking.mvp')}</span>
+				<span class="tv">{summary.mvp_count}</span>
+			</div>
+		</section>
+	</div>
 
 
 
@@ -246,19 +258,42 @@
 		flex-direction: column;
 		gap: 16px;
 	}
-	.tiles {
+	.groups {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
 		gap: 12px;
 	}
-	.tile {
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
+	.sgroup {
+		display: grid;
+		grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+		align-content: start;
+		gap: 12px 16px;
 		padding: 14px 16px;
 		border: 1px solid color-mix(in oklch, var(--color-base-content) 12%, transparent);
 		border-radius: var(--radius-box);
 		background: var(--color-base-100);
+	}
+	.gtitle {
+		grid-column: 1 / -1;
+		font-size: 0.86rem;
+		font-weight: 600;
+	}
+	.pstat,
+	.fcell {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 0;
+	}
+	.form {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 12px 32px;
+	}
+	.fline {
+		display: flex;
+		align-items: center;
+		gap: 10px;
 	}
 	.tl {
 		font-size: 0.66rem;
@@ -268,13 +303,15 @@
 		color: var(--ink-muted);
 	}
 	.tv {
-		font-size: 1.55rem;
+		font-size: 1.35rem;
 		font-weight: 600;
 		letter-spacing: -0.02em;
 		font-variant-numeric: tabular-nums;
 	}
-	.tv.primary {
-		color: var(--ink-primary);
+	.tv.record {
+		font-size: 1.1rem;
+		line-height: 2.1rem;
+		white-space: nowrap;
 	}
 	.ts {
 		font-size: 0.72rem;
