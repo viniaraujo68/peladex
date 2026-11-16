@@ -64,9 +64,6 @@
 </div>
 
 <style>
-	.standings {
-		max-width: 40rem;
-	}
 	.scroll {
 		overflow-x: auto;
 		-webkit-overflow-scrolling: touch;
