@@ -75,7 +75,6 @@
 	.match {
 		display: grid;
 		grid-template-columns: 1fr auto 1fr;
-		align-content: start;
 		align-items: center;
 		gap: 8px;
 		padding: 7px 10px;

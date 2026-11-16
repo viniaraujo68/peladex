@@ -425,8 +425,8 @@
 		font-weight: 700;
 	}
 	.matches {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+		display: flex;
+		flex-direction: column;
 		gap: 6px;
 	}
 	.empty {
@@ -439,10 +439,5 @@
 		font-size: 0.82rem;
 		color: var(--ink-muted);
 		white-space: pre-wrap;
-	}
-	@media (min-width: 1280px) {
-		.highlights {
-			grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-		}
 	}
 </style>

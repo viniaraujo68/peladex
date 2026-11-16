@@ -272,6 +272,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 14px;
+		max-width: var(--form-width);
 	}
 	.fsummary {
 		display: none;
