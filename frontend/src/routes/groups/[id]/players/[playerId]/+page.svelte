@@ -12,7 +12,8 @@
 	import PlayerTitle from '$lib/components/PlayerTitle.svelte';
 	import ViewFilters from '$lib/components/ViewFilters.svelte';
 	import { ownerTabs } from '$lib/groupTabs.js';
-	import { withQuery, setDayTypeContext } from '$lib/dayType.js';
+	import { setDayTypeContext } from '$lib/dayType.js';
+	import { withQuery } from '$lib/groupView.svelte.js';
 	import { viewFilterQuery } from '$lib/period.js';
 	import { ownerPhotoUrl } from '$lib/photo.js';
 
