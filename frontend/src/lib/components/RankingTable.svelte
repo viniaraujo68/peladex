@@ -533,6 +533,8 @@
 			locale={localeTag()}
 			label={t('tab.ranking')}
 			sortLabel={(column) => t('ranking.sortByColumn', { column: column.label })}
+			sortMenuLabel={t('players.sortBy')}
+			sortDirectionLabel={(direction) => t(`sort.${direction}`)}
 			card={playerCard}
 			toolbar={onUnit ? unitBar : undefined}
 			{storageKey}

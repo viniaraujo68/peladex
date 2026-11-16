@@ -280,6 +280,8 @@ export default {
 	'ranking.titleRate': '% no campeão',
 	'ranking.mvp': 'MVPs',
 	'ranking.empty': 'Nenhum jogador com dias registrados.',
+	'sort.asc': 'Crescente',
+	'sort.desc': 'Decrescente',
 	'ranking.sortByColumn': 'Ordenar por {column}',
 	'ranking.cardSub': {
 		one: '{count} dia, {matches} jogos',

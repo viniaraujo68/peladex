@@ -280,6 +280,8 @@ export default {
 	'ranking.titleRate': '% on winner',
 	'ranking.mvp': 'MVPs',
 	'ranking.empty': 'No player with recorded matchdays.',
+	'sort.asc': 'Ascending',
+	'sort.desc': 'Descending',
 	'ranking.sortByColumn': 'Sort by {column}',
 	'ranking.cardSub': {
 		one: '{count} day, {matches} matches',
