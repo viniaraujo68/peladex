@@ -17,7 +17,6 @@
 	import {
 		DEFAULT_TAB,
 		PUBLIC_TAB_IDS,
-		hasDayTypeFilter,
 		hasUnitFilter,
 		hasViewFilters,
 		publicTabs,
@@ -132,7 +131,7 @@
 		<ViewFilters
 			days={group.stats.days}
 			mixedDays={mixesDayTypes(group.matchdays)}
-			dayType={hasDayTypeFilter(view.tab)}
+			narrow={view.tab === 'matchdays'}
 			unit={hasUnitFilter(view.tab, group.track_scorers)}
 			unitTitle={unitFilterTitle(view.tab, group.track_scorers && group.track_assists)}
 		/>
@@ -169,6 +168,7 @@
 			<MatchdaysList
 				matchdays={group.matchdays}
 				{period}
+				dayType={group.stats.days.day_type}
 				showMismatch={false}
 				{playerHref}
 				photoUrl={(playerId, version) => publicPhotoUrl(slug, playerId, version, token)}

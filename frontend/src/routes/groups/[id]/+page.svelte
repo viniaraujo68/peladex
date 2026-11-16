@@ -23,7 +23,6 @@
 	import {
 		DEFAULT_TAB,
 		OWNER_TAB_IDS,
-		hasDayTypeFilter,
 		hasUnitFilter,
 		hasViewFilters,
 		ownerTabs,
@@ -203,7 +202,7 @@
 		<ViewFilters
 			days={stats.days}
 			mixedDays={mixesDayTypes(matchdays)}
-			dayType={hasDayTypeFilter(view.tab)}
+			narrow={view.tab === 'matchdays'}
 			unit={hasUnitFilter(view.tab, group.track_scorers)}
 			unitTitle={unitFilterTitle(view.tab, group.track_scorers && group.track_assists)}
 		/>
@@ -237,6 +236,7 @@
 			<MatchdaysList
 				{matchdays}
 				{period}
+				dayType={stats.days.day_type}
 				editable
 				showMismatch={showMismatchBadge}
 				groupName={group.name}

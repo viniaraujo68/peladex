@@ -17,11 +17,6 @@ export function hasViewFilters(tab) {
 	return FILTERED_TABS.includes(tab);
 }
 
-/** @param {string} tab */
-export function hasDayTypeFilter(tab) {
-	return tab !== 'matchdays';
-}
-
 /** @param {string} tab @param {boolean} trackScorers */
 export function hasUnitFilter(tab, trackScorers) {
 	return tab === 'ranking' || (tab === 'players' && trackScorers);
