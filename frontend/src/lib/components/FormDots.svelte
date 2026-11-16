@@ -20,7 +20,7 @@
 		return `${formatShortDate(entry.date)}: ${place}`;
 	}
 
-	const label = $derived(form.map(describe).join(' · '));
+	const label = $derived(form.map(describe).join('\n'));
 </script>
 
 {#if form.length === 0}

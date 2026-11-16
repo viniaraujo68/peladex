@@ -2,7 +2,7 @@
 	import { SINGLE_GAME_UNITS, getDayTypeView, visibleUnit } from '$lib/dayType.js';
 	import { SegmentedControl } from '@viniaraujo68/plinth/components';
 	import { t } from '$lib/i18n.svelte.js';
-	import { unitLabel, unitOptions } from '$lib/metrics.js';
+	import { unitOptions } from '$lib/metrics.js';
 	import { getTracking } from '$lib/tracking.svelte.js';
 	import EvolutionChart from './EvolutionChart.svelte';
 
@@ -39,9 +39,11 @@
 	const title = $derived.by(() => {
 		if (metric === 'win_rate') return t('stats.evolution');
 		const name = metric === 'goals' ? t('chart.metricGoals') : t('chart.metricAssists');
-		return unit === 'total'
-			? `${name} · ${t('chart.cumulative')}`
-			: `${name} · ${unitLabel(unit)} · ${t('chart.runningAverage')}`;
+		const note =
+			unit === 'total'
+				? t('chart.cumulative')
+				: t('chart.runningAverage', { unit: t(`unit.note.${unit}`) });
+		return t('common.withNote', { label: name, note });
 	});
 </script>
 
