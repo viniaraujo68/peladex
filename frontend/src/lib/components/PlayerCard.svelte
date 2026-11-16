@@ -17,7 +17,7 @@
 <div class="player-card">
 	<Avatar {name} src={photoUrl} size="3.5rem" />
 	<div class="flex min-w-0 flex-col gap-0.5">
-		<h2 class="text-2xl font-semibold tracking-tight">{name}</h2>
+		<h1 class="text-2xl font-semibold tracking-tight">{name}</h1>
 		{#if age !== null}
 			<p class="age">{t('player.age', { count: age })}</p>
 		{/if}

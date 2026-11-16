@@ -611,6 +611,7 @@ export default {
 
 	'chart.showNone': 'Hide all',
 	'chart.addSeries': 'Add a player to the chart',
+	'chart.removeSeries': 'Remove {name} from the chart',
 	'chart.metric': 'Metric',
 	'chart.metricRate': 'Win rate',
 	'chart.metricGoals': 'Goals',

@@ -112,12 +112,13 @@ export function createGroupView({ tabIds, defaultTab }) {
 		/** @param {string|null} value */
 		async setFocus(value) {
 			const scroller = panel ? scrollParent(panel) : null;
-			if (value && !view.focus && scroller) boardScroll = scroller.scrollTop;
+			const opening = value !== null && !view.focus;
+			if (opening && scroller) boardScroll = scroller.scrollTop;
 			await replaceParams({ focus: value });
 			await tick();
 			if (!panel || !scroller) return;
-			if (value) revealPanelStart(panel);
-			else scroller.scrollTop = boardScroll;
+			if (opening) revealPanelStart(panel);
+			else if (!value) scroller.scrollTop = boardScroll;
 		}
 	};
 	return view;
