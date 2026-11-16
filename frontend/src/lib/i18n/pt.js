@@ -233,6 +233,8 @@ export default {
 	'dayType.rotation': 'Rodízio',
 	'dayType.single': 'Jogo único',
 	'dayType.all': 'Todos',
+	'dayType.hint.all':
+		'Rodízio e jogo único misturados: aproveitamento e médias por jogo comparam jogos de tamanhos diferentes.',
 	'day.singleGame': 'Jogo único',
 	'player.singleGameBadge': 'jogo único',
 	'day.champion': 'Campeão do dia',

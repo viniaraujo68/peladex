@@ -233,6 +233,8 @@ export default {
 	'dayType.rotation': 'Rotation',
 	'dayType.single': 'Single match',
 	'dayType.all': 'All',
+	'dayType.hint.all':
+		'Rotation and single matches mixed: win rate and per-match averages compare matches of different lengths.',
 	'day.singleGame': 'Single match',
 	'player.singleGameBadge': 'single match',
 	'day.champion': 'Winner of the day',
