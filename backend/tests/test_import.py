@@ -127,6 +127,19 @@ def test_odd_goal_count_annotations_are_not_server_errors(api, group, annotation
     assert api.import_text(group, text).status_code == 400
 
 
+def test_an_own_goal_by_a_player_outside_the_match_cannot_be_committed(api, group):
+    text = "2026-01-01\na: p1\nb: p2\nc: p3\na 1x0 b: (gc) p3\n"
+    body = preview(api, group, text).json()
+    assert body["ok"] is False
+    assert any(i["code"] == "own_goal_off_match" and i["severity"] == "error"
+               for i in body["issues"])
+
+    r = api.import_text(group, text)
+    assert r.status_code == 400
+    assert r.json()["detail"]["code"] == "import_invalid"
+    assert api.get(f"/api/groups/{group}/matchdays").json() == []
+
+
 def test_more_scorers_than_the_score_cannot_be_committed(api, group):
     r = api.import_text(group, "2026-01-01\na: p1\nb: p2\na 1x0 b: p1, p1, p2\n")
     assert r.status_code == 400

@@ -76,6 +76,46 @@ def test_own_goal_marker_binds_before_or_after_the_name():
         assert goal.team == "branco"
 
 
+@pytest.mark.parametrize("score, scorers, kept", [
+    ("1x0", "(gc) cris", []),
+    ("1x0", "cris (gc)", []),
+    ("2x0", "(gc) cris x2", []),
+    ("2x0", "golin, cris (gc)", ["golin"]),
+])
+def test_an_own_goal_by_a_player_outside_the_match_is_an_error(score, scorers, kept):
+    text = (
+        "2026-09-16\n"
+        "BRANCO: golin\n"
+        "AZUL: ney\n"
+        "VERDE: cris\n"
+        f"BRANCO {score} AZUL: {scorers}\n"
+    )
+    result = parser.parse(text)
+    assert not result.ok
+    issue = next(i for i in result.issues if i.code == "own_goal_off_match")
+    assert issue.severity == parser.SEVERITY_ERROR
+    assert issue.params == {"player": "cris", "home": "branco", "away": "azul", "team": "verde"}
+    assert not any(i.code == "scorer_off_match" for i in result.issues)
+    assert [g.player for g in result.matchdays[0].matches[0].goals] == kept
+
+
+def test_a_regular_goal_by_a_player_outside_the_match_is_only_a_warning():
+    text = (
+        "2026-09-16\n"
+        "BRANCO: golin\n"
+        "AZUL: ney\n"
+        "VERDE: cris\n"
+        "BRANCO 1x0 AZUL: cris\n"
+    )
+    result = parser.parse(text)
+    assert result.ok
+    issue = next(i for i in result.issues if i.code == "scorer_off_match")
+    assert issue.severity == parser.SEVERITY_WARNING
+    assert not any(i.code == "own_goal_off_match" for i in result.issues)
+    goals = result.matchdays[0].matches[0].goals
+    assert [(g.player, g.team, g.own_goal) for g in goals] == [("cris", "verde", False)]
+
+
 def test_multiplier_expands_into_separate_goals():
     text = "2026-09-16\nBRANCO: golin\nAZUL: ney\nBRANCO 3x0 AZUL: golin x2, golin\n"
     result = parser.parse(text)
