@@ -1,3 +1,13 @@
+<script module>
+	export const STREAK_IDS = [
+		'goal_streak',
+		'goal_drought',
+		'title_streak',
+		'presence_streak',
+		'absent_matchdays'
+	];
+</script>
+
 <script>
 	import { fold } from '$lib/fold.js';
 	import { localeTag, t } from '$lib/i18n.svelte.js';
@@ -6,7 +16,8 @@
 	import { getTracking } from '$lib/tracking.svelte.js';
 	import BoardDeck from './BoardDeck.svelte';
 	import ColumnList from './ColumnList.svelte';
-	import FocusBar from './FocusBar.svelte';
+	import FocusView from './FocusView.svelte';
+	import LeaderBoardCard from './LeaderBoardCard.svelte';
 
 	/**
 	 * @type {{
@@ -63,14 +74,14 @@
 			...(tracking.trackScorers
 				? [
 						{
-							id: 'scoring',
+							id: 'goal_streak',
 							title: t('streaks.scoring'),
 							hint: t('streaks.scoringHint'),
 							phrase: 'streaks.inARow',
 							...streak((r) => r.goal_streak)
 						},
 						{
-							id: 'drought',
+							id: 'goal_drought',
 							title: t('streaks.drought'),
 							hint: t('streaks.droughtHint'),
 							phrase: 'streaks.withoutScoring',
@@ -82,19 +93,19 @@
 					]
 				: []),
 			{
-				id: 'titles',
+				id: 'title_streak',
 				title: t('streaks.titles'),
 				phrase: 'streaks.inARow',
 				...streak((r) => r.title_streak)
 			},
 			{
-				id: 'presence',
+				id: 'presence_streak',
 				title: t('streaks.presence'),
 				phrase: 'streaks.inARow',
 				...streak((r) => r.presence_streak)
 			},
 			{
-				id: 'missing',
+				id: 'absent_matchdays',
 				title: t('streaks.missing'),
 				hint: t('streaks.missingHint', { count: minMatchdays }),
 				phrase: 'streaks.away',
@@ -109,7 +120,7 @@
 	const hasAny = $derived(boards.some((board) => board.rows.length > 0));
 
 	const focused = $derived(
-		boards.find((board) => `streak-${board.id}` === focus) ?? null
+		boards.find((board) => board.id === focus) ?? null
 	);
 
 	const full = $derived.by(() => {
@@ -128,85 +139,64 @@
 </script>
 
 {#if focused}
-	<section class="flex flex-col gap-3" bind:this={focusView}>
-		<FocusBar backLabel={t('streaks.back')} bind:query onBack={() => openFocus(null)} />
-		<div class="card streak bg-base-100 p-4">
-			<span class="stitle">{focused.title}</span>
-			{#if focused.hint}<span class="hint">{focused.hint}</span>{/if}
-			{#if full.length === 0}
-				<p class="hint mt-3">{query ? t('players.noResults', { query }) : t('streaks.nobody')}</p>
-			{:else}
-				<ColumnList count={full.length} class="mt-2">
-					{#each full as entry (entry.row.player_id)}
-						<li class="srow">
-							<span class="srank">{entry.rank}</span>
-							<a class="sname link-hover" href={playerHref(entry.row.player_id)}>
-								{entry.row.name}
-							</a>
-							<span class="svalue">{t(focused.phrase, { count: entry.count })}</span>
-						</li>
-					{/each}
-				</ColumnList>
-			{/if}
-		</div>
-	</section>
+	<FocusView
+		backLabel={t('streaks.back')}
+		bind:query
+		onBack={() => openFocus(null)}
+		title={focused.title}
+		hint={focused.hint}
+		bind:element={focusView}
+	>
+		{#if full.length === 0}
+			<p class="nobody">{query ? t('players.noResults', { query }) : t('streaks.nobody')}</p>
+		{:else}
+			<ColumnList count={full.length} class="mt-2">
+				{#each full as entry (entry.row.player_id)}
+					<li class="srow inset">
+						<span class="srank">{entry.rank}</span>
+						<a class="sname link-hover" href={playerHref(entry.row.player_id)}>
+							{entry.row.name}
+						</a>
+						<span class="svalue">{t(focused.phrase, { count: entry.count })}</span>
+					</li>
+				{/each}
+			</ColumnList>
+		{/if}
+	</FocusView>
 {:else if hasAny}
 	<BoardDeck count={boards.length} label={t('streaks.title')}>
 		{#snippet head()}<h3 class="font-semibold">{t('streaks.title')}</h3>{/snippet}
 		{#each boards as board (board.id)}
-			<div class="card streak bg-base-100 p-4">
-				<span class="stitle">{board.title}</span>
-				{#if board.hint}<span class="hint">{board.hint}</span>{/if}
-				{#if board.rows.length === 0}
-					<p class="hint">{t('streaks.nobody')}</p>
-				{:else}
-					<ol class="list">
-						{#each board.rows as entry (entry.row.player_id)}
-							<li class="srow">
-								<a class="sname link-hover" href={playerHref(entry.row.player_id)}>
-									{entry.row.name}
-								</a>
-								<span class="svalue">{t(board.phrase, { count: entry.count })}</span>
-							</li>
-						{/each}
-					</ol>
-				{/if}
-				<button
-					type="button"
-					class="btn btn-sm btn-ghost more"
-					onclick={() => openFocus(`streak-${board.id}`)}
-				>
-					{t('leaders.seeAll')}
-				</button>
-			</div>
+			<LeaderBoardCard
+				title={board.title}
+				hint={board.hint}
+				empty={board.rows.length === 0 ? t('streaks.nobody') : null}
+				onMore={() => openFocus(board.id)}
+			>
+				<ol class="list">
+					{#each board.rows as entry (entry.row.player_id)}
+						<li class="srow">
+							<a class="sname link-hover" href={playerHref(entry.row.player_id)}>
+								{entry.row.name}
+							</a>
+							<span class="svalue">{t(board.phrase, { count: entry.count })}</span>
+						</li>
+					{/each}
+				</ol>
+			</LeaderBoardCard>
 		{/each}
 	</BoardDeck>
 {/if}
 
 <style>
-	.streak {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-	}
-	.stitle {
-		font-size: 0.72rem;
-		font-weight: 600;
-		text-transform: uppercase;
-		letter-spacing: 0.06em;
-		color: var(--ink-muted);
-	}
-	.hint {
+	.nobody {
+		padding: 12px 8px 0;
 		font-size: 0.74rem;
 		color: var(--ink-muted);
 	}
 	.list {
 		display: flex;
 		flex-direction: column;
-	}
-	.more {
-		align-self: flex-start;
-		margin-top: auto;
 	}
 	.srank {
 		min-width: 1.8em;
@@ -221,6 +211,9 @@
 		gap: 8px;
 		padding: 5px 0;
 		border-bottom: 1px solid color-mix(in oklch, var(--color-base-content) 7%, transparent);
+	}
+	.srow.inset {
+		padding-inline: 8px;
 	}
 	.srow:last-child {
 		border-bottom: 0;

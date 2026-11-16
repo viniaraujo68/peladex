@@ -18,7 +18,8 @@
 	import { getTracking } from '$lib/tracking.svelte.js';
 	import BoardDeck from './BoardDeck.svelte';
 	import ColumnList from './ColumnList.svelte';
-	import FocusBar from './FocusBar.svelte';
+	import FocusView from './FocusView.svelte';
+	import LeaderBoardCard from './LeaderBoardCard.svelte';
 	import RankMove from './RankMove.svelte';
 
 	/**
@@ -146,64 +147,70 @@
 		{t('ranking.empty')}
 	</div>
 {:else if focused && full}
-	<div class="wrap" bind:this={focusView}>
-		<FocusBar backLabel={t('leaders.back')} bind:query onBack={() => openFocus(null)} />
-		<Select
-			options={metricOptions}
-			value={focused.id}
-			aria-label={t('players.sortBy')}
-			onchange={(id) => id && openFocus(/** @type {MetricId} */ (id))}
-			class="w-full sm:max-w-xs"
-		/>
-		{@render variantBar(focused.id)}
-
-		<section class="card bg-base-100 p-2 sm:p-4">
-			<h3 class="ltitle px-2 pt-1">{metricTitle(focused, unit)}</h3>
-			{#if full.ranked.length === 0 && full.unranked.length === 0}
-				<p class="px-2 py-8 text-center text-base-content/65">
-					{t('players.noResults', { query })}
-				</p>
-			{/if}
-			<ColumnList count={full.ranked.length}>
-				{#each full.ranked as entry (entry.row.player_id)}
-					<li class="lrow">
-						<span class="rank" data-top={entry.rank !== null && entry.rank <= 3}>
-							{entry.rank}
-						</span>
-						<span class="lname">
-							<a class="link-hover" href={playerHref(entry.row.player_id)}>{entry.row.name}</a>
-							{#if hasPrevious}<RankMove rank={entry.rank} previous={entry.previous} />{/if}
-						</span>
-						<span class="ldetail">{metricDetail(entry.row, focused)}</span>
+	<FocusView
+		backLabel={t('leaders.back')}
+		bind:query
+		onBack={() => openFocus(null)}
+		title={metricTitle(focused, unit)}
+		bind:element={focusView}
+	>
+		{#snippet controls()}
+			<Select
+				options={metricOptions}
+				value={focused.id}
+				aria-label={t('players.sortBy')}
+				onchange={(id) => id && openFocus(/** @type {MetricId} */ (id))}
+				class="w-full sm:max-w-xs"
+			/>
+			{@render variantBar(focused.id)}
+		{/snippet}
+		{#if full.ranked.length === 0 && full.unranked.length === 0}
+			<p class="px-2 py-8 text-center text-base-content/65">
+				{t('players.noResults', { query })}
+			</p>
+		{/if}
+		<ColumnList count={full.ranked.length}>
+			{#each full.ranked as entry (entry.row.player_id)}
+				<li class="lrow">
+					<span class="rank" data-top={entry.rank !== null && entry.rank <= 3}>
+						{entry.rank}
+					</span>
+					<span class="lname">
+						<a class="link-hover" href={playerHref(entry.row.player_id)}>{entry.row.name}</a>
+						{#if hasPrevious}<RankMove rank={entry.rank} previous={entry.previous} />{/if}
+					</span>
+					<span class="ldetail">{metricDetail(entry.row, focused)}</span>
+					<span class="lvalue">
+						{formatMetric(metricValue(entry.row, focused, unit), focused, unit)}
+					</span>
+				</li>
+			{/each}
+		</ColumnList>
+		{#if full.unranked.length}
+			<p class="divider-label">{t('leaders.fewDays', { count: minMatchdays })}</p>
+			<ColumnList count={full.unranked.length}>
+				{#each full.unranked as row (row.player_id)}
+					<li class="lrow muted">
+						<span class="rank">—</span>
+						<a class="lname link-hover" href={playerHref(row.player_id)}>{row.name}</a>
+						<span class="ldetail">{metricDetail(row, focused)}</span>
 						<span class="lvalue">
-							{formatMetric(metricValue(entry.row, focused, unit), focused, unit)}
+							{formatMetric(metricValue(row, focused, unit), focused, unit)}
 						</span>
 					</li>
 				{/each}
 			</ColumnList>
-			{#if full.unranked.length}
-				<p class="divider-label">{t('leaders.fewDays', { count: minMatchdays })}</p>
-				<ColumnList count={full.unranked.length}>
-					{#each full.unranked as row (row.player_id)}
-						<li class="lrow muted">
-							<span class="rank">—</span>
-							<a class="lname link-hover" href={playerHref(row.player_id)}>{row.name}</a>
-							<span class="ldetail">{metricDetail(row, focused)}</span>
-							<span class="lvalue">
-								{formatMetric(metricValue(row, focused, unit), focused, unit)}
-							</span>
-						</li>
-					{/each}
-				</ColumnList>
-			{/if}
-		</section>
-	</div>
+		{/if}
+	</FocusView>
 {:else}
 	<BoardDeck count={boards.length} label={t('leaders.title')}>
 		{#each boards as board (board.metric.id)}
-			<section class="card leader bg-base-100 p-4">
-				<div class="lhead">
-					<h3 class="ltitle">{metricTitle(board.metric, unit)}</h3>
+			<LeaderBoardCard
+				title={metricTitle(board.metric, unit)}
+				empty={board.shown.length === 0 ? t('leaders.empty') : null}
+				onMore={() => openFocus(board.metric.id)}
+			>
+				{#snippet controls()}
 					{#if board.group}
 						{@const group = board.group}
 						<SegmentedControl
@@ -214,63 +221,32 @@
 							onchange={(id) => (variants[group.id] = /** @type {MetricId} */ (id))}
 						/>
 					{/if}
-				</div>
-				{#if board.shown.length === 0}
-					<p class="lempty">{t('leaders.empty')}</p>
-				{:else}
-					<ol class="list">
-						{#each board.shown as entry (entry.row.player_id)}
-							<li class="lrow compact">
-								<span class="rank" data-top={entry.rank !== null && entry.rank <= 3}>
-									{entry.rank}
-								</span>
-								<span class="lname">
-									<a class="link-hover" href={playerHref(entry.row.player_id)}>{entry.row.name}</a>
-									{#if hasPrevious}<RankMove rank={entry.rank} previous={entry.previous} />{/if}
-								</span>
-								<span class="lvalue">
-									{formatMetric(metricValue(entry.row, board.metric, unit), board.metric, unit)}
-								</span>
-							</li>
-						{/each}
-					</ol>
-					{#if board.tiedOut > 0}
-						<p class="tied">{t('leaders.tiedOut', { count: board.tiedOut })}</p>
-					{/if}
+				{/snippet}
+				<ol class="list">
+					{#each board.shown as entry (entry.row.player_id)}
+						<li class="lrow compact">
+							<span class="rank" data-top={entry.rank !== null && entry.rank <= 3}>
+								{entry.rank}
+							</span>
+							<span class="lname">
+								<a class="link-hover" href={playerHref(entry.row.player_id)}>{entry.row.name}</a>
+								{#if hasPrevious}<RankMove rank={entry.rank} previous={entry.previous} />{/if}
+							</span>
+							<span class="lvalue">
+								{formatMetric(metricValue(entry.row, board.metric, unit), board.metric, unit)}
+							</span>
+						</li>
+					{/each}
+				</ol>
+				{#if board.tiedOut > 0}
+					<p class="tied">{t('leaders.tiedOut', { count: board.tiedOut })}</p>
 				{/if}
-				<button type="button" class="btn btn-sm btn-ghost more" onclick={() => openFocus(board.metric.id)}>
-					{t('leaders.seeAll')}
-				</button>
-			</section>
+			</LeaderBoardCard>
 		{/each}
 	</BoardDeck>
 {/if}
 
 <style>
-	.wrap {
-		display: flex;
-		flex-direction: column;
-		gap: 14px;
-	}
-	.leader {
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-	}
-	.lhead {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 6px;
-	}
-	.ltitle {
-		font-size: 0.72rem;
-		font-weight: 600;
-		text-transform: uppercase;
-		letter-spacing: 0.06em;
-		color: var(--ink-muted);
-	}
 	.list {
 		display: flex;
 		flex-direction: column;
@@ -328,19 +304,11 @@
 		font-size: 0.72rem;
 		color: var(--ink-muted);
 	}
-	.lempty,
 	.tied {
 		font-size: 0.74rem;
 		color: var(--ink-muted);
 	}
-	.more {
-		align-self: flex-start;
-		margin-top: auto;
-	}
 	@media (min-width: 1000px) {
-		.leader {
-			padding: 12px;
-		}
 		.lrow.compact {
 			grid-template-columns: 1.5em minmax(0, 1fr) auto;
 			gap: 6px;
