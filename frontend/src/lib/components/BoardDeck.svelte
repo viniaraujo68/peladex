@@ -38,7 +38,7 @@
 	{#if head || count > 1}
 		<div class="head" class:bare={!head}>
 			{@render head?.()}
-			{#if count > 1}<span class="tcount">{current + 1}/{count}</span>{/if}
+			{#if count > 1}<span class="deckcount">{current + 1}/{count}</span>{/if}
 		</div>
 	{/if}
 	<div
@@ -66,7 +66,7 @@
 		justify-content: space-between;
 		gap: 10px;
 	}
-	.tcount {
+	.deckcount {
 		display: none;
 		margin-left: auto;
 		padding: 0.15em 0.6em;
@@ -109,7 +109,7 @@
 		.head.bare {
 			display: flex;
 		}
-		.tcount {
+		.deckcount {
 			display: inline-block;
 		}
 		.deck {

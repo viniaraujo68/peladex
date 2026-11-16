@@ -120,11 +120,6 @@
 		justify-content: space-between;
 		gap: 10px;
 	}
-	.hint {
-		margin-top: 3px;
-		font-size: 0.76rem;
-		color: var(--ink-muted);
-	}
 	.scroll {
 		overflow-x: auto;
 	}

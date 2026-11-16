@@ -377,11 +377,6 @@
 		flex-direction: column;
 		gap: 6px;
 	}
-	.blabel {
-		font-size: 0.72rem;
-		font-weight: 600;
-		color: color-mix(in oklch, var(--color-base-content) 82%, transparent);
-	}
 	.notes {
 		font-family: var(--font-mono, ui-monospace, monospace);
 		font-size: 0.84rem;
@@ -394,10 +389,6 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 8px;
-	}
-	.hint {
-		font-size: 0.76rem;
-		color: var(--ink-muted);
 	}
 	.sum {
 		display: flex;

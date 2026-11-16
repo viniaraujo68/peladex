@@ -91,6 +91,29 @@
 		height: max(100%, 44px);
 		border-radius: inherit;
 	}
+
+	.blabel {
+		font-size: 0.72rem;
+		font-weight: 600;
+		color: color-mix(in oklch, var(--color-base-content) 82%, transparent);
+	}
+
+	.tcount {
+		display: inline-grid;
+		place-items: center;
+		min-width: 1.5em;
+		height: 1.5em;
+		padding: 0 0.4em;
+		border-radius: 999px;
+		background: color-mix(in oklch, var(--color-base-content) 10%, transparent);
+		font-size: 0.7rem;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.hint {
+		font-size: 0.76rem;
+		color: var(--ink-muted);
+	}
 }
 
 :where(button, a, summary, [role='button'], [role='tab'], [role='radio'], [tabindex]):focus-visible {

@@ -590,15 +590,6 @@
 		flex-direction: column;
 		gap: 6px;
 	}
-	.blabel {
-		font-size: 0.72rem;
-		font-weight: 600;
-		color: color-mix(in oklch, var(--color-base-content) 82%, transparent);
-	}
-	.hint {
-		font-size: 0.76rem;
-		color: var(--ink-muted);
-	}
 	.vis {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
