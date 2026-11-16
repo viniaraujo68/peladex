@@ -23,7 +23,7 @@
 		unitFilterTitle
 	} from '$lib/groupTabs.js';
 	import ViewFilters from '$lib/components/ViewFilters.svelte';
-	import { dayTypeParam, dayTypeQuery, setDayTypeContext } from '$lib/dayType.js';
+	import { dayTypeParam, dayTypeQuery, mixesDayTypes, setDayTypeContext } from '$lib/dayType.js';
 	import { createGroupView, withQuery } from '$lib/groupView.svelte.js';
 
 	/** @type {{ data: { group: import('$lib/types.js').PublicGroup|null, status: number } }} */
@@ -134,6 +134,7 @@
 	{#if hasViewFilters(view.tab)}
 		<ViewFilters
 			days={group.stats.days}
+			mixedDays={mixesDayTypes(group.matchdays)}
 			unit={hasUnitFilter(view.tab, group.track_scorers, view.focus)}
 			unitTitle={unitFilterTitle(view.tab, group.track_scorers && group.track_assists)}
 		/>
