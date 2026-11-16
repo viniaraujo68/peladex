@@ -370,7 +370,7 @@
 					{#each day.teams as team (team.name)}
 						<div class="lineup">
 							<span class="lteam">{teamName(team.name)}</span>
-							<span class="lnames">{team.players.join(' · ')}</span>
+							<span class="lnames">{team.players.join(', ')}</span>
 						</div>
 					{/each}
 				</div>
