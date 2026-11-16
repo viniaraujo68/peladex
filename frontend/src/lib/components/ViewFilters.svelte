@@ -296,6 +296,10 @@
 	{/if}
 </div>
 
+{#if days.day_type === 'all' && hasBothDayTypes(days)}
+	<p class="vf-hint">{t('dayType.hint.all')}</p>
+{/if}
+
 <style>
 	.viewfilters {
 		position: sticky;
@@ -370,6 +374,12 @@
 		color: var(--ink-muted);
 		font-size: 0.78rem;
 		font-variant-numeric: tabular-nums;
+	}
+	.vf-hint {
+		margin: -10px 0 16px;
+		color: var(--ink-muted);
+		font-size: 0.78rem;
+		line-height: 1.4;
 	}
 	.vf-note {
 		display: block;
