@@ -117,13 +117,16 @@
 		customTo = untrack(() => period.to);
 	});
 
+	let pressing = false;
+
 	/**
 	 * @param {FocusEvent & { currentTarget: HTMLElement }} event
 	 * @param {Dropdown|undefined} menu
 	 */
 	function leaveMenu(event, menu) {
 		const next = /** @type {Node|null} */ (event.relatedTarget);
-		if (next && !event.currentTarget.contains(next)) menu?.close();
+		const panel = event.currentTarget.querySelector('.vf-panel');
+		if (next && !pressing && !panel?.contains(next)) menu?.close();
 	}
 
 	/** @param {Option} option */
@@ -172,6 +175,8 @@
 		replaceParams(periodUpdates({ from, to }));
 	}
 </script>
+
+<svelte:window onpointerdown={() => (pressing = true)} onpointerup={() => (pressing = false)} />
 
 {#snippet trigger(/** @type {string} */ value)}
 	<span class="vf-value">{value}</span>
