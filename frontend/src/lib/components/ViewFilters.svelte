@@ -167,6 +167,9 @@
 								})}
 							</span>
 						</span>
+						{#if row.value === 'all'}
+							<span class="vf-note">{t('dayType.hint.all')}</span>
+						{/if}
 					{/snippet}
 				</Listbox>
 			{/snippet}
@@ -333,6 +336,13 @@
 		color: var(--ink-muted);
 		font-size: 0.78rem;
 		font-variant-numeric: tabular-nums;
+	}
+	.vf-note {
+		display: block;
+		margin-top: 2px;
+		color: var(--ink-muted);
+		font-size: 0.72rem;
+		line-height: 1.35;
 	}
 	.vf-fields {
 		display: grid;
