@@ -117,6 +117,15 @@
 		customTo = untrack(() => period.to);
 	});
 
+	/**
+	 * @param {FocusEvent & { currentTarget: HTMLElement }} event
+	 * @param {Dropdown|undefined} menu
+	 */
+	function leaveMenu(event, menu) {
+		const next = /** @type {Node|null} */ (event.relatedTarget);
+		if (next && !event.currentTarget.contains(next)) menu?.close();
+	}
+
 	/** @param {Option} option */
 	function pickDayType(option) {
 		dayMenu?.close();
@@ -175,126 +184,132 @@
 
 <div class="viewfilters" bind:offsetHeight={barHeight}>
 	{#if showDayType}
-		<Dropdown
-			bind:this={dayMenu}
-			class="vf-trigger"
-			data-active={days.day_type !== defaultDayType || undefined}
-			aria-label={t('filters.menu', {
-				label: t('dayType.label'),
-				value: t(`dayType.${days.day_type}`)
-			})}
-			panelClass="vf-panel rounded-box border border-base-content/10 bg-base-100 p-2 shadow-lg"
-		>
-			{@render trigger(t(`dayType.${days.day_type}`))}
-			{#snippet content()}
-				{@render menuTitle(`${uid}-day`, t('dayType.label'))}
-				<Listbox
-					options={dayOptions}
-					value={days.day_type}
-					onpick={pickDayType}
-					autofocus
-					aria-labelledby={`${uid}-day`}
-				>
-					{#snippet option(/** @type {Option} */ row)}
-						<span class="vf-row">
-							<span>{row.label}</span>
-							<span class="vf-count">
-								{t('common.days', {
-									count: dayCounts[/** @type {import('$lib/types.js').DayType} */ (row.value)]
-								})}
+		<span class="vf-menu" onfocusout={(event) => leaveMenu(event, dayMenu)}>
+			<Dropdown
+				bind:this={dayMenu}
+				class="vf-trigger"
+				data-active={days.day_type !== defaultDayType || undefined}
+				aria-label={t('filters.menu', {
+					label: t('dayType.label'),
+					value: t(`dayType.${days.day_type}`)
+				})}
+				panelClass="vf-panel rounded-box border border-base-content/10 bg-base-100 p-2 shadow-lg"
+			>
+				{@render trigger(t(`dayType.${days.day_type}`))}
+				{#snippet content()}
+					{@render menuTitle(`${uid}-day`, t('dayType.label'))}
+					<Listbox
+						options={dayOptions}
+						value={days.day_type}
+						onpick={pickDayType}
+						autofocus
+						aria-labelledby={`${uid}-day`}
+					>
+						{#snippet option(/** @type {Option} */ row)}
+							<span class="vf-row">
+								<span>{row.label}</span>
+								<span class="vf-count">
+									{t('common.days', {
+										count: dayCounts[/** @type {import('$lib/types.js').DayType} */ (row.value)]
+									})}
+								</span>
 							</span>
-						</span>
-						{#if row.value === 'all'}
-							<span class="vf-note">{t('dayType.hint.all')}</span>
-						{/if}
-					{/snippet}
-				</Listbox>
-			{/snippet}
-		</Dropdown>
+							{#if row.value === 'all'}
+								<span class="vf-note">{t('dayType.hint.all')}</span>
+							{/if}
+						{/snippet}
+					</Listbox>
+				{/snippet}
+			</Dropdown>
+		</span>
 	{/if}
 
-	<Dropdown
-		bind:this={periodMenu}
-		bind:expanded={periodOpen}
-		class="vf-trigger"
-		data-active={selection !== 'all' || undefined}
-		aria-label={t('filters.menu', { label: t('stats.period'), value: periodLabel(period, presets) })}
-		panelClass="vf-panel rounded-box border border-base-content/10 bg-base-100 p-2 shadow-lg"
-	>
-		{@render trigger(periodLabel(period, presets))}
-		{#snippet content()}
-			{@render menuTitle(`${uid}-period`, t('stats.period'))}
-			<Listbox
-				options={periodOptions}
-				value={custom ? CUSTOM_PRESET_ID : selection}
-				onpick={pickPeriod}
-				autofocus
-				aria-labelledby={`${uid}-period`}
-			/>
-			{#if showFields}
-				<div class="vf-fields">
-					<label class="vf-field">
-						<span>{t('filters.from')}</span>
-						<input
-							bind:this={fromField}
-							value={customFrom}
-							class="input input-sm"
-							class:input-error={invalidRange}
-							type="date"
-							max={customTo || undefined}
-							aria-invalid={invalidRange}
-							aria-describedby={invalidRange ? `${uid}-invalid` : undefined}
-							oninput={(event) => editCustom('from', event)}
-						/>
-					</label>
-					<label class="vf-field">
-						<span>{t('filters.to')}</span>
-						<input
-							value={customTo}
-							class="input input-sm"
-							class:input-error={invalidRange}
-							type="date"
-							min={customFrom || undefined}
-							aria-invalid={invalidRange}
-							aria-describedby={invalidRange ? `${uid}-invalid` : undefined}
-							oninput={(event) => editCustom('to', event)}
-						/>
-					</label>
-					{#if invalidRange}
-						<p
-							id={`${uid}-invalid`}
-							class="vf-error"
-							role="alert"
-							{@attach (node) => node.scrollIntoView({ block: 'nearest' })}
-						>
-							{t('filters.invalidRange')}
-						</p>
-					{/if}
-				</div>
-			{/if}
-		{/snippet}
-	</Dropdown>
-
-	{#if withUnit}
+	<span class="vf-menu" onfocusout={(event) => leaveMenu(event, periodMenu)}>
 		<Dropdown
-			bind:this={unitMenu}
+			bind:this={periodMenu}
+			bind:expanded={periodOpen}
 			class="vf-trigger"
-			data-active={unit !== DEFAULT_UNIT || undefined}
-			aria-label={t('filters.menu', { label: unitHeading, value: unitLabel(unit) })}
+			data-active={selection !== 'all' || undefined}
+			aria-label={t('filters.menu', { label: t('stats.period'), value: periodLabel(period, presets) })}
 			panelClass="vf-panel rounded-box border border-base-content/10 bg-base-100 p-2 shadow-lg"
 		>
-			{@render trigger(unitLabel(unit))}
+			{@render trigger(periodLabel(period, presets))}
 			{#snippet content()}
-				{@render menuTitle(`${uid}-unit`, unitHeading)}
+				{@render menuTitle(`${uid}-period`, t('stats.period'))}
 				<Listbox
-					options={unitChoices}
-					value={unit}
-					onpick={pickUnit}
+					options={periodOptions}
+					value={custom ? CUSTOM_PRESET_ID : selection}
+					onpick={pickPeriod}
 					autofocus
-					aria-labelledby={`${uid}-unit`}
+					aria-labelledby={`${uid}-period`}
 				/>
+				{#if showFields}
+					<div class="vf-fields">
+						<label class="vf-field">
+							<span>{t('filters.from')}</span>
+							<input
+								bind:this={fromField}
+								value={customFrom}
+								class="input input-sm"
+								class:input-error={invalidRange}
+								type="date"
+								max={customTo || undefined}
+								aria-invalid={invalidRange}
+								aria-describedby={invalidRange ? `${uid}-invalid` : undefined}
+								oninput={(event) => editCustom('from', event)}
+							/>
+						</label>
+						<label class="vf-field">
+							<span>{t('filters.to')}</span>
+							<input
+								value={customTo}
+								class="input input-sm"
+								class:input-error={invalidRange}
+								type="date"
+								min={customFrom || undefined}
+								aria-invalid={invalidRange}
+								aria-describedby={invalidRange ? `${uid}-invalid` : undefined}
+								oninput={(event) => editCustom('to', event)}
+							/>
+						</label>
+						{#if invalidRange}
+							<p
+								id={`${uid}-invalid`}
+								class="vf-error"
+								role="alert"
+								{@attach (node) => node.scrollIntoView({ block: 'nearest' })}
+							>
+								{t('filters.invalidRange')}
+							</p>
+						{/if}
+					</div>
+				{/if}
 			{/snippet}
 		</Dropdown>
+	</span>
+
+	{#if withUnit}
+		<span class="vf-menu" onfocusout={(event) => leaveMenu(event, unitMenu)}>
+			<Dropdown
+				bind:this={unitMenu}
+				class="vf-trigger"
+				data-active={unit !== DEFAULT_UNIT || undefined}
+				aria-label={t('filters.menu', { label: unitHeading, value: unitLabel(unit) })}
+				panelClass="vf-panel rounded-box border border-base-content/10 bg-base-100 p-2 shadow-lg"
+			>
+				{@render trigger(unitLabel(unit))}
+				{#snippet content()}
+					{@render menuTitle(`${uid}-unit`, unitHeading)}
+					<Listbox
+						options={unitChoices}
+						value={unit}
+						onpick={pickUnit}
+						autofocus
+						aria-labelledby={`${uid}-unit`}
+					/>
+				{/snippet}
+			</Dropdown>
+		</span>
 	{/if}
 </div>
 
@@ -342,6 +357,9 @@
 		border-color: color-mix(in oklch, var(--color-primary) 45%, transparent);
 		background: color-mix(in oklch, var(--color-primary) 10%, var(--color-base-100));
 		color: var(--ink-primary);
+	}
+	.vf-menu {
+		display: contents;
 	}
 	.vf-value {
 		white-space: nowrap;
