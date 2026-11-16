@@ -2,7 +2,7 @@
 	import { tick } from 'svelte';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { sortable } from '@viniaraujo68/plinth/attachments';
-	import { Combobox, DragHandle, Select } from '@viniaraujo68/plinth/components';
+	import { Combobox, DragHandle, SegmentedControl, Select } from '@viniaraujo68/plinth/components';
 	import { confirm } from '@viniaraujo68/plinth/confirm';
 	import { toast } from '@viniaraujo68/plinth/toast';
 	import { post, errorMessage } from '$lib/http.js';
@@ -269,6 +269,17 @@
 	function pickDate(value) {
 		date = value;
 		showDateInput = false;
+	}
+
+	const dateChoice = $derived(
+		showDateInput ? 'other' : date === today ? 'today' : date === yesterday ? 'yesterday' : 'other'
+	);
+
+	/** @param {string} choice */
+	function pickDateChoice(choice) {
+		if (choice === 'today') pickDate(today);
+		else if (choice === 'yesterday') pickDate(yesterday);
+		else showDateInput = true;
 	}
 
 	function addTeam() {
@@ -702,36 +713,16 @@
 		<div class="when-where">
 			<div class="block">
 				<span class="blabel" id="date-label">{t('day.date')}</span>
-				<div class="chips" role="group" aria-labelledby="date-label">
-					<button
-						type="button"
-						class="btn btn-sm tap"
-						class:btn-soft={!showDateInput && date === today}
-						class:btn-primary={!showDateInput && date === today}
-						onclick={() => pickDate(today)}
-					>
-						{t('day.today')}
-					</button>
-					<button
-						type="button"
-						class="btn btn-sm tap"
-						class:btn-soft={!showDateInput && date === yesterday}
-						class:btn-primary={!showDateInput && date === yesterday}
-						onclick={() => pickDate(yesterday)}
-					>
-						{t('day.yesterday')}
-					</button>
-					<button
-						type="button"
-						class="btn btn-sm tap"
-						class:btn-soft={showDateInput}
-						class:btn-primary={showDateInput}
-						onclick={() => (showDateInput = true)}
-					>
-						<Icon name="calendar" class="size-4" />
-						{t('day.otherDate')}
-					</button>
-				</div>
+				<SegmentedControl
+					options={[
+						{ id: 'today', label: t('day.today') },
+						{ id: 'yesterday', label: t('day.yesterday') },
+						{ id: 'other', label: t('day.otherDate') }
+					]}
+					value={dateChoice}
+					label={t('day.date')}
+					onchange={pickDateChoice}
+				/>
 				{#if showDateInput}
 					<input
 						class="input mt-2 w-full"
@@ -1260,14 +1251,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
-	}
-	.chips {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px;
-	}
-	.tap {
-		min-height: 40px;
 	}
 	.venue-row {
 		display: flex;
