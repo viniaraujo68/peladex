@@ -251,6 +251,7 @@
 
 <style>
 	.charts {
+		container-type: inline-size;
 		display: grid;
 		grid-template-columns: repeat(auto-fit, var(--split-track));
 		gap: 16px;
@@ -298,7 +299,7 @@
 		border-top-style: dashed;
 		border-top-color: color-mix(in oklch, var(--color-base-content) 38%, transparent);
 	}
-	@media (min-width: 1176px) {
+	@container (min-width: 1136px) {
 		.charts.paired > section {
 			display: grid;
 			grid-row: span 3;
