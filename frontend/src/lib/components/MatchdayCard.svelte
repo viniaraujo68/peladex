@@ -1,4 +1,5 @@
 <script>
+	import { SegmentedControl } from '@viniaraujo68/plinth/components';
 	import { toast } from '@viniaraujo68/plinth/toast';
 	import { formatMatchdayDate } from '$lib/format.svelte.js';
 	import { matchdayMessage } from '$lib/share.js';
@@ -62,6 +63,11 @@
 	);
 
 	let lineupsOpen = $state(false);
+	let lineupTeam = $state(/** @type {number|null} */ (null));
+	const shownLineup = $derived(lineupTeam ?? matchday.standings[0]?.team_id ?? null);
+	const lineupOptions = $derived(
+		matchday.standings.map((row) => ({ id: String(row.team_id), label: teamName(row.name) }))
+	);
 
 	/** @param {(goal: import('$lib/types.js').Goal) => number|null} pick */
 	const countBy = (pick) => {
@@ -259,9 +265,18 @@
 					<span class="caret" class:open={lineupsOpen}><Icon name="chevron" class="size-4" /></span>
 				</button>
 				{#if lineupsOpen}
+					<div class="lineup-pick">
+						<SegmentedControl
+							options={lineupOptions}
+							value={String(shownLineup)}
+							label={t('day.lineups')}
+							size="sm"
+							onchange={(id) => (lineupTeam = Number(id))}
+						/>
+					</div>
 					<div class="lineups">
 						{#each matchday.standings as row (row.team_id)}
-							<section class="lineup">
+							<section class="lineup" class:picked={row.team_id === shownLineup}>
 								<h4 class="lineup-team">
 									<TeamCrest name={teamName(row.name)} color={row.color} class="size-4 shrink-0" />
 									{teamName(row.name)}
@@ -416,6 +431,9 @@
 		flex-direction: column;
 		gap: 8px;
 	}
+	.lineup-pick {
+		display: none;
+	}
 	.lineup-team {
 		display: inline-flex;
 		align-items: center;
@@ -438,5 +456,16 @@
 		font-size: 0.82rem;
 		color: var(--ink-muted);
 		white-space: pre-wrap;
+	}
+	@media (max-width: 640px) {
+		.lineup-pick {
+			display: block;
+		}
+		.lineup:not(.picked) {
+			display: none;
+		}
+		.lineup-team {
+			display: none;
+		}
 	}
 </style>
