@@ -217,7 +217,7 @@
 	});
 </script>
 
-<div class="charts">
+<div class="charts" class:paired={own && hasGoals}>
 	{#if own}
 		<section class="card flex flex-col gap-3 bg-base-100 p-5">
 			<h3 class="font-semibold">{t('stats.evolution')}</h3>
@@ -252,7 +252,7 @@
 <style>
 	.charts {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(560px, 100%), 1fr));
+		grid-template-columns: repeat(auto-fit, var(--split-track));
 		gap: 16px;
 	}
 	.charts > section {
@@ -271,9 +271,7 @@
 		gap: 8px;
 	}
 	.chart-wrap.short {
-		flex: 1 0 190px;
-		height: auto;
-		min-height: 0;
+		height: 190px;
 	}
 	.legend {
 		display: flex;
@@ -299,5 +297,15 @@
 	.dash.dotted {
 		border-top-style: dashed;
 		border-top-color: color-mix(in oklch, var(--color-base-content) 38%, transparent);
+	}
+	@media (min-width: 1176px) {
+		.charts.paired > section {
+			display: grid;
+			grid-row: span 3;
+			grid-template-rows: subgrid;
+		}
+		.paired .chart-wrap.short {
+			height: auto;
+		}
 	}
 </style>

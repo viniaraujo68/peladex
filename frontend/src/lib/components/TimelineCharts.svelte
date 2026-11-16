@@ -164,7 +164,8 @@
 <style>
 	.timeline {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(560px, 100%), 1fr));
+		grid-template-columns: repeat(auto-fit, var(--split-track));
+		align-items: start;
 		gap: 16px;
 	}
 	.timeline > section {
