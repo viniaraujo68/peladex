@@ -322,6 +322,7 @@
 	/** @param {number} playerId */
 	function togglePlayer(playerId) {
 		const current = assigned.get(playerId);
+		editingGoal = null;
 		teams = teams.map((team, index) => {
 			if (index === current) {
 				return { ...team, playerIds: team.playerIds.filter((id) => id !== playerId) };
@@ -1256,7 +1257,7 @@
 												{t('day.goalOffMatch', { name: nameById.get(goal.playerId) ?? '?' })}
 												<button
 													type="button"
-													class="btn btn-soft btn-error btn-xs ml-1"
+													class="btn btn-soft btn-error btn-xs hit-44 ml-1"
 													onclick={() => removeGoal(index, goalIndex)}
 												>
 													{t('day.removeGoal')}

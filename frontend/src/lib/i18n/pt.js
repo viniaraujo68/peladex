@@ -540,7 +540,7 @@ export default {
 	'day.goalOf': 'Gol de {name}',
 	'day.markOwnGoal': 'Gol contra',
 	'day.removeGoal': 'Remover gol',
-	'day.goalOffMatch': '{name} não joga mais neste jogo. Tire o gol ou devolva o jogador ao time.',
+	'day.goalOffMatch': '{name} não está em nenhum dos times deste jogo. Tire o gol ou devolva o jogador ao time.',
 	'day.tapToEdit': 'Toque num gol para trocar a assistência ou marcar gol contra.',
 	'day.totalAssists': {
 		one: '{count} assistência',
