@@ -10,11 +10,16 @@ export const OWNER_TAB_IDS = [...PUBLIC_TAB_IDS, 'settings'];
 export const DEFAULT_TAB = PUBLIC_TAB_IDS[0];
 
 /** @type {string[]} */
-const FILTERED_TABS = ['ranking', 'players', 'combos', 'stats'];
+const FILTERED_TABS = ['matchdays', 'ranking', 'players', 'combos', 'stats'];
 
 /** @param {string} tab */
 export function hasViewFilters(tab) {
 	return FILTERED_TABS.includes(tab);
+}
+
+/** @param {string} tab */
+export function hasDayTypeFilter(tab) {
+	return tab !== 'matchdays';
 }
 
 /** @param {string} tab @param {boolean} trackScorers */

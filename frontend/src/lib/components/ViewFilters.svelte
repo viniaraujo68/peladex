@@ -26,11 +26,12 @@
 	 * @type {{
 	 *   days: import('$lib/types.js').Days,
 	 *   mixedDays: boolean,
+	 *   dayType?: boolean,
 	 *   unit?: boolean,
 	 *   unitTitle?: string
 	 * }}
 	 */
-	let { days, mixedDays, unit: withUnit = false, unitTitle } = $props();
+	let { days, mixedDays, dayType: withDayType = true, unit: withUnit = false, unitTitle } = $props();
 
 	/** @typedef {import('@viniaraujo68/plinth/components').SelectOption} Option */
 
@@ -45,7 +46,9 @@
 	const unit = $derived(visibleUnit(parseUnit(params.get('per')), single));
 	const unitHeading = $derived(unitTitle ?? t('unit.label'));
 
-	const showDayType = $derived(mixedDays || dayTypeParam(params) !== null);
+	const showDayType = $derived(
+		withDayType && (mixedDays || dayTypeParam(params) !== null)
+	);
 	const defaultDayType = $derived(days.rotation_matchdays > 0 ? 'rotation' : 'all');
 
 	/** @type {Record<import('$lib/types.js').DayType, number>} */
@@ -270,7 +273,7 @@
 	</div>
 {/if}
 
-{#if days.day_type === 'all' && hasBothDayTypes(days)}
+{#if withDayType && days.day_type === 'all' && hasBothDayTypes(days)}
 	<p class="vf-hint">{t('dayType.hint.all')}</p>
 {/if}
 

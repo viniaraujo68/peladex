@@ -23,13 +23,14 @@
 	import {
 		DEFAULT_TAB,
 		OWNER_TAB_IDS,
+		hasDayTypeFilter,
 		hasUnitFilter,
 		hasViewFilters,
 		ownerTabs,
 		unitFilterTitle
 	} from '$lib/groupTabs.js';
 	import ViewFilters from '$lib/components/ViewFilters.svelte';
-	import { dayTypeParam, dayTypeQuery, mixesDayTypes, setDayTypeContext } from '$lib/dayType.js';
+	import { dayTypeParam, mixesDayTypes, setDayTypeContext } from '$lib/dayType.js';
 	import { createGroupView, withQuery } from '$lib/groupView.svelte.js';
 	import { periodParam, viewFilterQuery } from '$lib/period.js';
 	import { groupShareLink } from '$lib/share.js';
@@ -63,10 +64,7 @@
 
 	/** @param {number} playerId */
 	const playerHref = (playerId) =>
-		withQuery(
-			`/groups/${groupId}/players/${playerId}`,
-			hasViewFilters(view.tab) ? filterQuery : dayTypeQuery(dayType)
-		);
+		withQuery(`/groups/${groupId}/players/${playerId}`, filterQuery);
 
 	$effect(() => {
 		if (auth.ready && !auth.user) goto(loginUrl(page.url));
@@ -205,6 +203,7 @@
 		<ViewFilters
 			days={stats.days}
 			mixedDays={mixesDayTypes(matchdays)}
+			dayType={hasDayTypeFilter(view.tab)}
 			unit={hasUnitFilter(view.tab, group.track_scorers)}
 			unitTitle={unitFilterTitle(view.tab, group.track_scorers && group.track_assists)}
 		/>
@@ -237,6 +236,7 @@
 		{#if view.tab === 'matchdays'}
 			<MatchdaysList
 				{matchdays}
+				{period}
 				editable
 				showMismatch={showMismatchBadge}
 				groupName={group.name}
