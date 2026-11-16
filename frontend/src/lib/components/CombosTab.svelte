@@ -78,14 +78,16 @@
 	<div bind:this={top} class="anchor">
 		<PlayerCompare {ranking} {players} {a} {b} {period} onPick={setSides} {runCombo} {playerHref} />
 	</div>
-	<div class="boards">
-		{#if pairs}
-			<PairLeaderboard board={pairs} onMinDays={setMinDays} {playerHref} onCompare={show} />
-		{/if}
-		{#if rivalries}
-			<RivalryBoard board={rivalries} onMinDays={setMinDays} {playerHref} onCompare={show} />
-		{/if}
-	</div>
+	{#if pairs || rivalries}
+		<div class="boards">
+			{#if pairs}
+				<PairLeaderboard board={pairs} onMinDays={setMinDays} {playerHref} onCompare={show} />
+			{/if}
+			{#if rivalries}
+				<RivalryBoard board={rivalries} onMinDays={setMinDays} {playerHref} onCompare={show} />
+			{/if}
+		</div>
+	{/if}
 </div>
 
 <style>
@@ -94,7 +96,7 @@
 	}
 	.boards {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(560px, 100%), 1fr));
+		grid-template-columns: repeat(auto-fit, var(--split-track));
 		align-items: start;
 		gap: 16px;
 	}

@@ -94,12 +94,12 @@
 <style>
 	.container {
 		width: 100%;
-		max-width: 1640px;
+		max-width: var(--page-width);
 		margin: 0 auto;
 		padding: 0 20px;
 	}
 	:global(.site-nav) {
-		--plinth-top-bar-width: 1640px;
+		--plinth-top-bar-width: var(--page-width);
 	}
 	.brand {
 		display: flex;
