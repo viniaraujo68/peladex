@@ -23,6 +23,12 @@ export function replaceParams(updates) {
 	});
 }
 
+/** @param {string} href @param {string} query */
+export function withQuery(href, query) {
+	if (!query) return href;
+	return `${href}${href.includes('?') ? '&' : '?'}${query}`;
+}
+
 /** @param {URLSearchParams} params @param {string} key */
 export function readIdListParam(params, key) {
 	const ids = (params.get(key) ?? '')

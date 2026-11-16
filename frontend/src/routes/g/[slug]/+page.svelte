@@ -23,8 +23,8 @@
 		unitFilterTitle
 	} from '$lib/groupTabs.js';
 	import ViewFilters from '$lib/components/ViewFilters.svelte';
-	import { dayTypeParam, dayTypeQuery, withQuery, setDayTypeContext } from '$lib/dayType.js';
-	import { createGroupView } from '$lib/groupView.svelte.js';
+	import { dayTypeParam, dayTypeQuery, setDayTypeContext } from '$lib/dayType.js';
+	import { createGroupView, withQuery } from '$lib/groupView.svelte.js';
 
 	/** @type {{ data: { group: import('$lib/types.js').PublicGroup|null, status: number } }} */
 	let { data } = $props();

@@ -17,12 +17,6 @@ export function dayTypeQuery(dayType) {
 	return dayType ? `day_type=${dayType}` : '';
 }
 
-/** @param {string} href @param {string} query */
-export function withQuery(href, query) {
-	if (!query) return href;
-	return `${href}${href.includes('?') ? '&' : '?'}${query}`;
-}
-
 /** @param {import('./types.js').Days} days */
 export function hasBothDayTypes(days) {
 	return days.rotation_matchdays > 0 && days.single_game_matchdays > 0;
