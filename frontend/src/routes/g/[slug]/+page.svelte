@@ -177,6 +177,6 @@
 
 <style>
 	.panel {
-		scroll-margin-top: 128px;
+		scroll-margin-top: calc(80px + var(--view-filters-height, 0px));
 	}
 </style>
