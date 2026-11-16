@@ -1,3 +1,4 @@
+from collections import defaultdict
 from collections.abc import Hashable, Iterable
 from dataclasses import dataclass, field
 from itertools import groupby
@@ -64,6 +65,16 @@ def record_points(record: Results, group: models.Group) -> int:
         + record.draws * group.draw_points
         + record.losses * group.loss_points
     )
+
+
+@dataclass(slots=True)
+class Meeting(Results):
+    matches: int = 0
+    days: set[int] = field(default_factory=set)
+
+
+def flipped(record: Results) -> Results:
+    return Results(wins=record.losses, draws=record.draws, losses=record.wins)
 
 
 def tally_results(team_keys: Iterable[Hashable],
@@ -140,3 +151,41 @@ def champion_team_id(tallies: dict[int, TeamTally], group: models.Group) -> int 
         if _head_to_head(first, second) == _head_to_head(second, first):
             return None
     return leaders[0].team.id
+
+
+def partner_records(matchdays: list[models.Matchday],
+                    group: models.Group) -> dict[tuple[int, int], dict]:
+    records: dict[tuple[int, int], dict] = defaultdict(
+        lambda: {"days": 0, "matches": 0, "points": 0}
+    )
+    for matchday in matchdays:
+        tallies = tally(matchday, group)
+        for team in matchday.teams:
+            row = tallies[team.id]
+            if row.played == 0:
+                continue
+            ids = sorted(member.player_id for member in team.members)
+            for index, first in enumerate(ids):
+                for second in ids[index + 1:]:
+                    record = records[(first, second)]
+                    record["days"] += 1
+                    record["matches"] += row.played
+                    record["points"] += row.points
+    return records
+
+
+def head_to_heads(matchdays: list[models.Matchday]) -> dict[tuple[int, int], Meeting]:
+    table: dict[tuple[int, int], Meeting] = defaultdict(Meeting)
+    for matchday in matchdays:
+        members = {team.id: [m.player_id for m in team.members] for team in matchday.teams}
+        for match in matchday.matches:
+            for home_player in members.get(match.home_team_id, []):
+                for away_player in members.get(match.away_team_id, []):
+                    is_flipped = home_player > away_player
+                    key = (away_player, home_player) if is_flipped else (home_player, away_player)
+                    ours, theirs = scores(match, at_home=not is_flipped)
+                    row = table[key]
+                    row.matches += 1
+                    row.days.add(matchday.id)
+                    row.add_result(ours, theirs)
+    return table

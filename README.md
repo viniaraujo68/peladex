@@ -55,11 +55,14 @@ jogo único.
 ### O que as estatísticas de dupla medem — e o que não medem
 
 Os times são **fixos o dia inteiro**. Para dois jogadores do mesmo time, a "winrate jogando
-junto" é literalmente a campanha daquele time naquele dia: **cada dia vale uma observação,
-não cada jogo**. Por isso:
+junto" é a campanha daquele time naquele dia. O aproveitamento junto **soma os jogos de
+todos os dias e divide uma vez**, como o Ranking: um dia de 8 jogos pesa mais que um de 5.
+O quadro de Duplas, as Rivalidades e o perfil contam do mesmo jeito. Por isso:
 
-- `partners` usa o aproveitamento do time **por dia**;
-- `opponents` usa o confronto direto entre os dois times **por dia**;
+- `partners` soma pontos e jogos dos dias em que os dois estavam no mesmo time, e o
+  "sem" soma os outros jogos do jogador;
+- `opponents` soma os jogos em que os dois estavam em lados opostos, e o "sem" soma os
+  outros jogos do jogador;
 - pares com menos de `min_days` dias juntos **não aparecem** (padrão 3, ajustável na tela).
 
 Com 21 jogadores são 210 duplas possíveis e ~63 observações de dupla por dia. Só depois de
@@ -213,7 +216,7 @@ Além da tabela do dia, ranking e artilharia:
 - **Últimos 5** — aproveitamento nos cinco últimos dias jogados, e **presença** sobre os
   dias do período.
 - **Sequência** de dias como campeão, atual e a maior.
-- **Duplas da pelada** — quem rende mais e menos junto, medido por dia e com mínimo de dias.
+- **Duplas da pelada** — quem rende mais e menos junto, contado por jogo e com mínimo de dias.
 - **Quem passa pra quem** — o par que mais produz gol, um dando o passe e o outro
   finalizando.
 - **Combinações** — escolha quem joga junto e, se quiser, contra
