@@ -72,8 +72,10 @@ export function periodSelection(period, presets) {
 export function periodLabel(period, presets) {
 	const preset = presets.find((p) => p.id === periodSelection(period, presets));
 	if (preset) return preset.label;
-	const from = formatNumericDate(period.from);
-	const to = formatNumericDate(period.to);
+	const thisYear = String(new Date().getFullYear());
+	const withYear = [period.from, period.to].some((day) => day && !day.startsWith(thisYear));
+	const from = formatNumericDate(period.from, withYear);
+	const to = formatNumericDate(period.to, withYear);
 	if (!to) return t('period.since', { date: from });
 	if (!from) return t('period.until', { date: to });
 	return t('period.range', { from, to });

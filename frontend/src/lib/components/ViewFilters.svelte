@@ -67,6 +67,14 @@
 	let periodOpen = $state(false);
 	let fromField = $state(/** @type {HTMLInputElement|undefined} */ (undefined));
 
+	let barHeight = $state(0);
+
+	$effect(() => {
+		const root = document.documentElement;
+		root.style.setProperty('--view-filters-height', `${barHeight}px`);
+		return () => root.style.removeProperty('--view-filters-height');
+	});
+
 	let custom = $state(false);
 	let customFrom = $state('');
 	let customTo = $state('');
@@ -163,7 +171,7 @@
 	<p {id} class="vf-title">{text}</p>
 {/snippet}
 
-<div class="viewfilters">
+<div class="viewfilters" bind:offsetHeight={barHeight}>
 	{#if showDayType}
 		<Dropdown
 			bind:this={dayMenu}
@@ -294,8 +302,9 @@
 		top: calc(4rem + 1px);
 		z-index: 30;
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: 8px;
+		gap: 6px 8px;
 		margin: -16px 0 16px;
 		padding-block: 6px;
 		border-bottom: 1px solid color-mix(in oklch, var(--color-base-content) 10%, transparent);
@@ -303,11 +312,11 @@
 	}
 	.viewfilters :global(.vf-trigger) {
 		display: inline-flex;
-		min-width: 0;
+		flex: none;
 		height: 36px;
 		align-items: center;
 		gap: 6px;
-		padding: 0 12px;
+		padding: 0 10px;
 		border: 1px solid color-mix(in oklch, var(--color-base-content) 16%, transparent);
 		border-radius: var(--radius-field);
 		background: var(--color-base-100);
@@ -329,8 +338,6 @@
 		color: var(--ink-primary);
 	}
 	.vf-value {
-		overflow: hidden;
-		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
 	.vf-caret {

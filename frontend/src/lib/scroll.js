@@ -1,4 +1,8 @@
-const PANEL_OFFSET = 128;
+const PANEL_OFFSET = 80;
+
+function panelOffset() {
+	return PANEL_OFFSET + (document.querySelector('.viewfilters')?.getBoundingClientRect().height ?? 0);
+}
 
 /** @param {HTMLElement} node */
 export function scrollParent(node) {
@@ -14,12 +18,12 @@ export function scrollParent(node) {
 
 /** @param {HTMLElement} panel */
 export function revealPanelStart(panel) {
-	if (panel.getBoundingClientRect().top < PANEL_OFFSET) panel.scrollIntoView({ block: 'start' });
+	if (panel.getBoundingClientRect().top < panelOffset()) panel.scrollIntoView({ block: 'start' });
 }
 
 /** @param {HTMLElement} list */
 export function revealListRows(list) {
 	const row = list.querySelector('li');
 	if (!row || row.getBoundingClientRect().top <= window.innerHeight / 2) return;
-	scrollParent(list).scrollTop += list.getBoundingClientRect().top - PANEL_OFFSET;
+	scrollParent(list).scrollTop += list.getBoundingClientRect().top - panelOffset();
 }
