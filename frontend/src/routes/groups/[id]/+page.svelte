@@ -205,7 +205,7 @@
 		<ViewFilters
 			days={stats.days}
 			mixedDays={mixesDayTypes(matchdays)}
-			unit={hasUnitFilter(view.tab, group.track_scorers, view.focus)}
+			unit={hasUnitFilter(view.tab, group.track_scorers)}
 			unitTitle={unitFilterTitle(view.tab, group.track_scorers && group.track_assists)}
 		/>
 	{/if}
