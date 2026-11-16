@@ -203,7 +203,6 @@
 						<PeriodFilter
 							from={dateFrom}
 							to={dateTo}
-							caption={false}
 							onchange={(range) => {
 								dateFrom = range.from;
 								dateTo = range.to;

@@ -36,7 +36,7 @@
 	 *   previousRanking: import('$lib/types.js').PlayerRow[],
 	 *   playerHref?: (playerId: number) => string,
 	 *   unit: import('$lib/metrics.js').Unit,
-	 *   onUnit: (unit: import('$lib/metrics.js').Unit) => void,
+	 *   onUnit?: (unit: import('$lib/metrics.js').Unit) => void,
 	 *   sort: import('@viniaraujo68/plinth/table').SortState,
 	 *   onSort: (sort: import('@viniaraujo68/plinth/table').SortState) => void,
 	 *   only?: number[]|null,
@@ -513,7 +513,7 @@
 		options={unitChoices}
 		value={unit}
 		label={t('unit.label')}
-		onchange={(id) => onUnit(/** @type {import('$lib/metrics.js').Unit} */ (id))}
+		onchange={(id) => onUnit?.(/** @type {import('$lib/metrics.js').Unit} */ (id))}
 	/>
 {/snippet}
 
@@ -534,7 +534,7 @@
 			label={t('tab.ranking')}
 			sortLabel={(column) => t('ranking.sortByColumn', { column: column.label })}
 			card={playerCard}
-			toolbar={unitBar}
+			toolbar={onUnit ? unitBar : undefined}
 			{storageKey}
 			resizable
 			columnsLabel={t('columns.menu')}

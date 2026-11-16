@@ -69,6 +69,17 @@ export function formatShortDate(date) {
 	});
 }
 
+/** @param {string|null|undefined} date */
+export function formatNumericDate(date) {
+	if (!date) return '';
+	const day = new Date(date + 'T00:00:00');
+	return day.toLocaleDateString(localeTag(), {
+		day: '2-digit',
+		month: '2-digit',
+		...(day.getFullYear() === new Date().getFullYear() ? {} : { year: '2-digit' })
+	});
+}
+
 /** @param {number|null|undefined} value */
 export function formatAverage(value) {
 	if (value === null || value === undefined) return '—';

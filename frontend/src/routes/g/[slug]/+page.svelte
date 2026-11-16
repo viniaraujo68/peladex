@@ -1,5 +1,5 @@
 <script>
-	import { periodParam, periodQuery, periodUpdates } from '$lib/period.js';
+	import { periodParam, periodQuery } from '$lib/period.js';
 	import { publicErrorMessage } from '$lib/publicApi.js';
 	import { publicPhotoUrl } from '$lib/photo.js';
 	import { page } from '$app/state';
@@ -14,11 +14,16 @@
 	import MatchdaysList from '$lib/components/MatchdaysList.svelte';
 	import { Tabs } from '@viniaraujo68/plinth/components';
 	import PublicGroupHeader from '$lib/components/PublicGroupHeader.svelte';
-	import { DEFAULT_TAB, PUBLIC_TAB_IDS, publicTabs } from '$lib/groupTabs.js';
-	import DayTypeFilter from '$lib/components/DayTypeFilter.svelte';
-	import PeriodFilter from '$lib/components/PeriodFilter.svelte';
+	import {
+		DEFAULT_TAB,
+		PUBLIC_TAB_IDS,
+		hasUnitFilter,
+		hasViewFilters,
+		publicTabs
+	} from '$lib/groupTabs.js';
+	import ViewFilters from '$lib/components/ViewFilters.svelte';
 	import { dayTypeParam, dayTypeQuery, withQuery, setDayTypeContext } from '$lib/dayType.js';
-	import { createGroupView, replaceParams } from '$lib/groupView.svelte.js';
+	import { createGroupView } from '$lib/groupView.svelte.js';
 
 	/** @type {{ data: { group: import('$lib/types.js').PublicGroup|null, status: number } }} */
 	let { data } = $props();
@@ -90,26 +95,6 @@
 	const shareUrl = $derived(page.url.origin + page.url.pathname);
 </script>
 
-{#snippet dayTypeBar()}
-	{#if group}
-		<DayTypeFilter
-			days={group.stats.days}
-			onchange={(value) => replaceParams({ day_type: value })}
-		/>
-	{/if}
-{/snippet}
-
-{#snippet periodBar()}
-	{@render dayTypeBar()}
-	<div class="card bg-base-100 p-4">
-		<PeriodFilter
-			from={period.from}
-			to={period.to}
-			onchange={(range) => replaceParams(periodUpdates(range))}
-		/>
-	</div>
-{/snippet}
-
 <svelte:head>
 	<title>{title}</title>
 	{#if group}
@@ -139,6 +124,10 @@
 		class="mb-6"
 	/>
 
+	{#if hasViewFilters(view.tab)}
+		<ViewFilters days={group.stats.days} unit={hasUnitFilter(view.tab, group.track_scorers)} />
+	{/if}
+
 	<div
 		id="public-panel"
 		class="panel"
@@ -147,20 +136,9 @@
 		bind:this={view.panel}
 	>
 		{#if view.tab === 'ranking'}
-			<RankingTab
-				stats={group.stats}
-				{view}
-				{playerHref}
-				before={periodBar}
-			/>
+			<RankingTab stats={group.stats} {view} {playerHref} />
 		{:else if view.tab === 'players'}
-			<PlayersTab
-				stats={group.stats}
-				evolution={group.evolution}
-				{view}
-				{playerHref}
-				before={periodBar}
-			/>
+			<PlayersTab stats={group.stats} evolution={group.evolution} {view} {playerHref} />
 		{:else if view.tab === 'combos'}
 			<CombosTab
 				root={base}
@@ -170,11 +148,9 @@
 				{period}
 				{dayType}
 				{playerHref}
-				before={periodBar}
 			/>
 		{:else if view.tab === 'stats'}
 			<div class="flex flex-col gap-4">
-				{@render periodBar()}
 				<GroupStats stats={group.stats} />
 				{#if timeline}
 					<TimelineCharts {timeline} />
@@ -195,6 +171,6 @@
 
 <style>
 	.panel {
-		scroll-margin-top: 80px;
+		scroll-margin-top: 128px;
 	}
 </style>

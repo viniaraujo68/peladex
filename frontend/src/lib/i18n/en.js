@@ -233,16 +233,6 @@ export default {
 	'dayType.rotation': 'Rotation',
 	'dayType.single': 'Single match',
 	'dayType.all': 'All',
-	'dayType.hint.rotation': {
-		one: 'Only days with several matches. {single} single-match day is left out.',
-		other: 'Only days with several matches. {single} single-match days are left out.'
-	},
-	'dayType.hint.single': {
-		one: 'Only one-match days. {rotation} rotation day is left out.',
-		other: 'Only one-match days. {rotation} rotation days are left out.'
-	},
-	'dayType.hint.all':
-		'Rotation and single matches mixed: win rate and per-match averages compare matches of different lengths.',
 	'day.singleGame': 'Single match',
 	'player.singleGameBadge': 'single match',
 	'day.champion': 'Winner of the day',
@@ -260,6 +250,10 @@ export default {
 	'filters.count': '{shown} of {total}',
 	'filters.playerSearch': 'Search player…',
 	'filters.invalidRange': 'Start date is after end date',
+	'filters.menu': '{label}: {value}',
+	'period.since': 'Since {date}',
+	'period.until': 'Until {date}',
+	'period.range': '{from} – {to}',
 
 	'standings.team': 'Team',
 	'standings.played': 'P',
@@ -559,7 +553,6 @@ export default {
 	},
 	'records.totalAssists': 'Assists',
 	'stats.period': 'Period',
-	'stats.periodCaption': 'Period:',
 	'stats.periodAll': 'All',
 	'stats.periodMonth': 'This month',
 	'stats.periodLastMonth': 'Last month',
@@ -744,8 +737,6 @@ export default {
 	'compare.neverFaced': 'Never faced each other.',
 	'compare.draws': 'draws',
 	'compare.removePlayer': 'Remove {name}',
-	'unit.captionBoth': 'Goals and assists:',
-	'unit.captionGoals': 'Goals:',
 	'metric.matches': 'Most matches',
 	'metric.matchesGroup': 'Matches',
 	'streaks.back': '← All streaks',

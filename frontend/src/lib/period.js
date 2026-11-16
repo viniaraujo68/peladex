@@ -1,4 +1,16 @@
+import {
+	CUSTOM_PRESET_ID,
+	allTime,
+	buildRange,
+	lastMonth,
+	lastMonths,
+	thisMonth
+} from '@viniaraujo68/plinth/components';
 import { dayTypeParam, dayTypeQuery } from './dayType.js';
+import { formatNumericDate } from './format.svelte.js';
+import { t } from './i18n.svelte.js';
+
+/** @typedef {{ from: string, to: string }} Period */
 
 /** @param {string|null} value */
 function isoDate(value) {
@@ -7,12 +19,12 @@ function isoDate(value) {
 	return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(value) ? value : '';
 }
 
-/** @param {URLSearchParams} params @returns {{ from: string, to: string }} */
+/** @param {URLSearchParams} params @returns {Period} */
 export function periodParam(params) {
 	return { from: isoDate(params.get('date_from')), to: isoDate(params.get('date_to')) };
 }
 
-/** @param {{ from: string, to: string }} period */
+/** @param {Period} period */
 export function periodQuery(period) {
 	return [period.from ? `date_from=${period.from}` : '', period.to ? `date_to=${period.to}` : '']
 		.filter(Boolean)
@@ -26,7 +38,43 @@ export function viewFilterQuery(params) {
 		.join('&');
 }
 
-/** @param {{ from: string, to: string }} range */
+/** @param {Period} range */
 export function periodUpdates(range) {
 	return { date_from: range.from || null, date_to: range.to || null };
+}
+
+export function periodPresets() {
+	return [
+		allTime(t('stats.periodAll'), 'all'),
+		thisMonth(t('stats.periodMonth'), 'month'),
+		lastMonth(t('stats.periodLastMonth'), 'lastMonth'),
+		lastMonths(6, t('stats.period6m'), '6m'),
+		lastMonths(12, t('stats.periodYear'), '12m')
+	];
+}
+
+/**
+ * The preset that names `period` today, or `CUSTOM_PRESET_ID` for a pair no preset spells out.
+ *
+ * @param {Period} period
+ * @param {ReturnType<typeof periodPresets>} presets
+ */
+export function periodSelection(period, presets) {
+	const now = Date.now();
+	const match = presets.find((preset) => {
+		const range = buildRange(preset, now, 'date');
+		return range.from === period.from && range.to === period.to;
+	});
+	return match?.id ?? CUSTOM_PRESET_ID;
+}
+
+/** @param {Period} period @param {ReturnType<typeof periodPresets>} presets */
+export function periodLabel(period, presets) {
+	const preset = presets.find((p) => p.id === periodSelection(period, presets));
+	if (preset) return preset.label;
+	const from = formatNumericDate(period.from);
+	const to = formatNumericDate(period.to);
+	if (!to) return t('period.since', { date: from });
+	if (!from) return t('period.until', { date: to });
+	return t('period.range', { from, to });
 }

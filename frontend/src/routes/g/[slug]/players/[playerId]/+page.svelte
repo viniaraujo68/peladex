@@ -4,13 +4,12 @@
 	import { goto } from '$app/navigation';
 	import { t } from '$lib/i18n.svelte.js';
 	import { setGroupTracking } from '$lib/tracking.svelte.js';
-	import DayTypeFilter from '$lib/components/DayTypeFilter.svelte';
+	import ViewFilters from '$lib/components/ViewFilters.svelte';
 	import PlayerProfile from '$lib/components/PlayerProfile.svelte';
 	import PlayerTitle from '$lib/components/PlayerTitle.svelte';
 	import { Tabs } from '@viniaraujo68/plinth/components';
 	import { publicTabs } from '$lib/groupTabs.js';
 	import { setDayTypeContext } from '$lib/dayType.js';
-	import { replaceParams } from '$lib/groupView.svelte.js';
 	import { viewFilterQuery } from '$lib/period.js';
 	import { publicPhotoUrl } from '$lib/photo.js';
 
@@ -86,6 +85,7 @@
 		center
 		class="mb-6"
 	/>
+	<ViewFilters days={detail.days} />
 	<div id="public-panel" role="tabpanel" aria-labelledby="ptab-players">
 		<PlayerTitle
 			name={detail.name}
@@ -94,9 +94,6 @@
 			positions={detail.positions}
 			photoUrl={publicPhotoUrl(slug, detail.player_id, detail.photo_version, token)}
 		/>
-		<div class="mb-4">
-			<DayTypeFilter days={detail.days} onchange={(value) => replaceParams({ day_type: value })} />
-		</div>
 		{#key viewQuery}
 			<PlayerProfile
 				{detail}

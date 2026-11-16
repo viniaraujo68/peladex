@@ -8,7 +8,7 @@ import {
 	sortFromParams,
 	sortToParams
 } from '@viniaraujo68/plinth/table';
-import { DEFAULT_UNIT, parseUnit } from './metrics.js';
+import { parseUnit } from './metrics.js';
 import { revealPanelStart, scrollParent } from './scroll.js';
 
 /** @type {import('@viniaraujo68/plinth/table').SortState} */
@@ -77,10 +77,6 @@ export function createGroupView({ tabIds, defaultTab }) {
 				keepFocus: true,
 				noScroll: true
 			});
-		},
-		/** @param {import('./metrics.js').Unit} unit */
-		setUnit(unit) {
-			return replaceParams({ per: unit === DEFAULT_UNIT ? null : unit });
 		},
 		/** @param {import('@viniaraujo68/plinth/table').SortState} sort */
 		setSort(sort) {

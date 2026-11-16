@@ -12,7 +12,6 @@
 	import { setGroupTracking } from '$lib/tracking.svelte.js';
 	import { t } from '$lib/i18n.svelte.js';
 	import GroupStats from '$lib/components/GroupStats.svelte';
-	import PeriodFilter from '$lib/components/PeriodFilter.svelte';
 	import CombosTab from '$lib/components/CombosTab.svelte';
 	import PlayersTab from '$lib/components/PlayersTab.svelte';
 	import RankingTab from '$lib/components/RankingTab.svelte';
@@ -21,11 +20,17 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import MatchdaysList from '$lib/components/MatchdaysList.svelte';
 	import OwnerGroupHeader from '$lib/components/OwnerGroupHeader.svelte';
-	import { DEFAULT_TAB, OWNER_TAB_IDS, ownerTabs } from '$lib/groupTabs.js';
-	import DayTypeFilter from '$lib/components/DayTypeFilter.svelte';
+	import {
+		DEFAULT_TAB,
+		OWNER_TAB_IDS,
+		hasUnitFilter,
+		hasViewFilters,
+		ownerTabs
+	} from '$lib/groupTabs.js';
+	import ViewFilters from '$lib/components/ViewFilters.svelte';
 	import { dayTypeParam, dayTypeQuery, withQuery, setDayTypeContext } from '$lib/dayType.js';
-	import { createGroupView, replaceParams } from '$lib/groupView.svelte.js';
-	import { periodParam, periodQuery, periodUpdates } from '$lib/period.js';
+	import { createGroupView } from '$lib/groupView.svelte.js';
+	import { periodParam, periodQuery } from '$lib/period.js';
 	import { groupShareLink } from '$lib/share.js';
 	import { ownerPhotoUrl } from '$lib/photo.js';
 
@@ -154,23 +159,6 @@
 	}
 </script>
 
-{#snippet dayTypeBar()}
-	{#if stats}
-		<DayTypeFilter days={stats.days} onchange={(value) => replaceParams({ day_type: value })} />
-	{/if}
-{/snippet}
-
-{#snippet periodBar()}
-	{@render dayTypeBar()}
-	<div class="card bg-base-100 p-4">
-		<PeriodFilter
-			from={period.from}
-			to={period.to}
-			onchange={(range) => replaceParams(periodUpdates(range))}
-		/>
-	</div>
-{/snippet}
-
 <svelte:head>
 	<title>{group ? t('title.group', { name: group.name }) : t('title.home')}</title>
 </svelte:head>
@@ -209,6 +197,10 @@
 		controls="group-panel"
 		class="mb-6"
 	/>
+
+	{#if hasViewFilters(view.tab)}
+		<ViewFilters days={stats.days} unit={hasUnitFilter(view.tab, group.track_scorers)} />
+	{/if}
 
 	{#if showMismatchBadge && mismatchCount > 0}
 		{#if view.tab === 'matchdays'}
@@ -250,15 +242,9 @@
 				onDelete={deleteMatchday}
 			/>
 		{:else if view.tab === 'ranking'}
-			<RankingTab {stats} {view} {playerHref} before={periodBar} />
+			<RankingTab {stats} {view} {playerHref} />
 		{:else if view.tab === 'players'}
-			<PlayersTab
-				{stats}
-				{evolution}
-				{view}
-				{playerHref}
-				before={periodBar}
-			/>
+			<PlayersTab {stats} {evolution} {view} {playerHref} />
 		{:else if view.tab === 'combos'}
 			<CombosTab
 				root={`/groups/${groupId}`}
@@ -267,11 +253,9 @@
 				{period}
 				{dayType}
 				{playerHref}
-				before={periodBar}
 			/>
 		{:else if view.tab === 'stats'}
 			<div class="flex flex-col gap-4">
-				{@render periodBar()}
 				<GroupStats {stats} />
 				{#if timeline}
 					<TimelineCharts {timeline} />
@@ -285,7 +269,7 @@
 
 <style>
 	.panel {
-		scroll-margin-top: 80px;
+		scroll-margin-top: 128px;
 	}
 	.warn {
 		display: inline-flex;
@@ -303,6 +287,9 @@
 		.warn {
 			margin-top: -6px;
 		}
+	}
+	:global(.viewfilters) + .warn {
+		margin-top: -4px;
 	}
 	.tappable {
 		cursor: pointer;

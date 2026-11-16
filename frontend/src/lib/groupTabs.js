@@ -9,6 +9,19 @@ export const PUBLIC_TAB_IDS = ['matchdays', 'ranking', 'players', 'combos', 'sta
 export const OWNER_TAB_IDS = [...PUBLIC_TAB_IDS, 'settings'];
 export const DEFAULT_TAB = PUBLIC_TAB_IDS[0];
 
+/** @type {string[]} */
+const FILTERED_TABS = ['ranking', 'players', 'combos', 'stats'];
+
+/** @param {string} tab */
+export function hasViewFilters(tab) {
+	return FILTERED_TABS.includes(tab);
+}
+
+/** @param {string} tab @param {boolean} trackScorers */
+export function hasUnitFilter(tab, trackScorers) {
+	return tab === 'ranking' || (tab === 'players' && trackScorers);
+}
+
 /** @param {string[]} ids */
 const labelled = (ids) => ids.map((id) => ({ id, label: t(`tab.${id}`) }));
 

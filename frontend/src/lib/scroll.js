@@ -1,4 +1,4 @@
-const PANEL_OFFSET = 80;
+const PANEL_OFFSET = 128;
 
 /** @param {HTMLElement} node */
 export function scrollParent(node) {

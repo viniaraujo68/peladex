@@ -1,12 +1,7 @@
 <script>
-	import {
-		DateRangePicker,
-		allTime,
-		lastMonth,
-		lastMonths,
-		thisMonth
-	} from '@viniaraujo68/plinth/components';
+	import { DateRangePicker } from '@viniaraujo68/plinth/components';
 	import { t } from '$lib/i18n.svelte.js';
+	import { periodPresets } from '$lib/period.js';
 
 	/**
 	 * The period a group's numbers cover, as calendar days: `''` leaves that side open, so
@@ -15,19 +10,12 @@
 	 * @type {{
 	 *   from: string,
 	 *   to: string,
-	 *   onchange: (range: { from: string, to: string }) => void,
-	 *   caption?: boolean
+	 *   onchange: (range: { from: string, to: string }) => void
 	 * }}
 	 */
-	let { from, to, onchange, caption = true } = $props();
+	let { from, to, onchange } = $props();
 
-	const presets = $derived([
-		allTime(t('stats.periodAll'), 'all'),
-		thisMonth(t('stats.periodMonth'), 'month'),
-		lastMonth(t('stats.periodLastMonth'), 'lastMonth'),
-		lastMonths(6, t('stats.period6m'), '6m'),
-		lastMonths(12, t('stats.periodYear'), '12m')
-	]);
+	const presets = $derived(periodPresets());
 
 	/** @param {{ from: string, to: string }} range */
 	function change(range) {
@@ -40,7 +28,6 @@
 	{presets}
 	value={{ from, to }}
 	label={t('stats.period')}
-	caption={caption ? t('stats.periodCaption') : undefined}
 	fieldLabels="beside"
 	customLabel={t('stats.periodCustom')}
 	fromLabel={t('filters.from')}

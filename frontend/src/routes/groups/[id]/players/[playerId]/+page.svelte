@@ -10,10 +10,9 @@
 	import { setGroupTracking } from '$lib/tracking.svelte.js';
 	import PlayerProfile from '$lib/components/PlayerProfile.svelte';
 	import PlayerTitle from '$lib/components/PlayerTitle.svelte';
-	import DayTypeFilter from '$lib/components/DayTypeFilter.svelte';
+	import ViewFilters from '$lib/components/ViewFilters.svelte';
 	import { ownerTabs } from '$lib/groupTabs.js';
 	import { withQuery, setDayTypeContext } from '$lib/dayType.js';
-	import { replaceParams } from '$lib/groupView.svelte.js';
 	import { viewFilterQuery } from '$lib/period.js';
 	import { ownerPhotoUrl } from '$lib/photo.js';
 
@@ -91,6 +90,10 @@
 	/>
 {/if}
 
+{#if detail}
+	<ViewFilters days={detail.days} />
+{/if}
+
 <div id="group-panel" role="tabpanel" aria-labelledby="tab-players">
 	{#if loading}
 		<div class="flex flex-col gap-4" role="status">
@@ -110,9 +113,6 @@
 			positions={detail.positions}
 			photoUrl={ownerPhotoUrl(groupId, detail.player_id, detail.photo_version)}
 		/>
-		<div class="mb-4">
-			<DayTypeFilter days={detail.days} onchange={(value) => replaceParams({ day_type: value })} />
-		</div>
 		{#key filterQuery}
 			<PlayerProfile
 				{detail}
