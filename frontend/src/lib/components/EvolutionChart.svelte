@@ -1,9 +1,11 @@
 <script>
 	import { onMount, untrack } from 'svelte';
+	import { Combobox } from '@viniaraujo68/plinth/components';
 	import { getThemeContext } from '@viniaraujo68/plinth/theme';
 	import { readChartTheme } from '$lib/chartTheme.js';
 	import { formatAverage, formatRate, formatShortDate } from '$lib/format.svelte.js';
 	import { i18n, t } from '$lib/i18n.svelte.js';
+	import Icon from './Icon.svelte';
 
 	/**
 	 * @type {{
@@ -67,6 +69,10 @@
 	const hiddenIds = $derived(hiddenOverride ?? defaultHidden);
 	const hiddenCount = $derived(series.filter((s) => hiddenIds.includes(s.id)).length);
 	const allHidden = $derived(series.length > 0 && hiddenCount === series.length);
+	const shownSeries = $derived(series.filter((s) => !hiddenIds.includes(s.id)));
+	const addOptions = $derived(
+		series.filter((s) => hiddenIds.includes(s.id)).map((s) => ({ value: s.id, label: s.label }))
+	);
 
 	/**
 	 * @param {import('$lib/types.js').EvolutionSeries} s
@@ -382,19 +388,32 @@
 
 		{#if series.length >= 2}
 			<div class="legend" role="group" aria-label={t('chart.series')}>
-				{#each series as s (s.id)}
-					<button
-						type="button"
-						class="chip"
-						class:off={isHidden(s.id)}
-						aria-pressed={!isHidden(s.id)}
-						onclick={() => toggle(s.id)}
-					>
+				{#each shownSeries as s (s.id)}
+					<button type="button" class="chip" onclick={() => toggle(s.id)}>
 						<span class="swatch" style="--swatch: {s.color}; --fill: {s.fill}"></span>
 						<span class="name">{s.label}</span>
 						<span class="value">{formatValue(currentValue(s))}</span>
+						<Icon name="close" class="size-3 opacity-55" />
 					</button>
 				{/each}
+				{#if addOptions.length}
+					<Combobox
+						options={addOptions}
+						bind:value={() => null, (id) => id && toggle(id)}
+						placeholder={t('players.search')}
+						emptyLabel={t('day.playerNoMatch')}
+						aria-label={t('chart.addSeries')}
+						class="add"
+					>
+						{#snippet option(item)}
+							{@const s = series.find((entry) => entry.id === item.value)}
+							<span class="opt">
+								<span class="name">{item.label}</span>
+								{#if s}<span class="value">{formatValue(currentValue(s))}</span>{/if}
+							</span>
+						{/snippet}
+					</Combobox>
+				{/if}
 				<div class="legend-actions">
 					{#if hiddenCount > 0}
 						<button type="button" class="reset" onclick={showAll}>
@@ -479,20 +498,14 @@
 		color: color-mix(in oklch, var(--color-base-content) 62%, transparent);
 		font-variant-numeric: tabular-nums;
 	}
-	.chip.off {
-		border-style: dashed;
-		background-color: transparent;
+	.opt {
+		display: flex;
+		justify-content: space-between;
+		gap: 12px;
 	}
-	.chip.off .swatch {
-		background: none;
-		box-shadow: inset 0 0 0 1.5px var(--swatch);
-	}
-	.chip.off .name {
-		color: color-mix(in oklch, var(--color-base-content) 55%, transparent);
-		text-decoration: line-through;
-	}
-	.chip.off .value {
-		color: color-mix(in oklch, var(--color-base-content) 40%, transparent);
+	.legend :global(.add) {
+		width: 13rem;
+		max-width: 100%;
 	}
 	.reset {
 		min-height: 36px;
