@@ -23,10 +23,11 @@
 	/**
 	 * @type {{
 	 *   days: import('$lib/types.js').Days,
-	 *   unit?: boolean
+	 *   unit?: boolean,
+	 *   unitTitle?: string
 	 * }}
 	 */
-	let { days, unit: withUnit = false } = $props();
+	let { days, unit: withUnit = false, unitTitle } = $props();
 
 	/** @typedef {import('@viniaraujo68/plinth/components').SelectOption} Option */
 
@@ -39,6 +40,7 @@
 	const selection = $derived(periodSelection(period, presets));
 	const single = $derived(days.day_type === 'single');
 	const unit = $derived(visibleUnit(parseUnit(params.get('per')), single));
+	const unitHeading = $derived(unitTitle ?? t('unit.label'));
 
 	const showDayType = $derived(
 		hasBothDayTypes(days) || dayTypeParam(params) !== null || selection !== 'all'
@@ -278,12 +280,12 @@
 			bind:this={unitMenu}
 			class="vf-trigger"
 			data-active={unit !== DEFAULT_UNIT || undefined}
-			aria-label={t('filters.menu', { label: t('unit.label'), value: unitLabel(unit) })}
+			aria-label={t('filters.menu', { label: unitHeading, value: unitLabel(unit) })}
 			panelClass="vf-panel rounded-box border border-base-content/10 bg-base-100 p-2 shadow-lg"
 		>
 			{@render trigger(unitLabel(unit))}
 			{#snippet content()}
-				{@render menuTitle(`${uid}-unit`, t('unit.label'))}
+				{@render menuTitle(`${uid}-unit`, unitHeading)}
 				<Listbox
 					options={unitChoices}
 					value={unit}

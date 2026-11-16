@@ -22,6 +22,12 @@ export function hasUnitFilter(tab, trackScorers) {
 	return tab === 'ranking' || (tab === 'players' && trackScorers);
 }
 
+/** @param {string} tab @param {boolean} trackAssists */
+export function unitFilterTitle(tab, trackAssists) {
+	if (tab !== 'players') return undefined;
+	return t(trackAssists ? 'unit.scopeBoth' : 'unit.scopeGoals');
+}
+
 /** @param {string[]} ids */
 const labelled = (ids) => ids.map((id) => ({ id, label: t(`tab.${id}`) }));
 

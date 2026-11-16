@@ -25,7 +25,8 @@
 		OWNER_TAB_IDS,
 		hasUnitFilter,
 		hasViewFilters,
-		ownerTabs
+		ownerTabs,
+		unitFilterTitle
 	} from '$lib/groupTabs.js';
 	import ViewFilters from '$lib/components/ViewFilters.svelte';
 	import { dayTypeParam, dayTypeQuery, withQuery, setDayTypeContext } from '$lib/dayType.js';
@@ -201,7 +202,11 @@
 	/>
 
 	{#if hasViewFilters(view.tab)}
-		<ViewFilters days={stats.days} unit={hasUnitFilter(view.tab, group.track_scorers)} />
+		<ViewFilters
+			days={stats.days}
+			unit={hasUnitFilter(view.tab, group.track_scorers)}
+			unitTitle={unitFilterTitle(view.tab, group.track_scorers && group.track_assists)}
+		/>
 	{/if}
 
 	{#if showMismatchBadge && mismatchCount > 0}

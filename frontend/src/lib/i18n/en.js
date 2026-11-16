@@ -666,6 +666,8 @@ export default {
 	'unit.total': 'Total',
 	'unit.match': 'Per match',
 	'unit.day': 'Per day',
+	'unit.scopeBoth': 'Unit for goals and assists',
+	'unit.scopeGoals': 'Unit for goals',
 	'unit.label': 'Unit',
 	'unit.short.match': 'match',
 	'unit.short.day': 'day',
