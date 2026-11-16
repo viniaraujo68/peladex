@@ -290,7 +290,8 @@
 			margin-top: -6px;
 		}
 	}
-	:global(.viewfilters) + .warn {
+	:global(.viewfilters) + .warn,
+	:global(.vf-hint) + .warn {
 		margin-top: -4px;
 	}
 	.tappable {
