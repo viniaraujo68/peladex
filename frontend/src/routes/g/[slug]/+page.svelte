@@ -132,6 +132,7 @@
 			days={group.stats.days}
 			mixedDays={mixesDayTypes(group.matchdays)}
 			narrow={view.tab === 'matchdays'}
+			defaultDayType={view.tab === 'matchdays' ? 'all' : undefined}
 			unit={hasUnitFilter(view.tab, group.track_scorers)}
 			unitTitle={unitFilterTitle(view.tab, group.track_scorers && group.track_assists)}
 		/>
@@ -168,7 +169,7 @@
 			<MatchdaysList
 				matchdays={group.matchdays}
 				{period}
-				dayType={group.stats.days.day_type}
+				dayType={dayType ?? 'all'}
 				showMismatch={false}
 				{playerHref}
 				photoUrl={(playerId, version) => publicPhotoUrl(slug, playerId, version, token)}

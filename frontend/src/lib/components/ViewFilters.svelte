@@ -27,11 +27,19 @@
 	 *   days: import('$lib/types.js').Days,
 	 *   mixedDays: boolean,
 	 *   narrow?: boolean,
+	 *   defaultDayType?: import('$lib/types.js').DayType,
 	 *   unit?: boolean,
 	 *   unitTitle?: string
 	 * }}
 	 */
-	let { days, mixedDays, narrow = false, unit: withUnit = false, unitTitle } = $props();
+	let {
+		days,
+		mixedDays,
+		narrow = false,
+		defaultDayType,
+		unit: withUnit = false,
+		unitTitle
+	} = $props();
 
 	/** @typedef {import('@viniaraujo68/plinth/components').SelectOption} Option */
 
@@ -47,7 +55,9 @@
 	const unitHeading = $derived(unitTitle ?? t('unit.label'));
 
 	const showDayType = $derived(mixedDays || dayTypeParam(params) !== null);
-	const defaultDayType = $derived(days.rotation_matchdays > 0 ? 'rotation' : 'all');
+	const dayType = $derived(
+		defaultDayType ? (dayTypeParam(params) ?? defaultDayType) : days.day_type
+	);
 
 	/** @type {Record<import('$lib/types.js').DayType, number>} */
 	const dayCounts = $derived({
@@ -170,13 +180,12 @@
 		<FilterMenu
 			bind:this={dayMenu}
 			title={t('dayType.label')}
-			value={t(`dayType.${days.day_type}`)}
-			active={days.day_type !== defaultDayType}
+			value={dayType === 'all' ? t('dayType.allDays') : t(`dayType.${dayType}`)}
 		>
 			{#snippet children(/** @type {string} */ titleId)}
 				<Listbox
 					options={dayOptions}
-					value={days.day_type}
+					value={dayType}
 					onpick={pickDayType}
 					autofocus
 					aria-labelledby={titleId}
@@ -190,7 +199,7 @@
 								})}
 							</span>
 						</span>
-						{#if row.value === 'all'}
+						{#if row.value === 'all' && !narrow}
 							<span class="vf-note">{t('dayType.hint.all')}</span>
 						{/if}
 					{/snippet}
@@ -203,7 +212,6 @@
 		bind:this={periodMenu}
 		title={t('stats.period')}
 		value={periodLabel(period, presets)}
-		active={selection !== 'all'}
 	>
 		{#snippet children(/** @type {string} */ titleId)}
 			<Listbox
@@ -221,7 +229,6 @@
 			bind:this={unitMenu}
 			title={unitHeading}
 			value={unitLabel(unit)}
-			active={unit !== DEFAULT_UNIT}
 		>
 			{#snippet children(/** @type {string} */ titleId)}
 				<Listbox
@@ -271,7 +278,7 @@
 	</div>
 {/if}
 
-{#if !narrow && days.day_type === 'all' && hasBothDayTypes(days)}
+{#if !narrow && dayType === 'all' && hasBothDayTypes(days)}
 	<p class="vf-hint">{t('dayType.hint.all')}</p>
 {/if}
 

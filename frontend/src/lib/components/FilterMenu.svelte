@@ -6,11 +6,10 @@
 	 * @type {{
 	 *   title: string,
 	 *   value: string,
-	 *   active?: boolean,
 	 *   children: import('svelte').Snippet<[string]>
 	 * }}
 	 */
-	let { title, value, active = false, children } = $props();
+	let { title, value, children } = $props();
 
 	const uid = $props.id();
 	const titleId = `${uid}-title`;
@@ -41,7 +40,6 @@
 		bind:this={menu}
 		class="vf-trigger"
 		aria-haspopup="listbox"
-		data-active={active || undefined}
 		aria-label={t('filters.menu', { label: title, value })}
 		panelClass="vf-panel rounded-box border border-base-content/10 bg-base-100 p-2 shadow-lg"
 	>
@@ -79,11 +77,6 @@
 	.menu :global(.vf-trigger:focus-visible) {
 		outline: 2px solid var(--color-primary);
 		outline-offset: 2px;
-	}
-	.menu :global(.vf-trigger[data-active]) {
-		border-color: color-mix(in oklch, var(--color-primary) 45%, transparent);
-		background: color-mix(in oklch, var(--color-primary) 10%, var(--color-base-100));
-		color: var(--ink-primary);
 	}
 	.value {
 		white-space: nowrap;
