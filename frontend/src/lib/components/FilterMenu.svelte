@@ -7,19 +7,10 @@
 	 *   title: string,
 	 *   value: string,
 	 *   active?: boolean,
-	 *   expanded?: boolean,
-	 *   room?: number,
 	 *   children: import('svelte').Snippet<[string]>
 	 * }}
 	 */
-	let {
-		title,
-		value,
-		active = false,
-		expanded = $bindable(false),
-		room = 0,
-		children
-	} = $props();
+	let { title, value, active = false, children } = $props();
 
 	const uid = $props.id();
 	const titleId = `${uid}-title`;
@@ -43,53 +34,11 @@
 		node.addEventListener('keydown', onKeydown);
 		return () => node.removeEventListener('keydown', onKeydown);
 	}
-
-	/**
-	 * Opening a menu that needs `room` pixels below the bar, when the bar has not stuck under the
-	 * top bar yet, first scrolls the page until it does: the panel is placed once, as it opens, so
-	 * room made afterwards would not reach it.
-	 *
-	 * @param {HTMLElement} node
-	 */
-	function makeRoom(node) {
-		/** @param {MouseEvent} event */
-		const onClick = (event) => {
-			const bar = node.closest('.viewfilters');
-			const trigger = node.querySelector('.vf-trigger');
-			const panel = node.querySelector('.vf-panel');
-			if (!room || !bar || !trigger?.contains(/** @type {Node} */ (event.target))) return;
-			if (panel?.matches(':popover-open')) return;
-			if (window.innerHeight - bar.getBoundingClientRect().bottom >= room) return;
-			const gap = bar.getBoundingClientRect().top - parseFloat(getComputedStyle(bar).top);
-			if (gap > 0) window.scrollBy({ top: gap, behavior: 'instant' });
-		};
-		node.addEventListener('click', onClick, true);
-		return () => node.removeEventListener('click', onClick, true);
-	}
-
-	/**
-	 * Focuses the list before a tap on one of its rows does, without scrolling: the list's own
-	 * focus call would scroll a panel that is scrolled inside, and the tap would land on another row.
-	 *
-	 * @param {HTMLElement} node
-	 */
-	function keepTapOnRow(node) {
-		/** @param {PointerEvent} event */
-		const onPointerdown = (event) => {
-			const list = /** @type {HTMLElement|null} */ (
-				/** @type {HTMLElement} */ (event.target).closest?.('[role=listbox]')
-			);
-			if (list && document.activeElement !== list) list.focus({ preventScroll: true });
-		};
-		node.addEventListener('pointerdown', onPointerdown, true);
-		return () => node.removeEventListener('pointerdown', onPointerdown, true);
-	}
 </script>
 
-<span class="menu" {@attach closeOnTabOut} {@attach makeRoom} {@attach keepTapOnRow}>
+<span class="menu" {@attach closeOnTabOut}>
 	<Dropdown
 		bind:this={menu}
-		bind:expanded
 		class="vf-trigger"
 		aria-haspopup="listbox"
 		data-active={active || undefined}

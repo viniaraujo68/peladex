@@ -296,6 +296,7 @@
 		}
 	}
 	:global(.viewfilters) + .warn,
+	:global(.vf-range) + .warn,
 	:global(.vf-hint) + .warn {
 		margin-top: -4px;
 	}
