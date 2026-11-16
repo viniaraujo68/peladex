@@ -10,10 +10,16 @@
 	let { count, label, head, children } = $props();
 
 	const MAX_COLUMNS = 5;
+	const MAX_WIDE_COLUMNS = 7;
+	const MAX_WIDEST_COLUMNS = 8;
 
 	let current = $state(0);
 
-	const columns = $derived(Math.ceil(count / Math.ceil(count / MAX_COLUMNS)));
+	/** @param {number} max */
+	const balanced = (max) => Math.ceil(count / Math.ceil(count / max));
+	const columns = $derived(balanced(MAX_COLUMNS));
+	const wideColumns = $derived(balanced(MAX_WIDE_COLUMNS));
+	const widestColumns = $derived(balanced(MAX_WIDEST_COLUMNS));
 
 	/** @param {Event & { currentTarget: HTMLElement }} event */
 	function track(event) {
@@ -39,7 +45,15 @@
 			{#if count > 1}<span class="tcount">{current + 1}/{count}</span>{/if}
 		</div>
 	{/if}
-	<div class="deck" style:--columns={columns} role="region" aria-label={label} onscroll={track}>
+	<div
+		class="deck"
+		style:--columns={columns}
+		style:--wide-columns={wideColumns}
+		style:--widest-columns={widestColumns}
+		role="region"
+		aria-label={label}
+		onscroll={track}
+	>
 		{@render children()}
 	</div>
 </div>
@@ -76,6 +90,16 @@
 	@media (min-width: 1000px) {
 		.deck {
 			grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+		}
+	}
+	@media (min-width: 1500px) {
+		.deck {
+			grid-template-columns: repeat(var(--wide-columns), minmax(0, 1fr));
+		}
+	}
+	@media (min-width: 1640px) {
+		.deck {
+			grid-template-columns: repeat(var(--widest-columns), minmax(0, 1fr));
 		}
 	}
 	.head.bare {
