@@ -109,10 +109,15 @@ export function metricValue(row, metric, unit) {
 }
 
 /** @param {PlayerRow} row @param {Metric} metric @param {Unit} unit */
-export function rankValue(row, metric, unit) {
-	if ((metric.lowerWins || isAverage(metric, unit)) && !row.qualified) return null;
+export function comparableValue(row, metric, unit) {
 	if (metric.lowerWins && row.matches === 0) return null;
 	return metricValue(row, metric, unit);
+}
+
+/** @param {PlayerRow} row @param {Metric} metric @param {Unit} unit */
+export function rankValue(row, metric, unit) {
+	if ((metric.lowerWins || isAverage(metric, unit)) && !row.qualified) return null;
+	return comparableValue(row, metric, unit);
 }
 
 /** @param {number|null} value @param {Metric} metric @param {Unit} unit */

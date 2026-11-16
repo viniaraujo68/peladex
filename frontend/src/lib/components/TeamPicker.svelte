@@ -97,6 +97,13 @@
 	import { localeTag, t } from '$lib/i18n.svelte.js';
 	import { errorMessage, get } from '$lib/http.js';
 	import { formatAverage, formatRate } from '$lib/format.svelte.js';
+	import {
+		comparableValue,
+		formatMetric,
+		metricById,
+		metricValue,
+		unitValue
+	} from '$lib/metrics.js';
 	import { ownerPhotoUrl } from '$lib/photo.js';
 	import FormDots from './FormDots.svelte';
 	import Icon from './Icon.svelte';
@@ -144,17 +151,23 @@
 	let days = $state(/** @type {import('$lib/types.js').Days|null} */ (null));
 	let chosenDayType = $state(/** @type {import('$lib/types.js').DayType|null} */ (null));
 	const dayType = $derived(chosenDayType ?? (teamCount === 2 ? 'single' : 'rotation'));
-	/** @typedef {'rate'|'goals'|'assists'|'conceded'} SortKey */
-	let sortBy = $state(/** @type {SortKey} */ ('rate'));
+	/** @typedef {'win_rate'|'goals'|'assists'|'goals_conceded'} SortKey */
+	/** @typedef {Exclude<SortKey, 'win_rate'>} PerMatchKey */
+	let sortBy = $state(/** @type {SortKey} */ ('win_rate'));
 	const sortKeys = $derived(
 		/** @type {SortKey[]} */ ([
-			'rate',
+			'win_rate',
 			...(trackScorers ? ['goals'] : []),
 			...(trackScorers && trackAssists ? ['assists'] : []),
-			'conceded'
+			'goals_conceded'
 		])
 	);
-	const shownStat = $derived(sortBy === 'rate' ? (trackScorers ? 'goals' : null) : sortBy);
+	const perMatchKeys = $derived(/** @type {PerMatchKey[]} */ (sortKeys.slice(1)));
+	const shownStat = $derived(
+		/** @type {PerMatchKey|null} */ (sortBy === 'win_rate' ? (trackScorers ? 'goals' : null) : sortBy)
+	);
+	/** @param {SortKey} key */
+	const sortLabel = (key) => (key === 'win_rate' ? t('compare.metric.win_rate') : t(`ranking.${key}`));
 	let cardId = $state(/** @type {number|null} */ (null));
 	let cardModal = $state(/** @type {import('@viniaraujo68/plinth/components').Modal|undefined} */ (undefined));
 
@@ -248,7 +261,9 @@
 			const rated = ids.flatMap((id) => statOf(id) ?? []);
 			return {
 				rate: rated.length ? rated.reduce((sum, r) => sum + r.win_rate, 0) / rated.length : null,
-				goals: rated.length ? rated.reduce((sum, r) => sum + r.goals_per_match, 0) : null,
+				goals: rated.length
+					? rated.reduce((sum, r) => sum + unitValue(r, 'goals', 'match'), 0)
+					: null,
 				lines: shownLines.map((line) => ({
 					line,
 					count: ids.filter((id) => lineOf(id) === line).length
@@ -261,13 +276,10 @@
 		/** @param {number} id */
 		const score = (id) => {
 			const stat = statOf(id);
-			if (!stat) return -Number.MAX_VALUE;
-			if (sortBy === 'goals') return stat.goals_per_match;
-			if (sortBy === 'assists') return stat.assists_per_match;
-			if (sortBy === 'conceded') {
-				return stat.matches ? -stat.goals_conceded_per_match : -Number.MAX_VALUE;
-			}
-			return stat.win_rate;
+			const metric = metricById(sortBy);
+			const value = stat && comparableValue(stat, metric, 'match');
+			if (value === null) return -Number.MAX_VALUE;
+			return metric.lowerWins ? -value : value;
 		};
 		return [...pool].sort(
 			(a, b) =>
@@ -277,14 +289,10 @@
 				byName(a, b)
 		);
 	});
-	/**
-	 * @param {import('$lib/types.js').PlayerRow} stat
-	 * @param {SortKey} key
-	 */
+	/** @param {import('$lib/types.js').PlayerRow|null} stat @param {PerMatchKey} key */
 	function perMatch(stat, key) {
-		if (key === 'assists') return stat.assists_per_match;
-		if (key === 'conceded') return stat.goals_conceded_per_match;
-		return stat.goals_per_match;
+		const metric = metricById(key);
+		return formatMetric(stat && metricValue(stat, metric, 'match'), metric, 'match');
 	}
 
 	const canChoose = $derived(!drawing && !(snake && turn === null));
@@ -538,8 +546,8 @@
 						<div class="tsum">
 							<span title={t('metric.win_rate')}>{formatRate(sum.rate)}</span>
 							{#if trackScorers}
-								<span title={t('picker.goalsPerMatchLabel')}>
-									{sum.goals === null ? '—' : t('picker.goalsPerMatch', { n: formatAverage(sum.goals) })}
+								<span title={t('compare.perUnit.goals.match')}>
+									{sum.goals === null ? '—' : t('short.perMatch.goals', { n: formatAverage(sum.goals) })}
 								</span>
 							{/if}
 						</div>
@@ -593,7 +601,7 @@
 									aria-pressed={sortBy === key}
 									onclick={() => (sortBy = key)}
 								>
-									{t(`picker.sort.${key}`)}
+									{sortLabel(key)}
 								</button>
 							{/each}
 						</div>
@@ -638,7 +646,7 @@
 										<span class="prate">{formatRate(stat?.win_rate)}</span>
 										{#if shownStat}
 											<span>
-												{stat ? t(`picker.perMatch.${shownStat}`, { n: formatAverage(perMatch(stat, shownStat)) }) : '—'}
+												{stat ? t(`short.perMatch.${shownStat}`, { n: perMatch(stat, shownStat) }) : '—'}
 											</span>
 										{/if}
 										<span aria-hidden="true"><FormDots form={row?.recent_form ?? []} /></span>
@@ -725,10 +733,10 @@
 					<dt>{t('metric.win_rate')}</dt>
 					<dd>{formatRate(cardStat?.win_rate)}</dd>
 				</div>
-				{#each sortKeys.slice(1) as key (key)}
+				{#each perMatchKeys as key (key)}
 					<div>
-						<dt>{t(`picker.perMatchLabel.${key}`)}</dt>
-						<dd>{cardStat ? formatAverage(perMatch(cardStat, key)) : '—'}</dd>
+						<dt>{t(`compare.perUnit.${key}.match`)}</dt>
+						<dd>{perMatch(cardStat, key)}</dd>
 					</div>
 				{/each}
 				<div>
