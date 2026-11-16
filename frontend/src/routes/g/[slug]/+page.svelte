@@ -17,7 +17,7 @@
 	import { DEFAULT_TAB, PUBLIC_TAB_IDS, publicTabs } from '$lib/groupTabs.js';
 	import DayTypeFilter from '$lib/components/DayTypeFilter.svelte';
 	import PeriodFilter from '$lib/components/PeriodFilter.svelte';
-	import { dayTypeParam, dayTypeQuery, withDayType, setDayTypeContext } from '$lib/dayType.js';
+	import { dayTypeParam, dayTypeQuery, withQuery, setDayTypeContext } from '$lib/dayType.js';
 	import { createGroupView, replaceParams } from '$lib/groupView.svelte.js';
 
 	/** @type {{ data: { group: import('$lib/types.js').PublicGroup|null, status: number } }} */
@@ -41,11 +41,7 @@
 	const period = $derived(periodParam(page.url.searchParams));
 
 	/** @param {number} playerId */
-	const playerHref = (playerId) =>
-		withDayType(
-			`/g/${slug}/players/${playerId}${token ? `?t=${encodeURIComponent(token)}` : ''}`,
-			dayType
-		);
+	const playerHref = (playerId) => withQuery(`/g/${slug}/players/${playerId}`, filterQuery);
 
 	const tokenQuery = $derived(token ? `t=${encodeURIComponent(token)}` : '');
 

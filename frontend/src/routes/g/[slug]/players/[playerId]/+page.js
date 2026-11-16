@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { dayTypeParam, dayTypeQuery } from '$lib/dayType.js';
+import { viewFilterQuery } from '$lib/period.js';
 import { fetchPublic } from '$lib/publicApi.js';
 
 export const ssr = true;
@@ -10,9 +10,7 @@ export async function load({ fetch, params, url }) {
 	const tokenQuery = token ? `t=${encodeURIComponent(token)}` : '';
 	const slug = encodeURIComponent(params.slug);
 	const minDays = url.searchParams.get('min') ?? '3';
-	const filterQuery = [tokenQuery, dayTypeQuery(dayTypeParam(url.searchParams))]
-		.filter(Boolean)
-		.join('&');
+	const filterQuery = [tokenQuery, viewFilterQuery(url.searchParams)].filter(Boolean).join('&');
 
 	const detailQuery = [filterQuery, `min_days=${encodeURIComponent(minDays)}`]
 		.filter(Boolean)

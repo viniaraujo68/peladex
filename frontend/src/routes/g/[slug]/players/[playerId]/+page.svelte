@@ -9,8 +9,9 @@
 	import PlayerTitle from '$lib/components/PlayerTitle.svelte';
 	import { Tabs } from '@viniaraujo68/plinth/components';
 	import { publicTabs } from '$lib/groupTabs.js';
-	import { dayTypeParam, dayTypeQuery, setDayTypeContext } from '$lib/dayType.js';
+	import { setDayTypeContext } from '$lib/dayType.js';
 	import { replaceParams } from '$lib/groupView.svelte.js';
+	import { viewFilterQuery } from '$lib/period.js';
 	import { publicPhotoUrl } from '$lib/photo.js';
 
 	/**
@@ -34,8 +35,8 @@
 	const error = $derived(publicErrorMessage(data.status));
 
 	const tokenQuery = $derived(token ? `t=${encodeURIComponent(token)}` : '');
-	const dayType = $derived(dayTypeParam(page.url.searchParams));
-	const filterQuery = $derived([tokenQuery, dayTypeQuery(dayType)].filter(Boolean).join('&'));
+	const viewQuery = $derived(viewFilterQuery(page.url.searchParams));
+	const filterQuery = $derived([tokenQuery, viewQuery].filter(Boolean).join('&'));
 
 	/** @param {number} playerId */
 	const playerHref = (playerId) =>
@@ -96,7 +97,7 @@
 		<div class="mb-4">
 			<DayTypeFilter days={detail.days} onchange={(value) => replaceParams({ day_type: value })} />
 		</div>
-		{#key dayType}
+		{#key viewQuery}
 			<PlayerProfile
 				{detail}
 				evolution={group.evolution}
