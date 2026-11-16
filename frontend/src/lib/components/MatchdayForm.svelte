@@ -9,6 +9,7 @@
 	import { i18n, localeTag, t, teamName } from '$lib/i18n.svelte.js';
 	import { nextMatch } from '$lib/rotation.js';
 	import { explicitTeamColor } from '$lib/teamColor.js';
+	import { createFormDraft, draftDate, draftKey } from '$lib/formDraft.svelte.js';
 	import GoalMark from './GoalMark.svelte';
 	import Icon from './Icon.svelte';
 	import PlayerChipPicker from './PlayerChipPicker.svelte';
@@ -556,14 +557,11 @@
 	});
 
 	// svelte-ignore state_referenced_locally
-	const draftKey = editing
-		? `peladex.draft.matchday.edit.${matchday?.id}`
-		: `peladex.draft.matchday.${groupId}`;
+	const draft = createFormDraft(draftKey(groupId, editing ? matchday?.id : null));
 
 	function formState() {
 		return {
 			date,
-			showDateInput,
 			venueId,
 			mvpId,
 			notes,
@@ -595,53 +593,24 @@
 	});
 	const dirty = $derived(stateJson !== pristineJson);
 
-	/** @type {{savedAt: string, state: any}|null} */
-	let draftPrompt = $state(readDraft());
-
-	function readDraft() {
-		try {
-			const raw = localStorage.getItem(draftKey);
-			if (!raw) return null;
-			const parsed = JSON.parse(raw);
-			return parsed?.state ? parsed : null;
-		} catch {
-			return null;
-		}
-	}
-
-	function clearDraft() {
-		try {
-			localStorage.removeItem(draftKey);
-		} catch {
-			// storage blocked
-		}
-	}
-
 	function restoreDraft() {
-		const s = draftPrompt?.state;
-		draftPrompt = null;
+		const s = draft.take(date);
 		if (!s) return;
-		date = s.date ?? date;
+		date = s.date;
 		showDateInput = date !== today && date !== yesterday;
-		venueId = s.venueId ?? '';
-		mvpId = s.mvpId ?? '';
-		notes = s.notes ?? '';
-		teams = (s.teams ?? []).map((/** @type {TeamDraft} */ team) => ({
+		venueId = s.venueId;
+		mvpId = s.mvpId;
+		notes = s.notes;
+		teams = s.teams.map((team) => ({
 			key: nextTeamKey(),
-			name: team.name ?? '',
+			name: team.name,
 			color: explicitTeamColor(team.color),
-			playerIds: [...(team.playerIds ?? [])]
+			playerIds: team.playerIds
 		}));
-		matches = (s.matches ?? []).map((/** @type {MatchDraft} */ m) => ({
-			home: m.home ?? 0,
-			away: m.away ?? 1,
+		matches = s.matches.map((m) => ({
+			...m,
 			homeScore: clampScore(m.homeScore),
-			awayScore: clampScore(m.awayScore),
-			goals: (m.goals ?? []).map((g) => ({
-				playerId: g.playerId,
-				ownGoal: !!g.ownGoal,
-				assistId: g.assistId ?? null
-			}))
+			awayScore: clampScore(m.awayScore)
 		}));
 		picker = restorePicker(s.picker, new Set(rosterPlayers.map((p) => p.id)), teams.length);
 		activeTeam = 0;
@@ -649,41 +618,12 @@
 		editingGoal = null;
 	}
 
-	function discardDraft() {
-		draftPrompt = null;
-		clearDraft();
-	}
-
-	/** @param {string} json */
-	function saveDraft(json) {
-		try {
-			localStorage.setItem(
-				draftKey,
-				JSON.stringify({ savedAt: new Date().toISOString(), state: JSON.parse(json) })
-			);
-		} catch {
-			// storage blocked
-		}
-	}
-
 	$effect(() => {
 		const json = stateJson;
-		if (!dirty || draftPrompt || submitting) return;
-		const timer = setTimeout(() => saveDraft(json), 500);
+		if (!dirty || draft.prompt || submitting) return;
+		const timer = setTimeout(() => draft.save(json), 500);
 		return () => clearTimeout(timer);
 	});
-
-	/** @param {string} iso */
-	function draftDate(iso) {
-		const d = new Date(iso);
-		if (Number.isNaN(d.getTime())) return iso;
-		return d.toLocaleString(localeTag(), {
-			day: '2-digit',
-			month: 'short',
-			hour: '2-digit',
-			minute: '2-digit'
-		});
-	}
 
 	let leaveConfirmed = false;
 
@@ -708,7 +648,7 @@
 	});
 
 	function onPageHide() {
-		if (dirty && !draftPrompt && !submitting) saveDraft(stateJson);
+		if (dirty && !draft.prompt && !submitting) draft.save(stateJson);
 	}
 
 	function onVisibilityChange() {
@@ -752,7 +692,7 @@
 			submitting = false;
 			return;
 		}
-		clearDraft();
+		draft.clear();
 	}
 </script>
 
@@ -760,14 +700,14 @@
 <svelte:document onvisibilitychange={onVisibilityChange} />
 
 <form class="sheet" onsubmit={submit}>
-	{#if draftPrompt}
+	{#if draft.prompt}
 		<div class="alert alert-soft alert-warning draft">
-			<span>{t('day.draftFound', { date: draftDate(draftPrompt.savedAt) })}</span>
+			<span>{t('day.draftFound', { date: draftDate(draft.prompt.savedAt) })}</span>
 			<span class="flex items-center gap-2">
 				<button type="button" class="btn btn-sm" onclick={restoreDraft}>
 					{t('day.draftRestore')}
 				</button>
-				<button type="button" class="btn btn-sm" onclick={discardDraft}>
+				<button type="button" class="btn btn-sm" onclick={draft.discard}>
 					{t('day.draftDiscard')}
 				</button>
 			</span>
@@ -879,7 +819,7 @@
 						<button
 							type="button"
 							class="btn btn-sm btn-soft btn-primary"
-							disabled={!!draftPrompt}
+							disabled={!!draft.prompt}
 							onclick={openPicker}
 						>
 							{t('picker.open')}
