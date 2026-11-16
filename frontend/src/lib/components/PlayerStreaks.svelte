@@ -5,6 +5,7 @@
 	import { revealListRows } from '$lib/scroll.js';
 	import { getTracking } from '$lib/tracking.svelte.js';
 	import BoardDeck from './BoardDeck.svelte';
+	import ColumnList from './ColumnList.svelte';
 	import FocusBar from './FocusBar.svelte';
 
 	/**
@@ -135,7 +136,7 @@
 			{#if full.length === 0}
 				<p class="hint mt-3">{query ? t('players.noResults', { query }) : t('streaks.nobody')}</p>
 			{:else}
-				<ol class="list spread mt-2">
+				<ColumnList count={full.length} class="mt-2">
 					{#each full as entry (entry.row.player_id)}
 						<li class="srow">
 							<span class="srank">{entry.rank}</span>
@@ -145,7 +146,7 @@
 							<span class="svalue">{t(focused.phrase, { count: entry.count })}</span>
 						</li>
 					{/each}
-				</ol>
+				</ColumnList>
 			{/if}
 		</div>
 	</section>
@@ -202,14 +203,6 @@
 	.list {
 		display: flex;
 		flex-direction: column;
-	}
-	.list.spread {
-		display: block;
-		column-width: 30rem;
-		column-gap: 32px;
-	}
-	.spread > .srow {
-		break-inside: avoid;
 	}
 	.more {
 		align-self: flex-start;

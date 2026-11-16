@@ -19,6 +19,7 @@
 	import { revealListRows } from '$lib/scroll.js';
 	import { getTracking } from '$lib/tracking.svelte.js';
 	import BoardDeck from './BoardDeck.svelte';
+	import ColumnList from './ColumnList.svelte';
 	import FocusBar from './FocusBar.svelte';
 	import RankMove from './RankMove.svelte';
 
@@ -179,7 +180,7 @@
 					{t('players.noResults', { query })}
 				</p>
 			{/if}
-			<ol class="list spread">
+			<ColumnList count={full.ranked.length}>
 				{#each full.ranked as entry (entry.row.player_id)}
 					<li class="lrow">
 						<span class="rank" data-top={entry.rank !== null && entry.rank <= 3}>
@@ -195,12 +196,12 @@
 						</span>
 					</li>
 				{/each}
-			</ol>
+			</ColumnList>
 			{#if full.unranked.length}
 				<p class="divider-label">{t('leaders.fewDays', { count: minMatchdays })}</p>
-				<ol class="list spread muted">
+				<ColumnList count={full.unranked.length}>
 					{#each full.unranked as row (row.player_id)}
-						<li class="lrow">
+						<li class="lrow muted">
 							<span class="rank">—</span>
 							<a class="lname link-hover" href={playerHref(row.player_id)}>{row.name}</a>
 							<span class="ldetail">{metricDetail(row, focused)}</span>
@@ -209,7 +210,7 @@
 							</span>
 						</li>
 					{/each}
-				</ol>
+				</ColumnList>
 			{/if}
 		</section>
 	</div>
@@ -300,14 +301,6 @@
 	}
 	.lrow:last-child {
 		border-bottom: 0;
-	}
-	.list.spread {
-		display: block;
-		column-width: 30rem;
-		column-gap: 32px;
-	}
-	.spread > .lrow {
-		break-inside: avoid;
 	}
 	.lrow.compact {
 		grid-template-columns: 1.8em minmax(0, 1fr) auto;
