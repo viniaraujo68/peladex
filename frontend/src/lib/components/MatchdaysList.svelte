@@ -9,6 +9,7 @@
 	 * @type {{
 	 *   matchdays: import('$lib/types.js').Matchday[],
 	 *   period: import('$lib/period.js').Period,
+	 *   dayType: import('$lib/types.js').DayType,
 	 *   editable?: boolean,
 	 *   showMismatch?: boolean,
 	 *   newHref?: string,
@@ -24,6 +25,7 @@
 	let {
 		matchdays,
 		period,
+		dayType,
 		editable = false,
 		showMismatch = true,
 		newHref = '',
@@ -99,6 +101,7 @@
 			if (venueFilter && m.venue_id !== Number(venueFilter)) return false;
 			if (period.from && m.date < period.from) return false;
 			if (period.to && m.date > period.to) return false;
+			if (dayType !== 'all' && m.single_game !== (dayType === 'single')) return false;
 			if (selectedPlayers.size) {
 				const present = new Set(
 					m.standings.flatMap((s) => s.members.map((member) => member.player_id))
@@ -119,6 +122,7 @@
 	$effect(() => {
 		venueFilter;
 		period;
+		dayType;
 		selectedPlayers;
 		shown = PAGE;
 	});
@@ -141,7 +145,7 @@
 </script>
 
 {#if matchdays.length === 0}
-	<div class="card items-center gap-4 bg-base-100 px-5 py-12 text-center">
+	<div class="card mx-auto max-w-(--form-width) items-center gap-4 bg-base-100 px-5 py-12 text-center">
 		<p class="text-base-content/65">{t('day.noMatches')}</p>
 		{#if newHref}
 			<div class="flex flex-wrap justify-center gap-2">
@@ -273,6 +277,7 @@
 		flex-direction: column;
 		gap: 14px;
 		max-width: var(--form-width);
+		margin-inline: auto;
 	}
 	.fsummary {
 		display: none;

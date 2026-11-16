@@ -26,12 +26,12 @@
 	 * @type {{
 	 *   days: import('$lib/types.js').Days,
 	 *   mixedDays: boolean,
-	 *   dayType?: boolean,
+	 *   narrow?: boolean,
 	 *   unit?: boolean,
 	 *   unitTitle?: string
 	 * }}
 	 */
-	let { days, mixedDays, dayType: withDayType = true, unit: withUnit = false, unitTitle } = $props();
+	let { days, mixedDays, narrow = false, unit: withUnit = false, unitTitle } = $props();
 
 	/** @typedef {import('@viniaraujo68/plinth/components').SelectOption} Option */
 
@@ -46,9 +46,7 @@
 	const unit = $derived(visibleUnit(parseUnit(params.get('per')), single));
 	const unitHeading = $derived(unitTitle ?? t('unit.label'));
 
-	const showDayType = $derived(
-		withDayType && (mixedDays || dayTypeParam(params) !== null)
-	);
+	const showDayType = $derived(mixedDays || dayTypeParam(params) !== null);
 	const defaultDayType = $derived(days.rotation_matchdays > 0 ? 'rotation' : 'all');
 
 	/** @type {Record<import('$lib/types.js').DayType, number>} */
@@ -167,7 +165,7 @@
 	}
 </script>
 
-<div class="viewfilters" bind:offsetHeight={barHeight}>
+<div class="viewfilters" class:narrow bind:offsetHeight={barHeight}>
 	{#if showDayType}
 		<FilterMenu
 			bind:this={dayMenu}
@@ -239,7 +237,7 @@
 </div>
 
 {#if showRange}
-	<div class="vf-range" role="group" aria-label={t('stats.period')}>
+	<div class="vf-range" class:narrow role="group" aria-label={t('stats.period')}>
 		<label class="vf-field">
 			<span>{t('filters.from')}</span>
 			<input
@@ -273,7 +271,7 @@
 	</div>
 {/if}
 
-{#if withDayType && days.day_type === 'all' && hasBothDayTypes(days)}
+{#if !narrow && days.day_type === 'all' && hasBothDayTypes(days)}
 	<p class="vf-hint">{t('dayType.hint.all')}</p>
 {/if}
 
@@ -289,6 +287,11 @@
 		margin: -16px 0 16px;
 		padding-block: 6px;
 		background-color: var(--color-base-100);
+	}
+	.viewfilters.narrow,
+	.vf-range.narrow {
+		max-width: var(--form-width);
+		margin-inline: auto;
 	}
 	.vf-row {
 		display: flex;
