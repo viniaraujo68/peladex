@@ -188,6 +188,7 @@
 			<Dropdown
 				bind:this={dayMenu}
 				class="vf-trigger"
+				aria-haspopup="listbox"
 				data-active={days.day_type !== defaultDayType || undefined}
 				aria-label={t('filters.menu', {
 					label: t('dayType.label'),
@@ -229,6 +230,7 @@
 			bind:this={periodMenu}
 			bind:expanded={periodOpen}
 			class="vf-trigger"
+			aria-haspopup="listbox"
 			data-active={selection !== 'all' || undefined}
 			aria-label={t('filters.menu', { label: t('stats.period'), value: periodLabel(period, presets) })}
 			panelClass="vf-panel rounded-box border border-base-content/10 bg-base-100 p-2 shadow-lg"
@@ -293,6 +295,7 @@
 			<Dropdown
 				bind:this={unitMenu}
 				class="vf-trigger"
+				aria-haspopup="listbox"
 				data-active={unit !== DEFAULT_UNIT || undefined}
 				aria-label={t('filters.menu', { label: unitHeading, value: unitLabel(unit) })}
 				panelClass="vf-panel rounded-box border border-base-content/10 bg-base-100 p-2 shadow-lg"
@@ -369,6 +372,15 @@
 		font-size: 0.7em;
 		opacity: 0.6;
 	}
+	:global(div.vf-panel[popover]) {
+		position-try: most-height top;
+	}
+	:global(.vf-panel [role='listbox']) {
+		max-height: none;
+	}
+	:global(.vf-panel [role='option']) {
+		min-height: 2.625rem;
+	}
 	:global(.vf-panel) {
 		width: min(18rem, calc(100vw - 1rem));
 		max-height: calc(100% - 0.5rem);
@@ -377,7 +389,8 @@
 		overscroll-behavior: contain;
 	}
 	.vf-title {
-		padding: 4px 12px 2px;
+		padding: 2px 12px 0;
+		line-height: 1.4;
 		color: var(--ink-muted);
 		font-size: 0.72rem;
 		font-weight: 600;
