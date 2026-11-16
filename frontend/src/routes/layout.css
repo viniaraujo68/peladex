@@ -24,6 +24,9 @@
 	--series-6: light-dark(#008300, #008300);
 	--series-7: light-dark(#4a3aa7, #9085e9);
 	--series-8: light-dark(#e34948, #e66767);
+	--page-width: 1640px;
+	--form-width: 1040px;
+	--split-track: minmax(min(560px, 100%), 1fr);
 }
 
 :where(.badge-soft, .badge-outline, .badge-ghost):where(.badge-primary) {
