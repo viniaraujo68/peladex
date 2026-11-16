@@ -1,7 +1,9 @@
 const PANEL_OFFSET = 80;
+export const FILTERS_HEIGHT = '--view-filters-height';
 
 function panelOffset() {
-	return PANEL_OFFSET + (document.querySelector('.viewfilters')?.getBoundingClientRect().height ?? 0);
+	const filters = getComputedStyle(document.documentElement).getPropertyValue(FILTERS_HEIGHT);
+	return PANEL_OFFSET + (parseFloat(filters) || 0);
 }
 
 /** @param {HTMLElement} node */

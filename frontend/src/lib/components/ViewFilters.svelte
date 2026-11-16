@@ -10,6 +10,7 @@
 		visibleUnit
 	} from '$lib/dayType.js';
 	import { replaceParams } from '$lib/groupView.svelte.js';
+	import { FILTERS_HEIGHT } from '$lib/scroll.js';
 	import { t } from '$lib/i18n.svelte.js';
 	import FilterMenu from './FilterMenu.svelte';
 	import { DEFAULT_UNIT, parseUnit, unitLabel, unitOptions } from '$lib/metrics.js';
@@ -75,8 +76,8 @@
 
 	$effect(() => {
 		const root = document.documentElement;
-		root.style.setProperty('--view-filters-height', `${barHeight}px`);
-		return () => root.style.removeProperty('--view-filters-height');
+		root.style.setProperty(FILTERS_HEIGHT, `${barHeight}px`);
+		return () => root.style.removeProperty(FILTERS_HEIGHT);
 	});
 
 	let custom = $state(false);
