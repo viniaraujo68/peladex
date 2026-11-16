@@ -12,13 +12,9 @@
 	import { setGroupTracking } from '$lib/tracking.svelte.js';
 	import { revealActiveTab } from '$lib/scroll.js';
 	import { t } from '$lib/i18n.svelte.js';
-	import GroupStats from '$lib/components/GroupStats.svelte';
-	import CombosTab from '$lib/components/CombosTab.svelte';
-	import PlayersTab from '$lib/components/PlayersTab.svelte';
-	import RankingTab from '$lib/components/RankingTab.svelte';
-	import TimelineCharts from '$lib/components/TimelineCharts.svelte';
 	import GroupSettings from '$lib/components/GroupSettings.svelte';
 	import Icon from '$lib/components/Icon.svelte';
+	import GroupAnalysisPanel from '$lib/components/GroupAnalysisPanel.svelte';
 	import MatchdaysList from '$lib/components/MatchdaysList.svelte';
 	import OwnerGroupHeader from '$lib/components/OwnerGroupHeader.svelte';
 	import {
@@ -259,28 +255,20 @@
 				onEdit={(m) => goto(`/groups/${groupId}/matchdays/new?edit=${m.id}`)}
 				onDelete={deleteMatchday}
 			/>
-		{:else if view.tab === 'ranking'}
-			<RankingTab {stats} {view} {playerHref} />
-		{:else if view.tab === 'players'}
-			<PlayersTab {stats} {evolution} {view} {playerHref} />
-		{:else if view.tab === 'combos'}
-			<CombosTab
-				root={`/groups/${groupId}`}
-				ranking={stats.ranking}
+		{:else if view.tab === 'settings'}
+			<GroupSettings {group} onchange={onGroupChange} />
+		{:else}
+			<GroupAnalysisPanel
+				{view}
+				{stats}
+				{evolution}
+				{timeline}
+				comboRoot={`/groups/${groupId}`}
 				players={players.map((p) => ({ id: p.id, name: p.name }))}
 				{period}
 				{dayType}
 				{playerHref}
 			/>
-		{:else if view.tab === 'stats'}
-			<div class="flex flex-col gap-4">
-				<GroupStats {stats} />
-				{#if timeline}
-					<TimelineCharts {timeline} />
-				{/if}
-			</div>
-		{:else if view.tab === 'settings'}
-			<GroupSettings {group} onchange={onGroupChange} />
 		{/if}
 	</div>
 {/if}
