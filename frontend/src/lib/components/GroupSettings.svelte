@@ -576,6 +576,7 @@
 		flex-direction: column;
 		gap: 16px;
 		max-width: var(--form-width);
+		margin-inline: auto;
 	}
 	.stitle {
 		font-size: 0.78rem;
