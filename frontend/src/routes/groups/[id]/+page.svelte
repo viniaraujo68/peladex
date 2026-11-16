@@ -30,7 +30,7 @@
 	import ViewFilters from '$lib/components/ViewFilters.svelte';
 	import { dayTypeParam, dayTypeQuery, withQuery, setDayTypeContext } from '$lib/dayType.js';
 	import { createGroupView } from '$lib/groupView.svelte.js';
-	import { periodParam, periodQuery } from '$lib/period.js';
+	import { periodParam, viewFilterQuery } from '$lib/period.js';
 	import { groupShareLink } from '$lib/share.js';
 	import { ownerPhotoUrl } from '$lib/photo.js';
 
@@ -51,9 +51,7 @@
 	const dayType = $derived(dayTypeParam(page.url.searchParams));
 	const period = $derived(periodParam(page.url.searchParams));
 
-	const filterQuery = $derived(
-		[periodQuery(period), dayTypeQuery(dayType)].filter(Boolean).join('&')
-	);
+	const filterQuery = $derived(viewFilterQuery(page.url.searchParams));
 
 	const view = createGroupView({ tabIds: OWNER_TAB_IDS, defaultTab: DEFAULT_TAB });
 
@@ -63,7 +61,11 @@
 	const mismatchCount = $derived(matchdays.filter((m) => m.goal_mismatch).length);
 
 	/** @param {number} playerId */
-	const playerHref = (playerId) => withQuery(`/groups/${groupId}/players/${playerId}`, filterQuery);
+	const playerHref = (playerId) =>
+		withQuery(
+			`/groups/${groupId}/players/${playerId}`,
+			hasViewFilters(view.tab) ? filterQuery : dayTypeQuery(dayType)
+		);
 
 	$effect(() => {
 		if (auth.ready && !auth.user) goto(loginUrl(page.url));

@@ -1,5 +1,5 @@
 <script>
-	import { periodParam, periodQuery } from '$lib/period.js';
+	import { periodParam, viewFilterQuery } from '$lib/period.js';
 	import { publicErrorMessage } from '$lib/publicApi.js';
 	import { publicPhotoUrl } from '$lib/photo.js';
 	import { page } from '$app/state';
@@ -46,7 +46,11 @@
 	const period = $derived(periodParam(page.url.searchParams));
 
 	/** @param {number} playerId */
-	const playerHref = (playerId) => withQuery(`/g/${slug}/players/${playerId}`, filterQuery);
+	const playerHref = (playerId) =>
+		withQuery(
+			`/g/${slug}/players/${playerId}`,
+			hasViewFilters(view.tab) ? filterQuery : matchdaysQuery
+		);
 
 	const tokenQuery = $derived(token ? `t=${encodeURIComponent(token)}` : '');
 
@@ -58,8 +62,10 @@
 		).values()
 	]);
 
-	const viewQuery = $derived([tokenQuery, dayTypeQuery(dayType)].filter(Boolean).join('&'));
-	const filterQuery = $derived([viewQuery, periodQuery(period)].filter(Boolean).join('&'));
+	const filterQuery = $derived(
+		[tokenQuery, viewFilterQuery(page.url.searchParams)].filter(Boolean).join('&')
+	);
+	const matchdaysQuery = $derived([tokenQuery, dayTypeQuery(dayType)].filter(Boolean).join('&'));
 
 	let timeline = $state(/** @type {import('$lib/types.js').Timeline|null} */ (null));
 
