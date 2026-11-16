@@ -71,6 +71,13 @@
 		font-weight: 500;
 		cursor: pointer;
 	}
+	@media (max-width: 380px) {
+		.menu :global(.vf-trigger) {
+			gap: 4px;
+			padding: 0 8px;
+			font-size: 0.8rem;
+		}
+	}
 	.menu :global(.vf-trigger:hover) {
 		border-color: color-mix(in oklch, var(--color-base-content) 32%, transparent);
 	}
