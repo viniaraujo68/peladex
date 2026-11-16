@@ -78,7 +78,7 @@
 </main>
 
 <Toaster
-	class="z-[80]"
+	class="site-toaster z-[80]"
 	position="top-end"
 	label={t('toast.region')}
 	dismissLabel={t('common.close')}
@@ -100,6 +100,9 @@
 	}
 	:global(.site-nav) {
 		--plinth-top-bar-width: var(--page-width);
+	}
+	:global(.toast.site-toaster[data-edge='top'][popover]) {
+		top: calc(4.5rem + env(safe-area-inset-top));
 	}
 	.brand {
 		display: flex;
