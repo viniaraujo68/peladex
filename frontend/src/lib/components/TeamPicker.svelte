@@ -435,28 +435,15 @@
 
 <div class="picker" bind:this={root}>
 	{#if picker.step === 'setup'}
-		<div class="modes" role="group" aria-label={t('picker.open')}>
-			<button
-				type="button"
-				class="btn btn-sm tap"
-				class:btn-soft={!snake}
-				class:btn-primary={!snake}
-				aria-pressed={!snake}
-				onclick={() => setMode('free')}
-			>
-				{t('picker.free')}
-			</button>
-			<button
-				type="button"
-				class="btn btn-sm tap"
-				class:btn-soft={snake}
-				class:btn-primary={snake}
-				aria-pressed={snake}
-				onclick={() => setMode('snake')}
-			>
-				{t('picker.snake')}
-			</button>
-		</div>
+		<SegmentedControl
+			options={[
+				{ id: 'free', label: t('picker.free') },
+				{ id: 'snake', label: t('picker.snake') }
+			]}
+			value={picker.mode}
+			label={t('picker.open')}
+			onchange={(mode) => setMode(/** @type {'free'|'snake'} */ (mode))}
+		/>
 
 		<div class="block">
 			<div class="blabels">
@@ -789,13 +776,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: 16px;
-	}
-	.modes {
-		display: flex;
-		gap: 6px;
-	}
-	.tap {
-		min-height: 40px;
 	}
 	.block {
 		display: flex;
