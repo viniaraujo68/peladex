@@ -20,28 +20,23 @@
 	 */
 	let { group, onchange } = $props();
 
+	/** @param {import('$lib/types.js').Group} g */
+	const formOf = (g) => ({
+		name: g.name,
+		description: g.description,
+		visibility: g.visibility,
+		win_points: g.win_points,
+		draw_points: g.draw_points,
+		loss_points: g.loss_points,
+		track_scorers: g.track_scorers,
+		track_assists: g.track_assists,
+		standings_order: g.standings_order,
+		outfield_players: g.outfield_players,
+		default_venue_id: String(g.default_venue_id ?? '')
+	});
+
 	// svelte-ignore state_referenced_locally
-	let name = $state(group.name);
-	// svelte-ignore state_referenced_locally
-	let description = $state(group.description);
-	// svelte-ignore state_referenced_locally
-	let visibility = $state(group.visibility);
-	// svelte-ignore state_referenced_locally
-	let winPoints = $state(group.win_points);
-	// svelte-ignore state_referenced_locally
-	let drawPoints = $state(group.draw_points);
-	// svelte-ignore state_referenced_locally
-	let lossPoints = $state(group.loss_points);
-	// svelte-ignore state_referenced_locally
-	let trackScorers = $state(group.track_scorers);
-	// svelte-ignore state_referenced_locally
-	let trackAssists = $state(group.track_assists);
-	// svelte-ignore state_referenced_locally
-	let standingsOrder = $state(group.standings_order);
-	// svelte-ignore state_referenced_locally
-	let outfieldPlayers = $state(group.outfield_players);
-	// svelte-ignore state_referenced_locally
-	let defaultVenueId = $state(String(group.default_venue_id ?? ''));
+	let form = $state(formOf(group));
 	let saving = $state(false);
 	let error = $state('');
 
@@ -57,19 +52,7 @@
 
 	const shareUrl = $derived(groupShareLink(page.url.origin, group));
 
-	const dirty = $derived(
-		name !== group.name ||
-			description !== group.description ||
-			visibility !== group.visibility ||
-			winPoints !== group.win_points ||
-			drawPoints !== group.draw_points ||
-			lossPoints !== group.loss_points ||
-			trackScorers !== group.track_scorers ||
-			trackAssists !== group.track_assists ||
-			standingsOrder !== group.standings_order ||
-			outfieldPlayers !== group.outfield_players ||
-			defaultVenueId !== String(group.default_venue_id ?? '')
-	);
+	const dirty = $derived(JSON.stringify(form) !== JSON.stringify(formOf(group)));
 
 	/** @type {import('@viniaraujo68/plinth/components').SelectOption[]} */
 	const venueOptions = $derived(venues.map((v) => ({ value: String(v.id), label: v.name })));
@@ -95,17 +78,9 @@
 		error = '';
 		try {
 			const updated = await patch(`/groups/${group.id}`, {
-				name,
-				description,
-				visibility,
-				win_points: winPoints,
-				draw_points: drawPoints,
-				loss_points: lossPoints,
-				track_scorers: trackScorers,
-				track_assists: trackAssists && trackScorers,
-				standings_order: standingsOrder,
-				outfield_players: outfieldPlayers,
-				default_venue_id: defaultVenueId ? Number(defaultVenueId) : null
+				...form,
+				track_assists: form.track_assists && form.track_scorers,
+				default_venue_id: form.default_venue_id ? Number(form.default_venue_id) : null
 			});
 			toast.success(t('toast.settingsSaved'));
 			onchange(updated);
@@ -254,14 +229,14 @@
 		<h3 class="stitle">{t('settings.group')}</h3>
 		<div class="block">
 			<label class="blabel" for="s-name">{t('common.name')}</label>
-			<input id="s-name" class="input w-full" maxlength="80" bind:value={name} />
-			{#if name.trim() && name !== group.name}
+			<input id="s-name" class="input w-full" maxlength="80" bind:value={form.name} />
+			{#if form.name.trim() && form.name !== group.name}
 				<span class="hint">{t('settings.renameMovesLink')}</span>
 			{/if}
 		</div>
 		<div class="block">
 			<label class="blabel" for="s-desc">{t('common.description')}</label>
-			<input id="s-desc" class="input w-full" maxlength="500" bind:value={description} />
+			<input id="s-desc" class="input w-full" maxlength="500" bind:value={form.description} />
 		</div>
 		<div class="block">
 			<span class="blabel">{t('group.visibility')}</span>
@@ -269,8 +244,8 @@
 				<button
 					type="button"
 					class="vis-opt"
-					class:sel={visibility === 'public'}
-					onclick={() => (visibility = 'public')}
+					class:sel={form.visibility === 'public'}
+					onclick={() => (form.visibility = 'public')}
 				>
 					<Icon name="globe" class="size-5" />
 					<span class="font-semibold">{t('group.public')}</span>
@@ -279,8 +254,8 @@
 				<button
 					type="button"
 					class="vis-opt"
-					class:sel={visibility === 'private'}
-					onclick={() => (visibility = 'private')}
+					class:sel={form.visibility === 'private'}
+					onclick={() => (form.visibility = 'private')}
 				>
 					<Icon name="lock" class="size-5" />
 					<span class="font-semibold">{t('group.private')}</span>
@@ -292,19 +267,19 @@
 		<div class="block">
 			<span class="blabel">{t('settings.tracking')}</span>
 			<label class="check">
-				<input type="checkbox" class="checkbox checkbox-sm" bind:checked={trackScorers} />
+				<input type="checkbox" class="checkbox checkbox-sm" bind:checked={form.track_scorers} />
 				<span>{t('settings.trackScorers')}</span>
 			</label>
-			<label class="check" class:disabled={!trackScorers}>
+			<label class="check" class:disabled={!form.track_scorers}>
 				<input
 					type="checkbox"
 					class="checkbox checkbox-sm"
-					bind:checked={trackAssists}
-					disabled={!trackScorers}
+					bind:checked={form.track_assists}
+					disabled={!form.track_scorers}
 				/>
 				<span>
 					{t('settings.trackAssists')}
-					{#if !trackScorers}
+					{#if !form.track_scorers}
 						<span class="hint block">{t('settings.trackAssistsNeedsScorers')}</span>
 					{/if}
 				</span>
@@ -316,15 +291,15 @@
 			<div class="points">
 				<label class="pt">
 					<span>{t('settings.winPoints')}</span>
-					<input class="input input-sm" type="number" min="0" max="10" bind:value={winPoints} />
+					<input class="input input-sm" type="number" min="0" max="10" bind:value={form.win_points} />
 				</label>
 				<label class="pt">
 					<span>{t('settings.drawPoints')}</span>
-					<input class="input input-sm" type="number" min="0" max="10" bind:value={drawPoints} />
+					<input class="input input-sm" type="number" min="0" max="10" bind:value={form.draw_points} />
 				</label>
 				<label class="pt">
 					<span>{t('settings.lossPoints')}</span>
-					<input class="input input-sm" type="number" min="0" max="10" bind:value={lossPoints} />
+					<input class="input input-sm" type="number" min="0" max="10" bind:value={form.loss_points} />
 				</label>
 			</div>
 		</div>
@@ -337,7 +312,7 @@
 				type="number"
 				min="1"
 				max="10"
-				bind:value={outfieldPlayers}
+				bind:value={form.outfield_players}
 			/>
 		</div>
 
@@ -347,8 +322,8 @@
 				<button
 					type="button"
 					class="vis-opt"
-					class:sel={standingsOrder === 'points'}
-					onclick={() => (standingsOrder = 'points')}
+					class:sel={form.standings_order === 'points'}
+					onclick={() => (form.standings_order = 'points')}
 				>
 					<span class="font-semibold">{t('settings.orderByPoints')}</span>
 					<span class="vis-d">{t('settings.orderByPointsHint')}</span>
@@ -356,8 +331,8 @@
 				<button
 					type="button"
 					class="vis-opt"
-					class:sel={standingsOrder === 'win_rate'}
-					onclick={() => (standingsOrder = 'win_rate')}
+					class:sel={form.standings_order === 'win_rate'}
+					onclick={() => (form.standings_order = 'win_rate')}
 				>
 					<span class="font-semibold">{t('settings.orderByWinRate')}</span>
 					<span class="vis-d">{t('settings.orderByWinRateHint')}</span>
@@ -372,7 +347,7 @@
 
 	<section class="card flex flex-col gap-3 bg-base-100 p-5">
 		<h3 class="stitle">{t('settings.publicLink')}</h3>
-		{#if dirty && visibility !== group.visibility}
+		{#if dirty && form.visibility !== group.visibility}
 			<p class="hint">{t('settings.linkUnsavedHint')}</p>
 		{/if}
 		{#if shareUrl}
@@ -545,9 +520,9 @@
 				<span class="blabel" id="dv-label">{t('settings.defaultVenue')}</span>
 				<Select
 					options={venueOptions}
-					bind:value={() => defaultVenueId, (value) => (defaultVenueId = value ?? '')}
+					bind:value={() => form.default_venue_id, (value) => (form.default_venue_id = value ?? '')}
 					placeholder={t('settings.noDefaultVenue')}
-					clearable={defaultVenueId !== ''}
+					clearable={form.default_venue_id !== ''}
 					clearLabel={t('common.remove')}
 					aria-labelledby="dv-label"
 					class="w-full max-w-sm"
