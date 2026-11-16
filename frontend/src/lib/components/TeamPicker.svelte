@@ -478,9 +478,17 @@
 		</div>
 
 		<div class="block">
-			<label class="blabel" for="picker-search">
-				{t('picker.present')} <span class="tcount">{picker.presentIds.length}</span>
-			</label>
+			<div class="blabels">
+				<label class="blabel" for="picker-search">
+					{t('picker.present')} <span class="tcount">{picker.presentIds.length}</span>
+				</label>
+				{#if snake}
+					<span class="blabel">
+						{t('picker.captains')}
+						<span class="tcount">{picker.captainIds.length}/{teamCount}</span>
+					</span>
+				{/if}
+			</div>
 			<label class="input w-full">
 				<Icon name="search" class="size-4 opacity-60" />
 				<input
@@ -504,42 +512,35 @@
 			{/if}
 			<div class="roster">
 				{#each shownPlayers as player (player.id)}
-					<button
-						type="button"
-						class="pchip"
-						class:on={present.has(player.id)}
-						class:target={searchTarget?.id === player.id}
-						aria-pressed={present.has(player.id)}
-						onclick={() => togglePresent(player.id)}
-					>
-						{player.name}
-					</button>
-				{/each}
-			</div>
-		</div>
-
-		{#if snake}
-			<div class="block">
-				<span class="blabel" id="captains-label">
-					{t('picker.captains')}
-					<span class="tcount">{picker.captainIds.length}/{teamCount}</span>
-				</span>
-				<div class="roster" role="group" aria-labelledby="captains-label">
-					{#each presentSorted as id (id)}
+					{@const isCaptain = picker.captainIds.includes(player.id)}
+					<span class="pchip-wrap">
 						<button
 							type="button"
 							class="pchip"
-							class:on={picker.captainIds.includes(id)}
-							aria-pressed={picker.captainIds.includes(id)}
-							disabled={captainsFull && !picker.captainIds.includes(id)}
-							onclick={() => toggleCaptain(id)}
+							class:on={present.has(player.id)}
+							class:target={searchTarget?.id === player.id}
+							aria-pressed={present.has(player.id)}
+							onclick={() => togglePresent(player.id)}
 						>
-							{nameById.get(id) ?? '?'}
+							{player.name}
 						</button>
-					{/each}
-				</div>
+						{#if snake && present.has(player.id)}
+							<button
+								type="button"
+								class="capbtn"
+								class:on={isCaptain}
+								aria-pressed={isCaptain}
+								aria-label={t('picker.captainLabel', { name: player.name })}
+								disabled={captainsFull && !isCaptain}
+								onclick={() => toggleCaptain(player.id)}
+							>
+								C
+							</button>
+						{/if}
+					</span>
+				{/each}
 			</div>
-		{/if}
+		</div>
 
 		<div class="actions">
 			<button type="button" class="btn btn-sm" onclick={oncancel}>{t('common.cancel')}</button>
@@ -868,6 +869,39 @@
 		color: var(--color-base-content);
 		font-size: 0.82rem;
 		cursor: pointer;
+	}
+	.blabels {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 4px 12px;
+	}
+	.pchip-wrap {
+		display: inline-flex;
+	}
+	.pchip-wrap .pchip:not(:last-child) {
+		border-top-right-radius: 0;
+		border-bottom-right-radius: 0;
+	}
+	.capbtn {
+		min-width: 34px;
+		min-height: 36px;
+		border: 1px solid var(--color-primary);
+		border-left: 0;
+		border-radius: 0 var(--radius-field) var(--radius-field) 0;
+		background: var(--color-base-100);
+		color: var(--ink-muted);
+		font-size: 0.75rem;
+		font-weight: 700;
+		cursor: pointer;
+	}
+	.capbtn.on {
+		background: var(--color-primary);
+		color: var(--color-primary-content);
+	}
+	.capbtn:disabled {
+		opacity: 0.4;
+		cursor: default;
 	}
 	.pchip.target {
 		outline: 2px solid var(--color-primary);
