@@ -159,6 +159,7 @@ export default {
 	'picker.snake': 'Draft com capitães',
 	'picker.present': 'Presentes',
 	'picker.search': 'Buscar jogador…',
+	'picker.captainLabel': 'Capitão: {name}',
 	'picker.captains': 'Capitães',
 	'picker.draw': 'Sortear quem começa',
 	'picker.next': 'Continuar',
