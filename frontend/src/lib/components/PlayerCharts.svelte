@@ -251,9 +251,12 @@
 
 <style>
 	.charts {
-		display: flex;
-		flex-direction: column;
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(560px, 100%), 1fr));
 		gap: 16px;
+	}
+	.charts > section {
+		min-width: 0;
 	}
 	.chart-wrap {
 		position: relative;
@@ -268,7 +271,9 @@
 		gap: 8px;
 	}
 	.chart-wrap.short {
-		height: 190px;
+		flex: 1 0 190px;
+		height: auto;
+		min-height: 0;
 	}
 	.legend {
 		display: flex;
