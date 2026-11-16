@@ -229,7 +229,6 @@
 
 	<div
 		id="group-panel"
-		class="panel"
 		role="tabpanel"
 		aria-labelledby={`tab-${view.tab}`}
 		bind:this={view.panel}
@@ -275,9 +274,6 @@
 {/if}
 
 <style>
-	.panel {
-		scroll-margin-top: calc(80px + var(--view-filters-height, 0px));
-	}
 	.warn {
 		display: inline-flex;
 		align-items: flex-start;

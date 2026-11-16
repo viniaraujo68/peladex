@@ -9,6 +9,8 @@
 }
 
 :root {
+	--sticky-offset: calc(4rem + 1px + var(--view-filters-height, 0px) + 0.875rem);
+	scroll-padding-top: var(--sticky-offset);
 	--color-primary: light-dark(#176b3f, #2ab36a);
 	--color-primary-content: light-dark(#ffffff, #08130c);
 	--ink-primary: color-mix(in oklab, var(--color-primary) 70%, var(--color-base-content));

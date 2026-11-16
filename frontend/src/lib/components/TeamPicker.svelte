@@ -834,7 +834,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: 16px;
-		scroll-margin-top: 80px;
 	}
 	.modes {
 		display: flex;
