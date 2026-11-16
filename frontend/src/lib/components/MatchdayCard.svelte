@@ -316,7 +316,6 @@
 	.date {
 		font-weight: 600;
 		font-size: 1.02rem;
-		text-transform: capitalize;
 	}
 	.chips {
 		display: flex;
