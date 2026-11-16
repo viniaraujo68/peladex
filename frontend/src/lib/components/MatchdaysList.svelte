@@ -1,6 +1,5 @@
 <script>
-	import { Combobox } from '@viniaraujo68/plinth/components';
-	import { fold } from '$lib/fold.js';
+	import { Combobox, MultiSelect } from '@viniaraujo68/plinth/components';
 	import { t } from '$lib/i18n.svelte.js';
 	import Icon from './Icon.svelte';
 	import MatchdayCard from './MatchdayCard.svelte';
@@ -39,9 +38,8 @@
 	} = $props();
 
 	let venueFilter = $state('');
-	/** @type {Set<number>} */
-	let selectedPlayers = $state(new Set());
-	let query = $state('');
+	let pickedPlayers = $state(/** @type {string[]} */ ([]));
+	const selectedPlayers = $derived(new Set(pickedPlayers.map(Number)));
 	let filtersOpen = $state(false);
 
 	const venues = $derived.by(() => {
@@ -72,29 +70,8 @@
 			.sort((a, b) => a.name.localeCompare(b.name));
 	});
 
-	const foldedQuery = $derived(fold(query));
-	const shownPlayers = $derived(
-		foldedQuery ? players.filter((p) => fold(p.name).includes(foldedQuery)) : players
-	);
-	const pickTarget = $derived(foldedQuery ? (shownPlayers[0] ?? null) : null);
-
-	/** @param {number} id */
-	function pickPlayer(id) {
-		togglePlayer(id);
-		query = '';
-	}
-
-	/** @param {KeyboardEvent} ev */
-	function onSearchKeydown(ev) {
-		if (ev.key === 'Escape' && query) {
-			ev.preventDefault();
-			query = '';
-			return;
-		}
-		if (ev.key !== 'Enter') return;
-		ev.preventDefault();
-		if (pickTarget) pickPlayer(pickTarget.id);
-	}
+	/** @type {import('@viniaraujo68/plinth/components').SelectOption[]} */
+	const playerOptions = $derived(players.map((p) => ({ value: String(p.id), label: p.name })));
 
 	const filtered = $derived(
 		matchdays.filter((m) => {
@@ -137,18 +114,9 @@
 
 	const paged = $derived(filtered.slice(0, shown));
 
-	/** @param {number} id */
-	function togglePlayer(id) {
-		const next = new Set(selectedPlayers);
-		if (next.has(id)) next.delete(id);
-		else next.add(id);
-		selectedPlayers = next;
-	}
-
 	function clearFilters() {
 		venueFilter = '';
-		selectedPlayers = new Set();
-		query = '';
+		pickedPlayers = [];
 	}
 </script>
 
@@ -204,38 +172,16 @@
 				{#if players.length}
 					<div class="fplayers">
 						<label class="flabel" for="player-filter">{t('settings.players')}</label>
-						<label class="input min-h-11 w-full">
-							<Icon name="search" class="size-4 opacity-60" />
-							<input
-								id="player-filter"
-								type="search"
-								class="grow"
-								placeholder={t('filters.playerSearch')}
-								bind:value={query}
-								onkeydown={onSearchKeydown}
-								autocapitalize="none"
-								autocomplete="off"
-								enterkeyhint="done"
-							/>
-						</label>
-						{#if shownPlayers.length}
-							<div class="pchips">
-								{#each shownPlayers as player (player.id)}
-									<button
-										type="button"
-										class="pchip"
-										class:sel={selectedPlayers.has(player.id)}
-										class:target={pickTarget?.id === player.id}
-										aria-pressed={selectedPlayers.has(player.id)}
-										onclick={() => pickPlayer(player.id)}
-									>
-										{player.name}
-									</button>
-								{/each}
-							</div>
-						{:else}
-							<p class="text-xs text-base-content/65">{t('day.playerNoMatch')}</p>
-						{/if}
+						<MultiSelect
+							id="player-filter"
+							options={playerOptions}
+							bind:value={pickedPlayers}
+							placeholder={t('filters.playerSearch')}
+							searchPlaceholder={t('filters.playerSearch')}
+							emptyLabel={t('day.playerNoMatch')}
+							removeLabel={(label) => `${t('common.remove')} ${label}`}
+							class="w-full"
+						/>
 					</div>
 				{/if}
 
@@ -353,33 +299,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
-	}
-	.pchips {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px;
-	}
-	.pchip {
-		display: inline-flex;
-		align-items: center;
-		min-height: 36px;
-		padding: 5px 11px;
-		border: 1px solid color-mix(in oklch, var(--color-base-content) 15%, transparent);
-		border-radius: var(--radius-field);
-		background: var(--color-base-100);
-		color: var(--color-base-content);
-		font-size: 0.82rem;
-		cursor: pointer;
-	}
-	.pchip.sel {
-		border-color: var(--color-primary);
-		background: color-mix(in oklch, var(--color-primary) 16%, transparent);
-		color: var(--ink-primary);
-		font-weight: 600;
-	}
-	.pchip.target {
-		outline: 2px solid var(--color-primary);
-		outline-offset: 1px;
 	}
 	.fbottom {
 		display: flex;
