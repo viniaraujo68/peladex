@@ -25,6 +25,7 @@
 		OWNER_TAB_IDS,
 		hasUnitFilter,
 		hasViewFilters,
+		tabDefaultDayType,
 		ownerTabs,
 		unitFilterTitle
 	} from '$lib/groupTabs.js';
@@ -55,6 +56,9 @@
 	const filterQuery = $derived(viewFilterQuery(page.url.searchParams));
 
 	const view = createGroupView({ tabIds: OWNER_TAB_IDS, defaultTab: DEFAULT_TAB });
+	const profileQuery = $derived(
+		viewFilterQuery(page.url.searchParams, tabDefaultDayType(view.tab))
+	);
 
 	const tabs = $derived(ownerTabs());
 
@@ -63,7 +67,7 @@
 
 	/** @param {number} playerId */
 	const playerHref = (playerId) =>
-		withQuery(`/groups/${groupId}/players/${playerId}`, filterQuery);
+		withQuery(`/groups/${groupId}/players/${playerId}`, profileQuery);
 
 	$effect(() => {
 		if (auth.ready && !auth.user) goto(loginUrl(page.url));
@@ -204,7 +208,7 @@
 			days={stats.days}
 			mixedDays={mixesDayTypes(matchdays)}
 			narrow={view.tab === 'matchdays'}
-			defaultDayType={view.tab === 'matchdays' ? 'all' : undefined}
+			defaultDayType={tabDefaultDayType(view.tab) ?? undefined}
 			unit={hasUnitFilter(view.tab, group.track_scorers)}
 			unitTitle={unitFilterTitle(view.tab, group.track_scorers && group.track_assists)}
 		/>

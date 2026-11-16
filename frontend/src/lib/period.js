@@ -31,9 +31,12 @@ export function periodQuery(period) {
 		.join('&');
 }
 
-/** @param {URLSearchParams} params */
-export function viewFilterQuery(params) {
-	return [periodQuery(periodParam(params)), dayTypeQuery(dayTypeParam(params))]
+/**
+ * @param {URLSearchParams} params
+ * @param {import('./types.js').DayType|null} [defaultDayType]
+ */
+export function viewFilterQuery(params, defaultDayType = null) {
+	return [periodQuery(periodParam(params)), dayTypeQuery(dayTypeParam(params) ?? defaultDayType)]
 		.filter(Boolean)
 		.join('&');
 }

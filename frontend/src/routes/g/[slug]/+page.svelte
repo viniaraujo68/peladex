@@ -19,6 +19,7 @@
 		PUBLIC_TAB_IDS,
 		hasUnitFilter,
 		hasViewFilters,
+		tabDefaultDayType,
 		publicTabs,
 		unitFilterTitle
 	} from '$lib/groupTabs.js';
@@ -48,7 +49,7 @@
 
 	/** @param {number} playerId */
 	const playerHref = (playerId) =>
-		withQuery(`/g/${slug}/players/${playerId}`, filterQuery);
+		withQuery(`/g/${slug}/players/${playerId}`, profileQuery);
 
 	const tokenQuery = $derived(token ? `t=${encodeURIComponent(token)}` : '');
 
@@ -62,6 +63,11 @@
 
 	const filterQuery = $derived(
 		[tokenQuery, viewFilterQuery(page.url.searchParams)].filter(Boolean).join('&')
+	);
+	const profileQuery = $derived(
+		[tokenQuery, viewFilterQuery(page.url.searchParams, tabDefaultDayType(view.tab))]
+			.filter(Boolean)
+			.join('&')
 	);
 
 	let timeline = $state(/** @type {import('$lib/types.js').Timeline|null} */ (null));
@@ -132,7 +138,7 @@
 			days={group.stats.days}
 			mixedDays={mixesDayTypes(group.matchdays)}
 			narrow={view.tab === 'matchdays'}
-			defaultDayType={view.tab === 'matchdays' ? 'all' : undefined}
+			defaultDayType={tabDefaultDayType(view.tab) ?? undefined}
 			unit={hasUnitFilter(view.tab, group.track_scorers)}
 			unitTitle={unitFilterTitle(view.tab, group.track_scorers && group.track_assists)}
 		/>
