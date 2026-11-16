@@ -2,6 +2,7 @@
 	import { publicErrorMessage } from '$lib/publicApi.js';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
+	import { revealActiveTab } from '$lib/scroll.js';
 	import { t } from '$lib/i18n.svelte.js';
 	import { setGroupTracking } from '$lib/tracking.svelte.js';
 	import ViewFilters from '$lib/components/ViewFilters.svelte';
@@ -75,16 +76,18 @@
 	<a href={tabHref('players')} class="mb-2 inline-block text-sm text-base-content/80 hover:text-base-content">
 		← {group.name}
 	</a>
-	<Tabs
-		tabs={publicTabs()}
-		value="players"
-		onchange={(tab) => goto(tabHref(tab))}
-		label={t('tab.sections')}
-		controls="public-panel"
-		idPrefix="ptab"
-		center
-		class="mb-6"
-	/>
+	<div {@attach revealActiveTab('players')}>
+		<Tabs
+			tabs={publicTabs()}
+			value="players"
+			onchange={(tab) => goto(tabHref(tab))}
+			label={t('tab.sections')}
+			controls="public-panel"
+			idPrefix="ptab"
+			center
+			class="mb-6"
+		/>
+	</div>
 	<ViewFilters days={detail.days} mixedDays={mixesDayTypes(group.matchdays)} />
 	<div id="public-panel" role="tabpanel" aria-labelledby="ptab-players">
 		<PlayerTitle

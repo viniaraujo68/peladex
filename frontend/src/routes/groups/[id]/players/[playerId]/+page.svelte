@@ -6,6 +6,7 @@
 	import { get, errorMessage, errorStatus } from '$lib/http.js';
 	import { auth } from '$lib/stores/auth.svelte.js';
 	import { loginUrl } from '@viniaraujo68/plinth/routing';
+	import { revealActiveTab } from '$lib/scroll.js';
 	import { t } from '$lib/i18n.svelte.js';
 	import { setGroupTracking } from '$lib/tracking.svelte.js';
 	import PlayerProfile from '$lib/components/PlayerProfile.svelte';
@@ -93,15 +94,17 @@
 	<a href={tabHref('players')} class="mb-2 inline-block text-sm text-base-content/80 hover:text-base-content">
 		← {group.name}
 	</a>
-	<Tabs
-		tabs={ownerTabs()}
-		value="players"
-		onchange={(tab) => goto(tabHref(tab))}
-		label={t('tab.sections')}
-		idPrefix="tab"
-		controls="group-panel"
-		class="mb-6"
-	/>
+	<div {@attach revealActiveTab('players')}>
+		<Tabs
+			tabs={ownerTabs()}
+			value="players"
+			onchange={(tab) => goto(tabHref(tab))}
+			label={t('tab.sections')}
+			idPrefix="tab"
+			controls="group-panel"
+			class="mb-6"
+		/>
+	</div>
 {/if}
 
 {#if detail}

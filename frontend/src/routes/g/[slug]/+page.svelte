@@ -4,6 +4,7 @@
 	import { publicPhotoUrl } from '$lib/photo.js';
 	import { page } from '$app/state';
 	import { get } from '$lib/http.js';
+	import { revealActiveTab } from '$lib/scroll.js';
 	import { t } from '$lib/i18n.svelte.js';
 	import { setGroupTracking } from '$lib/tracking.svelte.js';
 	import GroupStats from '$lib/components/GroupStats.svelte';
@@ -122,16 +123,18 @@
 {:else if group}
 	<PublicGroupHeader name={group.name} description={group.description} />
 
-	<Tabs
-		{tabs}
-		value={view.tab}
-		onchange={view.setTab}
-		label={t('tab.sections')}
-		controls="public-panel"
-		idPrefix="ptab"
-		center
-		class="mb-6"
-	/>
+	<div {@attach revealActiveTab(view.tab)}>
+		<Tabs
+			{tabs}
+			value={view.tab}
+			onchange={view.setTab}
+			label={t('tab.sections')}
+			controls="public-panel"
+			idPrefix="ptab"
+			center
+			class="mb-6"
+		/>
+	</div>
 
 	{#if hasViewFilters(view.tab)}
 		<ViewFilters

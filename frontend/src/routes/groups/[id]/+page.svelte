@@ -10,6 +10,7 @@
 	import { formatMatchdayDate } from '$lib/format.svelte.js';
 	import { loginUrl } from '@viniaraujo68/plinth/routing';
 	import { setGroupTracking } from '$lib/tracking.svelte.js';
+	import { revealActiveTab } from '$lib/scroll.js';
 	import { t } from '$lib/i18n.svelte.js';
 	import GroupStats from '$lib/components/GroupStats.svelte';
 	import CombosTab from '$lib/components/CombosTab.svelte';
@@ -192,16 +193,18 @@
 {:else if group && stats && evolution}
 	<OwnerGroupHeader {groupId} name={group.name} description={group.description} />
 
-	<Tabs
-		{tabs}
-		value={view.tab}
-		onchange={view.setTab}
-		label={t('tab.sections')}
-		idPrefix="tab"
-		controls="group-panel"
-		center
-		class="mb-6"
-	/>
+	<div {@attach revealActiveTab(view.tab)}>
+		<Tabs
+			{tabs}
+			value={view.tab}
+			onchange={view.setTab}
+			label={t('tab.sections')}
+			idPrefix="tab"
+			controls="group-panel"
+			center
+			class="mb-6"
+		/>
+	</div>
 
 	{#if hasViewFilters(view.tab)}
 		<ViewFilters

@@ -27,3 +27,19 @@ export function revealListRows(list) {
 	if (!row || row.getBoundingClientRect().top <= window.innerHeight / 2) return;
 	scrollParent(list).scrollTop += list.getBoundingClientRect().top - panelOffset();
 }
+
+const TAB_FADE = 44;
+
+/** @param {string} _tab */
+export function revealActiveTab(_tab) {
+	return (/** @type {HTMLElement} */ node) => {
+		const strip = node.querySelector('[role="tablist"]');
+		const tab = strip?.querySelector('[aria-selected="true"]');
+		if (!strip || !tab) return;
+		const bounds = strip.getBoundingClientRect();
+		const box = tab.getBoundingClientRect();
+		if (box.left < bounds.left) strip.scrollLeft += box.left - bounds.left;
+		else if (box.right > bounds.right - TAB_FADE)
+			strip.scrollLeft += box.right - bounds.right + TAB_FADE;
+	};
+}
