@@ -618,7 +618,6 @@ export default {
 	'chart.perMatch': 'Por jogo',
 	'chart.goalsPerMatch': 'Gols por jogo',
 	'chart.goalsPerMatchday': 'Gols por dia',
-	'chart.assistsPerMatchday': 'Assistências por dia',
 	'chart.goalsPerMatchHint': 'Média do dia: total de gols dividido pelos jogos daquele dia.',
 	'chart.scorelines': 'Placares mais comuns',
 	'chart.scorelinesHint': 'Contando os dois lados juntos — 1x0 e 0x1 são o mesmo placar.',
