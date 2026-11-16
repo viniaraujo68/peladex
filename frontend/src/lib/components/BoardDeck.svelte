@@ -9,17 +9,17 @@
 	 */
 	let { count, label, head, children } = $props();
 
-	const MAX_COLUMNS = 5;
-	const MAX_WIDE_COLUMNS = 7;
-	const MAX_WIDEST_COLUMNS = 8;
+	const DEFAULT_COLUMNS = 5;
+	const MIN_CARD_WIDTH = 180;
+	const GAP = 12;
 
 	let current = $state(0);
+	let width = $state(0);
 
-	/** @param {number} max */
-	const balanced = (max) => Math.ceil(count / Math.ceil(count / max));
-	const columns = $derived(balanced(MAX_COLUMNS));
-	const wideColumns = $derived(balanced(MAX_WIDE_COLUMNS));
-	const widestColumns = $derived(balanced(MAX_WIDEST_COLUMNS));
+	const maxColumns = $derived(
+		width ? Math.max(1, Math.floor((width + GAP) / (MIN_CARD_WIDTH + GAP))) : DEFAULT_COLUMNS
+	);
+	const columns = $derived(Math.ceil(count / Math.ceil(count / maxColumns)));
 
 	/** @param {Event & { currentTarget: HTMLElement }} event */
 	function track(event) {
@@ -48,8 +48,7 @@
 	<div
 		class="deck"
 		style:--columns={columns}
-		style:--wide-columns={wideColumns}
-		style:--widest-columns={widestColumns}
+		bind:clientWidth={width}
 		role="region"
 		aria-label={label}
 		onscroll={track}
@@ -90,16 +89,6 @@
 	@media (min-width: 1000px) {
 		.deck {
 			grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-		}
-	}
-	@media (min-width: 1500px) {
-		.deck {
-			grid-template-columns: repeat(var(--wide-columns), minmax(0, 1fr));
-		}
-	}
-	@media (min-width: 1640px) {
-		.deck {
-			grid-template-columns: repeat(var(--widest-columns), minmax(0, 1fr));
 		}
 	}
 	.head.bare {
