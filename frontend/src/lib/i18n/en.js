@@ -618,7 +618,6 @@ export default {
 	'chart.perMatch': 'Per match',
 	'chart.goalsPerMatch': 'Goals per match',
 	'chart.goalsPerMatchday': 'Goals per matchday',
-	'chart.assistsPerMatchday': 'Assists per matchday',
 	'chart.goalsPerMatchHint': 'Per-day average: the day’s goals divided by the day’s matches.',
 	'chart.scorelines': 'Most common scorelines',
 	'chart.scorelinesHint': 'Both sides counted together — 1x0 and 0x1 are the same scoreline.',

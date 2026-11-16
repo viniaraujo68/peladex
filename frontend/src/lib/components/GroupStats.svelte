@@ -11,40 +11,41 @@
 	/** @param {number} total @param {number} count */
 	const average = (total, count) => (count ? total / count : 0);
 
+	/** @param {string} text */
+	const unbroken = (text) => text.replaceAll(' ', '\u00a0');
+
+	/** @param {number} total */
+	const perDay = (total) =>
+		t('player.perDay', { value: formatNumber(average(total, stats.total_matchdays)) });
+
 	const tiles = $derived([
 		{ id: 'matchdays', label: t('records.totalMatchdays'), value: String(stats.total_matchdays) },
-		{ id: 'matches', label: t('records.totalMatches'), value: String(stats.total_matches) },
 		{
-			id: 'matchesPerMatchday',
-			label: t('metric.matches_per_matchday'),
-			value: formatNumber(average(stats.total_matches, stats.total_matchdays))
-		},
-		{ id: 'draws', label: t('stats.drawRate'), value: formatRate(stats.draw_rate) },
-		{ id: 'goals', label: t('records.totalGoals'), value: String(stats.total_goals) },
-		{
-			id: 'goalsPerMatch',
-			label: t('chart.goalsPerMatch'),
-			value: formatNumber(average(stats.total_goals, stats.total_matches))
+			id: 'matches',
+			label: t('records.totalMatches'),
+			value: String(stats.total_matches),
+			details: [perDay(stats.total_matches)]
 		},
 		{
-			id: 'goalsPerMatchday',
-			label: t('chart.goalsPerMatchday'),
-			value: formatNumber(average(stats.total_goals, stats.total_matchdays))
+			id: 'goals',
+			label: t('records.totalGoals'),
+			value: String(stats.total_goals),
+			details: [
+				t('player.perMatch', { value: formatNumber(average(stats.total_goals, stats.total_matches)) }),
+				perDay(stats.total_goals)
+			]
 		},
 		...(tracking.trackScorers && tracking.trackAssists
 			? [
 					{
 						id: 'assists',
 						label: t('records.totalAssists'),
-						value: String(stats.total_assists)
-					},
-					{
-						id: 'assistsPerMatchday',
-						label: t('chart.assistsPerMatchday'),
-						value: formatNumber(average(stats.total_assists, stats.total_matchdays))
+						value: String(stats.total_assists),
+						details: [perDay(stats.total_assists)]
 					}
 				]
-			: [])
+			: []),
+		{ id: 'draws', label: t('stats.drawRate'), value: formatRate(stats.draw_rate) }
 	]);
 </script>
 
@@ -53,6 +54,9 @@
 		<div class="card flex flex-col gap-1 bg-base-100 p-4">
 			<span class="tl">{tile.label}</span>
 			<span class="tv">{tile.value}</span>
+			{#if tile.details}
+				<span class="td">{tile.details.map(unbroken).join(', ')}</span>
+			{/if}
 		</div>
 	{/each}
 </div>
@@ -69,6 +73,11 @@
 		text-transform: uppercase;
 		letter-spacing: 0.06em;
 		color: var(--ink-muted);
+	}
+	.td {
+		font-size: 0.78rem;
+		color: var(--ink-muted);
+		font-variant-numeric: tabular-nums;
 	}
 	.tv {
 		font-size: 1.4rem;
