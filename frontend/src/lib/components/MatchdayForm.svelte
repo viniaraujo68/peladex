@@ -815,82 +815,84 @@
 	{/if}
 
 	<section class="card flex flex-col gap-4 bg-base-100 p-5">
-		<div class="block">
-			<span class="blabel" id="date-label">{t('day.date')}</span>
-			<div class="chips" role="group" aria-labelledby="date-label">
-				<button
-					type="button"
-					class="btn btn-sm tap"
-					class:btn-soft={!showDateInput && date === today}
-					class:btn-primary={!showDateInput && date === today}
-					onclick={() => pickDate(today)}
-				>
-					{t('day.today')}
-				</button>
-				<button
-					type="button"
-					class="btn btn-sm tap"
-					class:btn-soft={!showDateInput && date === yesterday}
-					class:btn-primary={!showDateInput && date === yesterday}
-					onclick={() => pickDate(yesterday)}
-				>
-					{t('day.yesterday')}
-				</button>
-				<button
-					type="button"
-					class="btn btn-sm tap"
-					class:btn-soft={showDateInput}
-					class:btn-primary={showDateInput}
-					onclick={() => (showDateInput = true)}
-				>
-					<Icon name="calendar" class="size-4" />
-					{t('day.otherDate')}
-				</button>
-			</div>
-			{#if showDateInput}
-				<input
-					class="input mt-2 w-full"
-					type="date"
-					aria-label={t('day.date')}
-					bind:value={date}
-					required
-				/>
-			{/if}
-		</div>
-
-		<div class="block">
-			<span class="blabel" id="venue-label">{t('day.venue')}</span>
-			<div class="venue-row">
-				<Select
-					options={venueOptions}
-					bind:value={() => venueId, (value) => (venueId = value ?? '')}
-					placeholder={t('day.noVenue')}
-					clearable={venueId !== ''}
-					clearLabel={t('common.remove')}
-					aria-labelledby="venue-label"
-					class="min-w-0 flex-1"
-				/>
-				<button type="button" class="btn btn-sm" onclick={() => (showNewVenue = !showNewVenue)}>
-					{t('day.addVenue')}
-				</button>
-			</div>
-			{#if showNewVenue}
-				<div class="venue-row mt-2">
-					<input
-						class="input min-w-0 flex-1"
-						placeholder={t('day.venuePlaceholder')}
-						bind:value={newVenue}
-					/>
+		<div class="when-where">
+			<div class="block">
+				<span class="blabel" id="date-label">{t('day.date')}</span>
+				<div class="chips" role="group" aria-labelledby="date-label">
 					<button
 						type="button"
-						class="btn btn-sm btn-primary"
-						disabled={addingVenue || !newVenue.trim()}
-						onclick={addVenue}
+						class="btn btn-sm tap"
+						class:btn-soft={!showDateInput && date === today}
+						class:btn-primary={!showDateInput && date === today}
+						onclick={() => pickDate(today)}
 					>
-						{t('common.add')}
+						{t('day.today')}
+					</button>
+					<button
+						type="button"
+						class="btn btn-sm tap"
+						class:btn-soft={!showDateInput && date === yesterday}
+						class:btn-primary={!showDateInput && date === yesterday}
+						onclick={() => pickDate(yesterday)}
+					>
+						{t('day.yesterday')}
+					</button>
+					<button
+						type="button"
+						class="btn btn-sm tap"
+						class:btn-soft={showDateInput}
+						class:btn-primary={showDateInput}
+						onclick={() => (showDateInput = true)}
+					>
+						<Icon name="calendar" class="size-4" />
+						{t('day.otherDate')}
 					</button>
 				</div>
-			{/if}
+				{#if showDateInput}
+					<input
+						class="input mt-2 w-full"
+						type="date"
+						aria-label={t('day.date')}
+						bind:value={date}
+						required
+					/>
+				{/if}
+			</div>
+
+			<div class="block">
+				<span class="blabel" id="venue-label">{t('day.venue')}</span>
+				<div class="venue-row">
+					<Select
+						options={venueOptions}
+						bind:value={() => venueId, (value) => (venueId = value ?? '')}
+						placeholder={t('day.noVenue')}
+						clearable={venueId !== ''}
+						clearLabel={t('common.remove')}
+						aria-labelledby="venue-label"
+						class="min-w-0 flex-1"
+					/>
+					<button type="button" class="btn btn-sm" onclick={() => (showNewVenue = !showNewVenue)}>
+						{t('day.addVenue')}
+					</button>
+				</div>
+				{#if showNewVenue}
+					<div class="venue-row mt-2">
+						<input
+							class="input min-w-0 flex-1"
+							placeholder={t('day.venuePlaceholder')}
+							bind:value={newVenue}
+						/>
+						<button
+							type="button"
+							class="btn btn-sm btn-primary"
+							disabled={addingVenue || !newVenue.trim()}
+							onclick={addVenue}
+						>
+							{t('common.add')}
+						</button>
+					</div>
+				{/if}
+			</div>
 		</div>
 
 		<div class="block">
@@ -1452,6 +1454,11 @@
 		text-transform: uppercase;
 		letter-spacing: 0.06em;
 		color: var(--ink-muted);
+	}
+	.when-where {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+		gap: 16px;
 	}
 	.block {
 		display: flex;
