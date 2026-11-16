@@ -176,8 +176,8 @@
 									const goals = t('records.goals', { count: row.goals });
 									const matches = t('common.matches', { count: row.played });
 									return goalsUnit === 'match'
-										? `${formatNumber(ctx.parsed.y)} · ${goals} · ${matches}`
-										: `${goals} · ${matches}`;
+										? [formatNumber(ctx.parsed.y), goals, matches]
+										: [goals, matches];
 								}
 							}
 						}

@@ -126,7 +126,9 @@ export function formatMetric(value, metric, unit) {
 
 /** @param {Metric} metric @param {Unit} unit */
 export function metricTitle(metric, unit) {
-	return t(`metric.${metric.id}`) + (metric.perUnit ? ` · ${unitLabel(metric.fixedUnit ?? unit)}` : '');
+	const label = t(`metric.${metric.id}`);
+	if (!metric.perUnit) return label;
+	return t('common.withNote', { label, note: t(`unit.note.${metric.fixedUnit ?? unit}`) });
 }
 
 /** @typedef {{ id: 'matchesGroup'|'titlesGroup', variants: MetricId[] }} VariantGroup */
