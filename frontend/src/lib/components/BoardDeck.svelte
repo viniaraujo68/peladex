@@ -9,17 +9,13 @@
 	 */
 	let { count, label, head, children } = $props();
 
-	const DEFAULT_COLUMNS = 5;
-	const MIN_CARD_WIDTH = 180;
-	const GAP = 12;
+	const COLUMN_CAPS = [5, 6, 7, 8];
 
 	let current = $state(0);
-	let width = $state(0);
 
-	const maxColumns = $derived(
-		width ? Math.max(1, Math.floor((width + GAP) / (MIN_CARD_WIDTH + GAP))) : DEFAULT_COLUMNS
+	const columns = $derived(
+		COLUMN_CAPS.map((cap) => `--columns-${cap}: ${Math.ceil(count / Math.ceil(count / cap))}`).join('; ')
 	);
-	const columns = $derived(Math.ceil(count / Math.ceil(count / maxColumns)));
 
 	/** @param {Event & { currentTarget: HTMLElement }} event */
 	function track(event) {
@@ -47,8 +43,7 @@
 	{/if}
 	<div
 		class="deck"
-		style:--columns={columns}
-		bind:clientWidth={width}
+		style={columns}
 		role="region"
 		aria-label={label}
 		onscroll={track}
@@ -59,6 +54,7 @@
 
 <style>
 	.wrap {
+		container-type: inline-size;
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
@@ -88,7 +84,22 @@
 	}
 	@media (min-width: 1000px) {
 		.deck {
-			grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+			grid-template-columns: repeat(var(--columns-5), minmax(0, 1fr));
+		}
+	}
+	@container (min-width: 1140px) {
+		.deck {
+			grid-template-columns: repeat(var(--columns-6), minmax(0, 1fr));
+		}
+	}
+	@container (min-width: 1332px) {
+		.deck {
+			grid-template-columns: repeat(var(--columns-7), minmax(0, 1fr));
+		}
+	}
+	@container (min-width: 1524px) {
+		.deck {
+			grid-template-columns: repeat(var(--columns-8), minmax(0, 1fr));
 		}
 	}
 	.head.bare {
