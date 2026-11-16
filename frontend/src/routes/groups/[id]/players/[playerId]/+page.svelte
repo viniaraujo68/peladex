@@ -25,6 +25,8 @@
 	let evolution = $state(/** @type {import('$lib/types.js').Evolution|null} */ (null));
 	let minDays = $state(3);
 	let loading = $state(true);
+	let refreshing = $state(false);
+	let shownQuery = $state('');
 	let requests = 0;
 
 	setGroupTracking(() => group);
@@ -55,6 +57,7 @@
 	async function load(days, query) {
 		const request = ++requests;
 		loading = untrack(() => detail === null);
+		refreshing = !loading;
 		error = '';
 		try {
 			const loaded = await Promise.all([
@@ -62,12 +65,14 @@
 				get(`/groups/${groupId}/players/${playerId}/detail?${[`min_days=${days}`, query].filter(Boolean).join('&')}`),
 				get(`/groups/${groupId}/evolution${query ? `?${query}` : ''}`)
 			]);
-			if (request === requests) [group, detail, evolution] = loaded;
+			if (request !== requests) return;
+			[group, detail, evolution] = loaded;
+			shownQuery = query;
 		} catch (e) {
 			if (request !== requests) return;
 			error = errorStatus(e) === 403 ? t('group.accessDenied') : errorMessage(e);
 		} finally {
-			if (request === requests) loading = false;
+			if (request === requests) loading = refreshing = false;
 		}
 	}
 </script>
@@ -95,7 +100,14 @@
 	<ViewFilters days={detail.days} />
 {/if}
 
-<div id="group-panel" role="tabpanel" aria-labelledby="tab-players">
+<div
+	id="group-panel"
+	class="panel"
+	class:refreshing
+	role="tabpanel"
+	aria-labelledby="tab-players"
+	aria-busy={refreshing}
+>
 	{#if loading}
 		<div class="flex flex-col gap-4" role="status">
 			<span class="sr-only">{t('common.loading')}</span>
@@ -114,7 +126,7 @@
 			positions={detail.positions}
 			photoUrl={ownerPhotoUrl(groupId, detail.player_id, detail.photo_version)}
 		/>
-		{#key filterQuery}
+		{#key shownQuery}
 			<PlayerProfile
 				{detail}
 				{evolution}
@@ -125,3 +137,12 @@
 		{/key}
 	{/if}
 </div>
+
+<style>
+	.panel {
+		transition: opacity 0.15s;
+	}
+	.refreshing {
+		opacity: 0.5;
+	}
+</style>
