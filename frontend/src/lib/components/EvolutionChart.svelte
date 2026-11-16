@@ -389,7 +389,12 @@
 		{#if series.length >= 2}
 			<div class="legend" role="group" aria-label={t('chart.series')}>
 				{#each shownSeries as s (s.id)}
-					<button type="button" class="chip" onclick={() => toggle(s.id)}>
+					<button
+						type="button"
+						class="chip"
+						aria-label={t('chart.removeSeries', { name: s.label })}
+						onclick={() => toggle(s.id)}
+					>
 						<span class="swatch" style="--swatch: {s.color}; --fill: {s.fill}"></span>
 						<span class="name">{s.label}</span>
 						<span class="value">{formatValue(currentValue(s))}</span>

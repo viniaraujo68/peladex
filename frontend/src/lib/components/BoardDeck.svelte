@@ -34,7 +34,7 @@
 
 <div class="wrap">
 	{#if head || count > 1}
-		<div class="head">
+		<div class="head" class:bare={!head}>
 			{@render head?.()}
 			{#if count > 1}<span class="tcount">{current + 1}/{count}</span>{/if}
 		</div>
@@ -78,7 +78,13 @@
 			grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
 		}
 	}
+	.head.bare {
+		display: none;
+	}
 	@media (max-width: 640px) {
+		.head.bare {
+			display: flex;
+		}
 		.tcount {
 			display: inline-block;
 		}

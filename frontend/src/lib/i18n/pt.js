@@ -611,6 +611,7 @@ export default {
 
 	'chart.showNone': 'Esconder todos',
 	'chart.addSeries': 'Adicionar jogador ao gráfico',
+	'chart.removeSeries': 'Tirar {name} do gráfico',
 	'chart.metric': 'Métrica',
 	'chart.metricRate': 'Aproveitamento',
 	'chart.metricGoals': 'Gols',
