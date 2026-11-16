@@ -15,7 +15,7 @@
 	let { title, options, value, onchange, empty, controls, children } = $props();
 </script>
 
-<section class="card flex flex-col gap-4 bg-base-100 p-5">
+<section class="board card flex flex-col gap-4 bg-base-100 p-5">
 	<div class="head">
 		<h3 class="font-semibold">{title}</h3>
 		<div class="tools">
@@ -45,6 +45,29 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 10px;
+	}
+	.board :global(.pin) {
+		position: sticky;
+		left: 0;
+		z-index: 1;
+	}
+	.board :global(td.pin) {
+		background: var(--color-base-100);
+	}
+	.board :global(tr.tappable) {
+		cursor: pointer;
+	}
+	.board :global(.early) {
+		display: none;
+	}
+	@media (max-width: 640px) {
+		.board :global(.early) {
+			display: table-cell;
+		}
+		.board :global(.late),
+		.board :global(.view) {
+			display: none;
+		}
 	}
 	.empty {
 		padding: 20px 0;

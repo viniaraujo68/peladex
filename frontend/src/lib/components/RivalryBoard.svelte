@@ -1,6 +1,7 @@
 <script>
 	import { formatRate } from '$lib/format.svelte.js';
 	import { t } from '$lib/i18n.svelte.js';
+	import { rowTap } from '$lib/rowLinks.js';
 	import BoardCard from './BoardCard.svelte';
 	import CompareButton from './CompareButton.svelte';
 	import MinDaysField from './MinDaysField.svelte';
@@ -41,17 +42,20 @@
 	{/snippet}
 	<thead>
 		<tr>
-			<th>{t('rivalry.players')}</th>
+			<th class="pin">{t('rivalry.players')}</th>
 			<th class="text-right">{isLopsided ? t('player.days') : t('rivalry.matches')}</th>
 			<th class="text-right">{t('rivalry.record')}</th>
 			{#if isLopsided}<th class="text-right">{t('ranking.winRate')}</th>{/if}
-			<th><span class="sr-only">{t('compare.view')}</span></th>
+			<th class="view"><span class="sr-only">{t('compare.view')}</span></th>
 		</tr>
 	</thead>
 	<tbody>
 		{#each board[list] as row (row.leader_id + '-' + row.trailer_id)}
-			<tr>
-				<td class="font-medium whitespace-nowrap">
+			<tr
+				class="tappable"
+				{@attach rowTap(() => onCompare({ a: [row.leader_id], b: [row.trailer_id] }))}
+			>
+				<td class="pin font-medium whitespace-nowrap">
 					<a class="link-hover font-bold" href={playerHref(row.leader_id)}>{row.leader}</a>
 					<span class="sep">x</span>
 					<a class="link-hover" href={playerHref(row.trailer_id)}>{row.trailer}</a>
@@ -63,7 +67,7 @@
 					<span class="w">{row.wins}</span>-<span>{row.draws}</span>-<span class="l">{row.losses}</span>
 				</td>
 				{#if isLopsided}<td class="text-right tabular-nums">{formatRate(row.win_rate)}</td>{/if}
-				<td class="text-right">
+				<td class="view text-right">
 					<CompareButton
 						label={t('rivalry.compareLabel', { a: row.leader, b: row.trailer })}
 						onclick={() => onCompare({ a: [row.leader_id], b: [row.trailer_id] })}

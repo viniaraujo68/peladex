@@ -24,3 +24,17 @@ export function rowLinks(node) {
 		node.removeEventListener('auxclick', open);
 	};
 }
+
+/** @param {() => void} activate */
+export function rowTap(activate) {
+	return (/** @type {HTMLElement} */ node) => {
+		/** @param {MouseEvent} event */
+		function onClick(event) {
+			if (/** @type {Element} */ (event.target).closest('a, button, input, label')) return;
+			if (window.getSelection()?.toString()) return;
+			activate();
+		}
+		node.addEventListener('click', onClick);
+		return () => node.removeEventListener('click', onClick);
+	};
+}
