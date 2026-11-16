@@ -17,13 +17,14 @@
 	import {
 		DEFAULT_TAB,
 		PUBLIC_TAB_IDS,
+		hasDayTypeFilter,
 		hasUnitFilter,
 		hasViewFilters,
 		publicTabs,
 		unitFilterTitle
 	} from '$lib/groupTabs.js';
 	import ViewFilters from '$lib/components/ViewFilters.svelte';
-	import { dayTypeParam, dayTypeQuery, mixesDayTypes, setDayTypeContext } from '$lib/dayType.js';
+	import { dayTypeParam, mixesDayTypes, setDayTypeContext } from '$lib/dayType.js';
 	import { createGroupView, withQuery } from '$lib/groupView.svelte.js';
 
 	/** @type {{ data: { group: import('$lib/types.js').PublicGroup|null, status: number } }} */
@@ -48,10 +49,7 @@
 
 	/** @param {number} playerId */
 	const playerHref = (playerId) =>
-		withQuery(
-			`/g/${slug}/players/${playerId}`,
-			hasViewFilters(view.tab) ? filterQuery : matchdaysQuery
-		);
+		withQuery(`/g/${slug}/players/${playerId}`, filterQuery);
 
 	const tokenQuery = $derived(token ? `t=${encodeURIComponent(token)}` : '');
 
@@ -66,7 +64,6 @@
 	const filterQuery = $derived(
 		[tokenQuery, viewFilterQuery(page.url.searchParams)].filter(Boolean).join('&')
 	);
-	const matchdaysQuery = $derived([tokenQuery, dayTypeQuery(dayType)].filter(Boolean).join('&'));
 
 	let timeline = $state(/** @type {import('$lib/types.js').Timeline|null} */ (null));
 
@@ -135,6 +132,7 @@
 		<ViewFilters
 			days={group.stats.days}
 			mixedDays={mixesDayTypes(group.matchdays)}
+			dayType={hasDayTypeFilter(view.tab)}
 			unit={hasUnitFilter(view.tab, group.track_scorers)}
 			unitTitle={unitFilterTitle(view.tab, group.track_scorers && group.track_assists)}
 		/>
@@ -170,6 +168,7 @@
 		{:else if view.tab === 'matchdays'}
 			<MatchdaysList
 				matchdays={group.matchdays}
+				{period}
 				showMismatch={false}
 				{playerHref}
 				photoUrl={(playerId, version) => publicPhotoUrl(slug, playerId, version, token)}
