@@ -168,89 +168,91 @@
 			history={detail.history}
 		/>
 
-		<div class="pairs">
-			<PairList
-				rows={detail.partners}
-				title={t('player.partners')}
-				rateLabel={t('player.rateTogether')}
-				rateWithoutLabel={t('player.rateWithout')}
-				peerLabel={t('player.teammate')}
-				{minDays}
-				{onMinDays}
-				{playerHref}
-			/>
-			<PairList
-				rows={detail.opponents}
-				title={t('player.opponents')}
-				rateLabel={t('player.rateAgainst')}
-				rateWithoutLabel={t('player.rateAgainstWithout')}
-				peerLabel={t('player.opponent')}
-				{minDays}
-				{onMinDays}
-				{playerHref}
-			/>
-		</div>
-
-		<section class="card flex flex-col gap-3 bg-base-100 p-5">
-			<h3 class="font-semibold">{t('player.history')}</h3>
-			<div class="scroll">
-				<table class="table table-sm">
-					<thead>
-						<tr>
-							<th class="pin">{t('day.date')}</th>
-							<th class="num early">{t('ranking.winRate')}</th>
-							<th>{t('standings.team')}</th>
-							<th class="num">{t('player.position')}</th>
-							<th class="num">{t('standings.played')}</th>
-							<th class="num">{t('standings.wins')}</th>
-							<th class="num">{t('standings.draws')}</th>
-							<th class="num">{t('standings.losses')}</th>
-							<th class="num late">{t('ranking.winRate')}</th>
-							{#if showGoals}<th class="num">{t('ranking.goals')}</th>{/if}
-							{#if showAssists}<th class="num">{t('ranking.assists')}</th>{/if}
-						</tr>
-					</thead>
-					<tbody>
-						{#each detail.history as row (row.matchday_id)}
-							<tr>
-								<td class="pin whitespace-nowrap">
-									{formatShortDate(row.date)}
-									{#if row.mvp}
-										<span class="tag mvp" title={t('player.mvpBadge')}>
-											<Icon name="star" class="size-3" />
-										</span>
-									{/if}
-									{#if row.single_game}
-										<span class="badge badge-soft badge-primary badge-xs">
-											{t('player.singleGameBadge')}
-										</span>
-									{/if}
-								</td>
-								<td class="num rate early">{formatRate(row.win_rate)}</td>
-								<td class="font-medium">
-									{teamName(row.team_name)}
-									{#if row.champion}
-										<span class="tag champ" title={t('player.championBadge')}>
-											<Icon name="trophy" class="size-3" />
-										</span>
-									{/if}
-								</td>
-								<td class="num muted">
-									{t('player.positionOf', { position: row.position, teams: row.teams })}
-								</td>
-								<td class="num">{row.played}</td>
-								<td class="num">{row.wins}</td>
-								<td class="num">{row.draws}</td>
-								<td class="num">{row.losses}</td>
-								<td class="num rate late">{formatRate(row.win_rate)}</td>
-								{#if showGoals}<td class="num">{row.goals}</td>{/if}
-								{#if showAssists}<td class="num">{row.assists}</td>{/if}
-							</tr>
-						{/each}
-					</tbody>
-				</table>
+		<div class="tables">
+			<div class="pairs">
+				<PairList
+					rows={detail.partners}
+					title={t('player.partners')}
+					rateLabel={t('player.rateTogether')}
+					rateWithoutLabel={t('player.rateWithout')}
+					peerLabel={t('player.teammate')}
+					{minDays}
+					{onMinDays}
+					{playerHref}
+				/>
+				<PairList
+					rows={detail.opponents}
+					title={t('player.opponents')}
+					rateLabel={t('player.rateAgainst')}
+					rateWithoutLabel={t('player.rateAgainstWithout')}
+					peerLabel={t('player.opponent')}
+					{minDays}
+					{onMinDays}
+					{playerHref}
+				/>
 			</div>
-		</section>
+
+			<section class="card flex flex-col gap-3 bg-base-100 p-5">
+				<h3 class="font-semibold">{t('player.history')}</h3>
+				<div class="scroll">
+					<table class="table table-sm">
+						<thead>
+							<tr>
+								<th class="pin">{t('day.date')}</th>
+								<th class="num early">{t('ranking.winRate')}</th>
+								<th>{t('standings.team')}</th>
+								<th class="num">{t('player.position')}</th>
+								<th class="num">{t('standings.played')}</th>
+								<th class="num">{t('standings.wins')}</th>
+								<th class="num">{t('standings.draws')}</th>
+								<th class="num">{t('standings.losses')}</th>
+								<th class="num late">{t('ranking.winRate')}</th>
+								{#if showGoals}<th class="num">{t('ranking.goals')}</th>{/if}
+								{#if showAssists}<th class="num">{t('ranking.assists')}</th>{/if}
+							</tr>
+						</thead>
+						<tbody>
+							{#each detail.history as row (row.matchday_id)}
+								<tr>
+									<td class="pin whitespace-nowrap">
+										{formatShortDate(row.date)}
+										{#if row.mvp}
+											<span class="tag mvp" title={t('player.mvpBadge')}>
+												<Icon name="star" class="size-3" />
+											</span>
+										{/if}
+										{#if row.single_game}
+											<span class="badge badge-soft badge-primary badge-xs">
+												{t('player.singleGameBadge')}
+											</span>
+										{/if}
+									</td>
+									<td class="num rate early">{formatRate(row.win_rate)}</td>
+									<td class="font-medium">
+										{teamName(row.team_name)}
+										{#if row.champion}
+											<span class="tag champ" title={t('player.championBadge')}>
+												<Icon name="trophy" class="size-3" />
+											</span>
+										{/if}
+									</td>
+									<td class="num muted">
+										{t('player.positionOf', { position: row.position, teams: row.teams })}
+									</td>
+									<td class="num">{row.played}</td>
+									<td class="num">{row.wins}</td>
+									<td class="num">{row.draws}</td>
+									<td class="num">{row.losses}</td>
+									<td class="num rate late">{formatRate(row.win_rate)}</td>
+									{#if showGoals}<td class="num">{row.goals}</td>{/if}
+									{#if showAssists}<td class="num">{row.assists}</td>{/if}
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+			</section>
+		</div>
 	{/if}
 </div>
 
@@ -324,6 +326,15 @@
 		font-size: 0.85rem;
 		font-weight: 600;
 		color: var(--color-base-content);
+	}
+	.tables {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, var(--split-track));
+		align-items: start;
+		gap: 16px;
+	}
+	.tables > * {
+		min-width: 0;
 	}
 	.pairs {
 		display: grid;
