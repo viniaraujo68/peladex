@@ -609,6 +609,7 @@ export default {
 	'player.neverApart': 'Nunca jogaram separados no período — não dá para comparar.',
 
 	'chart.showNone': 'Esconder todos',
+	'chart.addSeries': 'Adicionar jogador ao gráfico',
 	'chart.metric': 'Métrica',
 	'chart.metricRate': 'Aproveitamento',
 	'chart.metricGoals': 'Gols',

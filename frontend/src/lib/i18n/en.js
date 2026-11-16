@@ -609,6 +609,7 @@ export default {
 	'player.neverApart': 'They never played apart in this period — nothing to compare against.',
 
 	'chart.showNone': 'Hide all',
+	'chart.addSeries': 'Add a player to the chart',
 	'chart.metric': 'Metric',
 	'chart.metricRate': 'Win rate',
 	'chart.metricGoals': 'Goals',
