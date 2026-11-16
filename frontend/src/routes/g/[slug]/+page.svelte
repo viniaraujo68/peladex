@@ -100,7 +100,9 @@
 			matchdays: t('group.matchdayCount', { count: group.matchdays.length }),
 			players: t('group.playerCount', { count: group.stats.ranking.length })
 		});
-		return [group.description, counts, t('public.metaTagline')].filter(Boolean).join(' · ');
+		return [group.description.replace(/\.+$/, ''), counts, t('public.metaTagline')]
+			.filter(Boolean)
+			.join('. ');
 	});
 	const shareUrl = $derived(page.url.origin + page.url.pathname);
 </script>

@@ -77,7 +77,7 @@ export default {
 
 	'public.badge': 'tabela pública',
 	'public.errorPrivate': 'Esta pelada é privada. Você precisa de um link com token válido.',
-	'public.metaCounts': '{matchdays} · {players}',
+	'public.metaCounts': '{matchdays}, {players}',
 	'public.metaTagline': 'Tabela pública no Peladex',
 
 	'tab.matchdays': 'Dias',
@@ -282,8 +282,8 @@ export default {
 	'ranking.empty': 'Nenhum jogador com dias registrados.',
 	'ranking.sortByColumn': 'Ordenar por {column}',
 	'ranking.cardSub': {
-		one: '{count} dia · {matches}j',
-		other: '{count} dias · {matches}j'
+		one: '{count} dia, {matches} jogos',
+		other: '{count} dias, {matches} jogos'
 	},
 	'ranking.goalCount': { one: '{count} gol', other: '{count} gols' },
 
@@ -568,7 +568,7 @@ export default {
 	'stats.pairRate': 'Aprov. juntos',
 	'stats.pairExpected': 'Média dos dois',
 	'stats.pairAssists': 'Assist. entre eles',
-	'stats.pairAssistsSplit': '{a} → {b}: {ab} · {b} → {a}: {ba}',
+	'stats.pairAssistsSplit': '{a} → {b}: {ab}, {b} → {a}: {ba}',
 	'stats.pairsCompareLabel': 'Ver {a} e {b} juntos',
 	'stats.pairsBest': 'Rendem mais juntos',
 	'stats.pairsWorst': 'Rendem menos juntos',

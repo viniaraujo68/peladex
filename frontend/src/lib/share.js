@@ -37,11 +37,8 @@ export function matchdayMessage(matchday, { groupName, link, trackScorers, track
 	const team = (/** @type {number|null} */ id) => (id === null ? '' : (teams.get(id) ?? ''));
 
 	const lines = [`⚽ *${groupName}*`];
-	lines.push(
-		[`📅 ${formatMatchdayDate(matchday.date)}`, matchday.venue_name && `📍 ${matchday.venue_name}`]
-			.filter(Boolean)
-			.join(' · ')
-	);
+	lines.push(`📅 ${formatMatchdayDate(matchday.date)}`);
+	if (matchday.venue_name) lines.push(`📍 ${matchday.venue_name}`);
 	lines.push('');
 
 	const champion = team(matchday.champion_team_id);

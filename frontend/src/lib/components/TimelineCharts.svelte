@@ -77,11 +77,11 @@
 								label: (ctx) => {
 									const point = points[ctx.dataIndex];
 									const matches = t('common.matches', { count: point.matches });
-									const kind = point.single_game ? ` · ${t('day.singleGame')}` : '';
+									const kind = point.single_game ? `, ${t('day.singleGame').toLocaleLowerCase()}` : '';
 									if (perMatch) {
-										return `${formatNumber(point.goals_per_match)} · ${matches}${kind}`;
+										return `${formatNumber(point.goals_per_match)}, ${matches}${kind}`;
 									}
-									return `${t('records.goals', { count: point.goals })} · ${matches}${kind}`;
+									return `${t('records.goals', { count: point.goals })}, ${matches}${kind}`;
 								}
 							}
 						}
