@@ -979,10 +979,11 @@
 	.pick {
 		display: flex;
 		flex: 1;
-		flex-direction: column;
-		gap: 4px;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 2px 10px;
 		min-width: 0;
-		padding: 8px 6px 8px 9px;
+		padding: 5px 6px 5px 9px;
 		background: none;
 		border: 0;
 		color: inherit;
@@ -1003,7 +1004,7 @@
 		gap: 4px 8px;
 	}
 	.pname {
-		font-size: 1rem;
+		font-size: 0.92rem;
 		font-weight: 700;
 	}
 	.ptag {
@@ -1016,6 +1017,8 @@
 		color: var(--ink-muted);
 	}
 	.pstats {
+		flex: 1 0 auto;
+		justify-content: flex-end;
 		font-size: 0.8rem;
 		color: var(--ink-muted);
 		font-variant-numeric: tabular-nums;
