@@ -555,7 +555,7 @@ export default {
 	},
 	'records.totalAssists': 'Assists',
 	'stats.period': 'Period',
-	'stats.periodAll': 'All',
+	'stats.periodAll': 'All time',
 	'stats.periodMonth': 'This month',
 	'stats.periodLastMonth': 'Last month',
 	'stats.period6m': '6 months',
