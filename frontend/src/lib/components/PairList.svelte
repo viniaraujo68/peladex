@@ -1,6 +1,7 @@
 <script>
 	import { formatRate, formatRateDelta, rateClass } from '$lib/format.svelte.js';
 	import { t } from '$lib/i18n.svelte.js';
+	import { rowLinks } from '$lib/rowLinks.js';
 	import MinDaysField from './MinDaysField.svelte';
 
 	/**
@@ -30,6 +31,9 @@
 
 	let expanded = $state(false);
 
+	/** @param {import('$lib/types.js').PairRow} row */
+	const deltaClass = (row) => (row.delta === null ? 'muted' : rateClass(row.delta));
+
 	const comparable = $derived(rows.filter((r) => r.delta !== null));
 	const shown = $derived.by(() => {
 		if (expanded) return rows;
@@ -39,6 +43,14 @@
 		return [...best, ...worst.reverse(), ...rest];
 	});
 </script>
+
+{#snippet delta(/** @type {import('$lib/types.js').PairRow} */ row)}
+	{#if row.delta === null}
+		<span title={t('player.neverApart')}>—</span>
+	{:else}
+		{formatRateDelta(row.delta)}
+	{/if}
+{/snippet}
 
 <section class="card flex flex-col gap-3 bg-base-100 p-5">
 	<div class="head">
@@ -53,23 +65,25 @@
 			<table class="table table-sm">
 				<thead>
 					<tr>
-						<th>{peerLabel}</th>
+						<th class="pin">{peerLabel}</th>
+						<th class="num early">{t('player.delta')}</th>
 						<th class="num">{t('player.days')}</th>
 						<th class="num">{rateLabel}</th>
 						<th class="num">{rateWithoutLabel}</th>
-						<th class="num">{t('player.delta')}</th>
+						<th class="num late">{t('player.delta')}</th>
 					</tr>
 				</thead>
-				<tbody>
+				<tbody {@attach rowLinks}>
 					{#each shown as row (row.player_id)}
-						<tr>
-							<td>
+						<tr class:linked={playerHref}>
+							<td class="pin">
 								{#if playerHref}
 									<a class="link-hover font-medium" href={playerHref(row.player_id)}>{row.name}</a>
 								{:else}
 									<span class="font-medium">{row.name}</span>
 								{/if}
 							</td>
+							<td class="num early {deltaClass(row)}">{@render delta(row)}</td>
 							<td class="num muted">{row.days}</td>
 							<td class="num">{formatRate(row.win_rate)}</td>
 							<td class="num muted">
@@ -80,13 +94,7 @@
 									<span class="sub">({row.days_without})</span>
 								{/if}
 							</td>
-							<td class="num {row.delta === null ? 'muted' : rateClass(row.delta)}">
-								{#if row.delta === null}
-									<span title={t('player.neverApart')}>—</span>
-								{:else}
-									{formatRateDelta(row.delta)}
-								{/if}
-							</td>
+							<td class="num late {deltaClass(row)}">{@render delta(row)}</td>
 						</tr>
 					{/each}
 				</tbody>
@@ -119,6 +127,31 @@
 	}
 	.scroll {
 		overflow-x: auto;
+	}
+	.scroll > table {
+		overflow: visible;
+	}
+	.pin {
+		position: sticky;
+		left: 0;
+		z-index: 1;
+	}
+	td.pin {
+		background: var(--color-base-100);
+	}
+	.linked {
+		cursor: pointer;
+	}
+	.early {
+		display: none;
+	}
+	@media (max-width: 640px) {
+		.early {
+			display: table-cell;
+		}
+		.late {
+			display: none;
+		}
 	}
 	.num {
 		text-align: right;

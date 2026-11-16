@@ -197,14 +197,15 @@
 				<table class="table table-sm">
 					<thead>
 						<tr>
-							<th>{t('day.date')}</th>
+							<th class="pin">{t('day.date')}</th>
+							<th class="num early">{t('ranking.winRate')}</th>
 							<th>{t('standings.team')}</th>
 							<th class="num">{t('player.position')}</th>
 							<th class="num">{t('standings.played')}</th>
 							<th class="num">{t('standings.wins')}</th>
 							<th class="num">{t('standings.draws')}</th>
 							<th class="num">{t('standings.losses')}</th>
-							<th class="num">{t('ranking.winRate')}</th>
+							<th class="num late">{t('ranking.winRate')}</th>
 							{#if showGoals}<th class="num">{t('ranking.goals')}</th>{/if}
 							{#if showAssists}<th class="num">{t('ranking.assists')}</th>{/if}
 						</tr>
@@ -212,7 +213,7 @@
 					<tbody>
 						{#each detail.history as row (row.matchday_id)}
 							<tr>
-								<td class="whitespace-nowrap">
+								<td class="pin whitespace-nowrap">
 									{formatShortDate(row.date)}
 									{#if row.mvp}
 										<span class="tag mvp" title={t('player.mvpBadge')}>
@@ -225,6 +226,7 @@
 										</span>
 									{/if}
 								</td>
+								<td class="num rate early">{formatRate(row.win_rate)}</td>
 								<td class="font-medium">
 									{teamName(row.team_name)}
 									{#if row.champion}
@@ -240,7 +242,7 @@
 								<td class="num">{row.wins}</td>
 								<td class="num">{row.draws}</td>
 								<td class="num">{row.losses}</td>
-								<td class="num rate">{formatRate(row.win_rate)}</td>
+								<td class="num rate late">{formatRate(row.win_rate)}</td>
 								{#if showGoals}<td class="num">{row.goals}</td>{/if}
 								{#if showAssists}<td class="num">{row.assists}</td>{/if}
 							</tr>
@@ -330,6 +332,28 @@
 	}
 	.scroll {
 		overflow-x: auto;
+	}
+	.scroll > table {
+		overflow: visible;
+	}
+	.pin {
+		position: sticky;
+		left: 0;
+		z-index: 1;
+	}
+	td.pin {
+		background: var(--color-base-100);
+	}
+	.early {
+		display: none;
+	}
+	@media (max-width: 640px) {
+		.early {
+			display: table-cell;
+		}
+		.late {
+			display: none;
+		}
 	}
 	.num {
 		text-align: right;
