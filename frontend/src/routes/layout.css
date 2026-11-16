@@ -24,7 +24,8 @@
 	--series-6: light-dark(#008300, #008300);
 	--series-7: light-dark(#4a3aa7, #9085e9);
 	--series-8: light-dark(#e34948, #e66767);
-	--page-width: 1640px;
+	--page-width: 1600px;
+	--page-gutter: 1.25rem;
 	--form-width: 1040px;
 	--split-track: minmax(min(560px, 100%), 1fr);
 }

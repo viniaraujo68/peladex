@@ -94,15 +94,15 @@
 <style>
 	.container {
 		width: 100%;
-		max-width: var(--page-width);
+		max-width: calc(var(--page-width) + 2 * var(--page-gutter));
 		margin: 0 auto;
-		padding: 0 20px;
+		padding: 0 var(--page-gutter);
 	}
 	:global(.site-nav) {
-		--plinth-top-bar-width: var(--page-width);
+		--plinth-top-bar-width: calc(var(--page-width) + 2 * var(--page-gutter));
 	}
 	:global(.toast.site-toaster[data-edge='top'][popover]) {
-		top: calc(4.5rem + env(safe-area-inset-top));
+		top: 4.5rem;
 	}
 	.brand {
 		display: flex;
