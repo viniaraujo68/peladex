@@ -21,7 +21,7 @@ import { t } from './i18n.svelte.js';
  */
 
 /** @type {Unit[]} */
-export const UNITS = ['total', 'match', 'day'];
+const UNITS = ['total', 'match', 'day'];
 /** @type {Unit} */
 export const DEFAULT_UNIT = 'match';
 
@@ -49,7 +49,7 @@ export function unitValue(row, field, unit) {
 }
 
 /** @type {Metric[]} */
-export const METRICS = [
+const METRICS = [
 	{ id: 'win_rate', kind: 'rate', perUnit: false, needs: null },
 	{ id: 'goals', kind: 'count', perUnit: true, needs: 'scorers' },
 	{ id: 'assists', kind: 'count', perUnit: true, needs: 'assists' },
