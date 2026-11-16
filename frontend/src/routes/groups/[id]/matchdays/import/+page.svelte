@@ -40,26 +40,28 @@
 
 <svelte:head><title>{t('title.importMatchday')}</title></svelte:head>
 
-<div class="head mb-5">
-	<a
-		href={`/groups/${groupId}`}
-		class="mb-2 inline-block text-sm text-base-content/80 hover:text-base-content"
-	>
-		{t('day.backToGroup')}
-	</a>
-	<h1 class="text-2xl font-semibold tracking-tight">{t('import.title')}</h1>
-	{#if group}<p class="mt-1 text-base-content/80">{group.name}</p>{/if}
-</div>
+<div class="mx-auto max-w-[1040px]">
+	<div class="head mb-5">
+		<a
+			href={`/groups/${groupId}`}
+			class="mb-2 inline-block text-sm text-base-content/80 hover:text-base-content"
+		>
+			{t('day.backToGroup')}
+		</a>
+		<h1 class="text-2xl font-semibold tracking-tight">{t('import.title')}</h1>
+		{#if group}<p class="mt-1 text-base-content/80">{group.name}</p>{/if}
+	</div>
 
-{#if error}
-	<div class="alert alert-soft alert-error">{error}</div>
-{:else}
-	<ImportPanel
-		{groupId}
-		players={players.filter((p) => p.active).map((p) => ({ id: p.id, name: p.name }))}
-		defaultVenue={group?.default_venue_name ?? null}
-		trackScorers={group?.track_scorers ?? true}
-		trackAssists={group?.track_assists ?? false}
-		{onimported}
-	/>
-{/if}
+	{#if error}
+		<div class="alert alert-soft alert-error">{error}</div>
+	{:else}
+		<ImportPanel
+			{groupId}
+			players={players.filter((p) => p.active).map((p) => ({ id: p.id, name: p.name }))}
+			defaultVenue={group?.default_venue_name ?? null}
+			trackScorers={group?.track_scorers ?? true}
+			trackAssists={group?.track_assists ?? false}
+			{onimported}
+		/>
+	{/if}
+</div>
