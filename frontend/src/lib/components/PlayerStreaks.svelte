@@ -3,6 +3,7 @@
 	import { localeTag, t } from '$lib/i18n.svelte.js';
 	import { competitionRanks } from '@viniaraujo68/plinth/table';
 	import { getTracking } from '$lib/tracking.svelte.js';
+	import BoardDeck from './BoardDeck.svelte';
 	import FocusBar from './FocusBar.svelte';
 
 	/**
@@ -145,46 +146,39 @@
 		</div>
 	</section>
 {:else if hasAny}
-	<section class="flex flex-col gap-3">
-		<h3 class="font-semibold">{t('streaks.title')}</h3>
-		<div class="board">
-			{#each boards as board (board.id)}
-				<div class="card streak bg-base-100 p-4">
-					<span class="stitle">{board.title}</span>
-					{#if board.hint}<span class="hint">{board.hint}</span>{/if}
-					{#if board.rows.length === 0}
-						<p class="hint">{t('streaks.nobody')}</p>
-					{:else}
-						<ol class="list">
-							{#each board.rows as entry (entry.row.player_id)}
-								<li class="srow">
-									<a class="sname link-hover" href={playerHref(entry.row.player_id)}>
-										{entry.row.name}
-									</a>
-									<span class="svalue">{t(board.phrase, { count: entry.count })}</span>
-								</li>
-							{/each}
-						</ol>
-					{/if}
-					<button
-						type="button"
-						class="btn btn-sm btn-ghost more"
-						onclick={() => openFocus(`streak-${board.id}`)}
-					>
-						{t('leaders.seeAll')}
-					</button>
-				</div>
-			{/each}
-		</div>
-	</section>
+	<BoardDeck count={boards.length} label={t('streaks.title')}>
+		{#snippet head()}<h3 class="font-semibold">{t('streaks.title')}</h3>{/snippet}
+		{#each boards as board (board.id)}
+			<div class="card streak bg-base-100 p-4">
+				<span class="stitle">{board.title}</span>
+				{#if board.hint}<span class="hint">{board.hint}</span>{/if}
+				{#if board.rows.length === 0}
+					<p class="hint">{t('streaks.nobody')}</p>
+				{:else}
+					<ol class="list">
+						{#each board.rows as entry (entry.row.player_id)}
+							<li class="srow">
+								<a class="sname link-hover" href={playerHref(entry.row.player_id)}>
+									{entry.row.name}
+								</a>
+								<span class="svalue">{t(board.phrase, { count: entry.count })}</span>
+							</li>
+						{/each}
+					</ol>
+				{/if}
+				<button
+					type="button"
+					class="btn btn-sm btn-ghost more"
+					onclick={() => openFocus(`streak-${board.id}`)}
+				>
+					{t('leaders.seeAll')}
+				</button>
+			</div>
+		{/each}
+	</BoardDeck>
 {/if}
 
 <style>
-	.board {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-		gap: 12px;
-	}
 	.streak {
 		display: flex;
 		flex-direction: column;
