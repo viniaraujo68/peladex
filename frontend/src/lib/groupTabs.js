@@ -1,5 +1,4 @@
 import { t } from './i18n.svelte.js';
-import { METRICS } from './metrics.js';
 
 /** @typedef {'matchdays'|'ranking'|'players'|'combos'|'stats'} PublicTabId */
 /** @typedef {PublicTabId|'settings'} OwnerTabId */
@@ -18,13 +17,9 @@ export function hasViewFilters(tab) {
 	return FILTERED_TABS.includes(tab);
 }
 
-/** @param {string} tab @param {boolean} trackScorers @param {string|null} focus */
-export function hasUnitFilter(tab, trackScorers, focus) {
-	if (tab === 'ranking') return true;
-	if (tab !== 'players' || !trackScorers) return false;
-	if (!focus) return true;
-	const metric = METRICS.find((m) => m.id === focus);
-	return Boolean(metric?.perUnit && !metric.fixedUnit);
+/** @param {string} tab @param {boolean} trackScorers */
+export function hasUnitFilter(tab, trackScorers) {
+	return tab === 'ranking' || (tab === 'players' && trackScorers);
 }
 
 /** @param {string} tab @param {boolean} trackAssists */
