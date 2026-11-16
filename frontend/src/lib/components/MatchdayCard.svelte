@@ -447,14 +447,18 @@
 		.body {
 			display: grid;
 			grid-template-columns: minmax(0, 32rem) minmax(0, 1fr);
+			grid-template-rows: auto 1fr;
 			align-items: start;
 			column-gap: 24px;
 		}
 		.matches {
 			grid-column: 2;
-			grid-row: 1;
+			grid-row: 1 / span 2;
 		}
-		.lineups-block,
+		.lineups-block {
+			display: contents;
+		}
+		.lineups,
 		.notes {
 			grid-column: 1 / -1;
 		}
