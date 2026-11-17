@@ -56,23 +56,23 @@ def test_the_real_matchday_produces_the_expected_table(api, group):
     assert stats["total_goals"] == 6
 
     by_name = {row["name"]: row for row in stats["ranking"]}
-    golin = by_name["golin"]
-    assert golin["matches"] == 6
-    assert (golin["wins"], golin["draws"], golin["losses"]) == (3, 3, 0)
-    assert golin["points"] == 12
-    assert round(golin["win_rate"], 4) == round(12 / 18, 4)
-    assert golin["goals"] == 3
-    assert golin["titles"] == 1
-    assert golin["mvp_count"] == 1
+    tico = by_name["tico"]
+    assert tico["matches"] == 6
+    assert (tico["wins"], tico["draws"], tico["losses"]) == (3, 3, 0)
+    assert tico["points"] == 12
+    assert round(tico["win_rate"], 4) == round(12 / 18, 4)
+    assert tico["goals"] == 3
+    assert tico["titles"] == 1
+    assert tico["mvp_count"] == 1
 
-    vini = by_name["vini"]
-    assert vini["points"] == 4
-    assert round(vini["win_rate"], 4) == round(4 / 15, 4)
-    assert vini["titles"] == 0
+    lelo = by_name["lelo"]
+    assert lelo["points"] == 4
+    assert round(lelo["win_rate"], 4) == round(4 / 15, 4)
+    assert lelo["titles"] == 0
 
-    ney = by_name["ney"]
-    assert (ney["wins"], ney["draws"], ney["losses"]) == (0, 3, 2)
-    assert ney["points"] == 3
+    tuca = by_name["tuca"]
+    assert (tuca["wins"], tuca["draws"], tuca["losses"]) == (0, 3, 2)
+    assert tuca["points"] == 3
 
 
 def test_the_stats_report_the_draw_rate(api, group):

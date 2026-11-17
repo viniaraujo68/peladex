@@ -22,7 +22,7 @@ def test_preview_reports_the_day_without_writing(api, group):
 def test_preview_warns_about_missing_scorers_only_when_the_group_tracks_them(
         api, group, track_scorers):
     api.patch(f"/api/groups/{group}", json={"track_scorers": track_scorers})
-    text = "2026-09-16\nBRANCO: golin\nAZUL: ney\nBRANCO 1x0 AZUL\n"
+    text = "2026-09-16\nBRANCO: tico\nAZUL: tuca\nBRANCO 1x0 AZUL\n"
     body = api.post(f"/api/groups/{group}/import/preview", json={"text": text}).json()
     codes = [i["code"] for i in body["issues"]]
     assert ("goal_count_mismatch" in codes) is track_scorers
@@ -40,13 +40,13 @@ def test_commit_creates_players_venue_and_the_matchday(api, group):
     day = days[0]
     assert day["date"] == "2026-09-16"
     assert day["venue_name"] == "Campo do Ze"
-    assert day["mvp_name"] == "golin"
+    assert day["mvp_name"] == "tico"
     assert day["total_goals"] == 6
     assert day["goal_mismatch"] is False
     champion = next(s for s in day["standings"] if s["team_id"] == day["champion_team_id"])
     assert champion["name"] == "branco"
     assert day["top_scorers"][0] == {"player_id": day["top_scorers"][0]["player_id"],
-                                     "name": "golin", "goals": 3}
+                                     "name": "tico", "goals": 3}
 
 
 def test_importing_the_same_day_twice_conflicts_unless_replacing(api, group):
@@ -65,10 +65,10 @@ def test_a_second_import_reuses_the_players_already_created(api, group):
     api.import_text(group, PELADA_TEXT)
     text = (
         "2026-09-23\n"
-        "BRANCO: golin, galetti\n"
-        "AZUL: ney, rod\n"
+        "BRANCO: tico, bento\n"
+        "AZUL: tuca, paulo\n"
         "BRANCO 1x0 AZUL\n"
-        "golin\n"
+        "tico\n"
     )
     r = api.import_text(group, text)
     assert r.status_code == 200

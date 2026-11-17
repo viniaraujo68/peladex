@@ -147,20 +147,20 @@ def rate_limits():
 
 PELADA_TEXT = """2026-09-16
 Local: Campo do Ze
-BRANCO: golin, galetti, galo, rick, palma, disciplina, mini
-VERMELHO: vini, bamma, breno, igor, rod kauer, cesar, beat
-AZUL: ney, rod, lusca, pipi, nona, cop, guarino
+BRANCO: tico, bento, duda, nando, juca, tonho, caco
+VERMELHO: lelo, biel, beto, dinho, paulo souza, jonas, lipe
+AZUL: tuca, paulo, guto, teco, miro, rafa, chico
 VERMELHO 0x0 AZUL
 BRANCO 0x0 AZUL
 BRANCO 1x0 VERMELHO
-golin
+tico
 BRANCO 2x0 AZUL
-golin galo
+tico duda
 BRANCO 0x0 VERMELHO
 VERMELHO 0x0 AZUL
 AZUL 0x1 BRANCO
-disciplina
+tonho
 BRANCO 1x1 VERMELHO
-golin vini
-MVP: golin
+tico lelo
+MVP: tico
 """

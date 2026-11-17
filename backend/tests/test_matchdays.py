@@ -231,24 +231,24 @@ def test_a_deleted_matchday_no_longer_holds_its_venue_or_players(api, group):
 
 
 def test_player_names_are_stored_lowercase(api, group):
-    r = api.post(f"/api/groups/{group}/players", json={"name": "  Golin   Da  Silva "})
+    r = api.post(f"/api/groups/{group}/players", json={"name": "  Tico   Da  Silva "})
     assert r.status_code == 201, r.text
-    assert r.json()["name"] == "golin da silva"
+    assert r.json()["name"] == "tico da silva"
 
     player_id = r.json()["id"]
-    r = api.patch(f"/api/groups/{group}/players/{player_id}", json={"name": "GOLIN"})
+    r = api.patch(f"/api/groups/{group}/players/{player_id}", json={"name": "TICO"})
     assert r.status_code == 200, r.text
-    assert r.json()["name"] == "golin"
+    assert r.json()["name"] == "tico"
 
 
 
 def test_renaming_a_player_to_a_taken_name_is_a_conflict(api, group):
-    first = api.post(f"/api/groups/{group}/players", json={"name": "golin"}).json()
-    second = api.post(f"/api/groups/{group}/players", json={"name": "galo"}).json()
-    r = api.patch(f"/api/groups/{group}/players/{second['id']}", json={"name": "Golin"})
+    first = api.post(f"/api/groups/{group}/players", json={"name": "tico"}).json()
+    second = api.post(f"/api/groups/{group}/players", json={"name": "duda"}).json()
+    r = api.patch(f"/api/groups/{group}/players/{second['id']}", json={"name": "Tico"})
     assert r.status_code == 409, r.text
     assert r.json()["detail"]["code"] == "player_exists"
-    r = api.patch(f"/api/groups/{group}/players/{first['id']}", json={"name": "golin"})
+    r = api.patch(f"/api/groups/{group}/players/{first['id']}", json={"name": "tico"})
     assert r.status_code == 200, r.text
 
 

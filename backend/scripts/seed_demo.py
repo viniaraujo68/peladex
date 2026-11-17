@@ -34,31 +34,31 @@ TEXT_OUTPUT = "peladas-demo.txt"
 APPLY = False
 
 ROSTER = [
-    ("golin", 0.90, 0.95), ("galetti", 0.62, 0.30), ("galo", 0.70, 0.62),
-    ("rick", 0.55, 0.22), ("palma", 0.48, 0.18), ("disciplina", 0.66, 0.40),
-    ("mini", 0.44, 0.26), ("vini", 0.72, 0.58), ("bamma", 0.58, 0.34),
-    ("breno", 0.50, 0.20), ("igor", 0.64, 0.44), ("rod kauer", 0.68, 0.36),
-    ("cesar", 0.46, 0.16), ("beat", 0.52, 0.28), ("ney", 0.60, 0.48),
-    ("rod", 0.74, 0.52), ("lusca", 0.42, 0.14), ("pipi", 0.56, 0.38),
-    ("nona", 0.38, 0.12), ("cop", 0.50, 0.24), ("guarino", 0.64, 0.30),
+    ("tico", 0.90, 0.95), ("bento", 0.62, 0.30), ("duda", 0.70, 0.62),
+    ("nando", 0.55, 0.22), ("juca", 0.48, 0.18), ("tonho", 0.66, 0.40),
+    ("caco", 0.44, 0.26), ("lelo", 0.72, 0.58), ("biel", 0.58, 0.34),
+    ("beto", 0.50, 0.20), ("dinho", 0.64, 0.44), ("paulo souza", 0.68, 0.36),
+    ("jonas", 0.46, 0.16), ("lipe", 0.52, 0.28), ("tuca", 0.60, 0.48),
+    ("paulo", 0.74, 0.52), ("guto", 0.42, 0.14), ("teco", 0.56, 0.38),
+    ("miro", 0.38, 0.12), ("rafa", 0.50, 0.24), ("chico", 0.64, 0.30),
 ]
 
 REAL_MATCHDAY = """16/09/2026 @ Campo do Ze
 
-BRANCO: golin, galetti, galo, rick, palma, disciplina, mini
-VERMELHO: vini, bamma, breno, igor, rod kauer, cesar, beat
-AZUL: ney, rod, lusca, pipi, nona, cop, guarino
+BRANCO: tico, bento, duda, nando, juca, tonho, caco
+VERMELHO: lelo, biel, beto, dinho, paulo souza, jonas, lipe
+AZUL: tuca, paulo, guto, teco, miro, rafa, chico
 
 VERMELHO 0x0 AZUL
 BRANCO 0x0 AZUL
-BRANCO 1x0 VERMELHO: golin (galetti)
-BRANCO 2x0 AZUL: golin, galo (golin)
+BRANCO 1x0 VERMELHO: tico (bento)
+BRANCO 2x0 AZUL: tico, duda (tico)
 BRANCO 0x0 VERMELHO
 VERMELHO 0x0 AZUL
-AZUL 0x1 BRANCO: disciplina (mini)
-BRANCO 1x1 VERMELHO: golin (galetti), vini
+AZUL 0x1 BRANCO: tonho (caco)
+BRANCO 1x1 VERMELHO: tico (bento), lelo
 
-MVP: golin"""
+MVP: tico"""
 
 SKILL = {name: skill for name, skill, _ in ROSTER}
 ATTACK = {name: attack for name, _, attack in ROSTER}

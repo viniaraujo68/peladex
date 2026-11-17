@@ -13,7 +13,7 @@ def test_parses_the_real_notation():
     day = result.matchdays[0]
     assert day.date == date(2026, 9, 16)
     assert day.venue == "Campo do Ze"
-    assert day.mvp == "golin"
+    assert day.mvp == "tico"
     assert [t.name for t in day.teams] == ["branco", "vermelho", "azul"]
     assert all(len(t.players) == 7 for t in day.teams)
     assert len(day.matches) == 8
@@ -44,28 +44,28 @@ def test_rejects_a_player_on_two_teams():
 def test_distinguishes_a_name_that_prefixes_another():
     text = (
         "2026-09-16\n"
-        "VERMELHO: rod kauer, cesar\n"
-        "AZUL: rod, ney\n"
+        "VERMELHO: paulo souza, jonas\n"
+        "AZUL: paulo, tuca\n"
         "VERMELHO 1x0 AZUL\n"
-        "rod kauer\n"
+        "paulo souza\n"
         "AZUL 1x0 VERMELHO\n"
-        "rod\n"
+        "paulo\n"
     )
     result = parser.parse(text)
     assert result.ok
     first, second = result.matchdays[0].matches
-    assert [g.player for g in first.goals] == ["rod kauer"]
-    assert [g.player for g in second.goals] == ["rod"]
+    assert [g.player for g in first.goals] == ["paulo souza"]
+    assert [g.player for g in second.goals] == ["paulo"]
 
 
 def test_own_goal_marker_binds_before_or_after_the_name():
     text = (
         "2026-09-16\n"
-        "BRANCO: golin\n"
-        "AZUL: ney, rod\n"
-        "BRANCO 1x0 AZUL: (gc) ney\n"
+        "BRANCO: tico\n"
+        "AZUL: tuca, paulo\n"
+        "BRANCO 1x0 AZUL: (gc) tuca\n"
         "BRANCO 1x0 AZUL\n"
-        "rod (gc)\n"
+        "paulo (gc)\n"
     )
     result = parser.parse(text)
     assert result.ok
@@ -80,13 +80,13 @@ def test_own_goal_marker_binds_before_or_after_the_name():
     ("1x0", "(gc) cris", []),
     ("1x0", "cris (gc)", []),
     ("2x0", "(gc) cris x2", []),
-    ("2x0", "golin, cris (gc)", ["golin"]),
+    ("2x0", "tico, cris (gc)", ["tico"]),
 ])
 def test_an_own_goal_by_a_player_outside_the_match_is_an_error(score, scorers, kept):
     text = (
         "2026-09-16\n"
-        "BRANCO: golin\n"
-        "AZUL: ney\n"
+        "BRANCO: tico\n"
+        "AZUL: tuca\n"
         "VERDE: cris\n"
         f"BRANCO {score} AZUL: {scorers}\n"
     )
@@ -102,8 +102,8 @@ def test_an_own_goal_by_a_player_outside_the_match_is_an_error(score, scorers, k
 def test_a_regular_goal_by_a_player_outside_the_match_is_only_a_warning():
     text = (
         "2026-09-16\n"
-        "BRANCO: golin\n"
-        "AZUL: ney\n"
+        "BRANCO: tico\n"
+        "AZUL: tuca\n"
         "VERDE: cris\n"
         "BRANCO 1x0 AZUL: cris\n"
     )
@@ -117,33 +117,33 @@ def test_a_regular_goal_by_a_player_outside_the_match_is_only_a_warning():
 
 
 def test_multiplier_expands_into_separate_goals():
-    text = "2026-09-16\nBRANCO: golin\nAZUL: ney\nBRANCO 3x0 AZUL: golin x2, golin\n"
+    text = "2026-09-16\nBRANCO: tico\nAZUL: tuca\nBRANCO 3x0 AZUL: tico x2, tico\n"
     result = parser.parse(text)
     assert result.ok
     assert len(result.matchdays[0].matches[0].goals) == 3
 
 
 def test_warns_when_scorers_do_not_add_up_but_still_parses():
-    text = "2026-09-16\nBRANCO: golin\nAZUL: ney\nBRANCO 3x0 AZUL: golin\n"
+    text = "2026-09-16\nBRANCO: tico\nAZUL: tuca\nBRANCO 3x0 AZUL: tico\n"
     result = parser.parse(text)
     assert result.ok
     assert any(i.code == "goal_count_mismatch" for i in result.issues)
 
 
 def test_warns_when_a_scored_match_has_no_scorers_at_all():
-    text = "2026-09-16\nBRANCO: golin\nAZUL: ney\nBRANCO 1x0 AZUL\n"
+    text = "2026-09-16\nBRANCO: tico\nAZUL: tuca\nBRANCO 1x0 AZUL\n"
     result = parser.parse(text)
     assert result.ok
     assert any(i.code == "goal_count_mismatch" for i in result.issues)
 
 
 def test_a_goalless_draw_without_scorers_raises_no_warning():
-    text = "2026-09-16\nBRANCO: golin\nAZUL: ney\nBRANCO 0x0 AZUL\n"
+    text = "2026-09-16\nBRANCO: tico\nAZUL: tuca\nBRANCO 0x0 AZUL\n"
     assert parser.parse(text).issues == []
 
 
 def test_no_scorer_warning_for_a_group_that_does_not_track_scorers():
-    text = "2026-09-16\nBRANCO: golin\nAZUL: ney\nBRANCO 1x0 AZUL\n"
+    text = "2026-09-16\nBRANCO: tico\nAZUL: tuca\nBRANCO 1x0 AZUL\n"
     assert parser.parse(text, track_scorers=False).issues == []
 
 
@@ -179,35 +179,35 @@ def test_empty_text_is_an_error():
 def test_case_does_not_matter_and_names_come_out_lowercase():
     text = (
         "2026-09-16\n"
-        "Azul: Golin, RICK\n"
-        "BRANCO: Vini, bamma\n"
-        "azul 2x1 Branco: GOLIN, Rick (golin)\n"
-        "MVP: GoLiN\n"
+        "Azul: Tico, NANDO\n"
+        "BRANCO: Lelo, biel\n"
+        "azul 2x1 Branco: TICO, Nando (tico)\n"
+        "MVP: Tico\n"
     )
     result = parser.parse(text)
     assert result.ok
     day = result.matchdays[0]
     assert [t.name for t in day.teams] == ["azul", "branco"]
-    assert day.teams[0].players == ["golin", "rick"]
-    assert day.mvp == "golin"
-    assert sorted(result.new_players) == ["bamma", "golin", "rick", "vini"]
+    assert day.teams[0].players == ["tico", "nando"]
+    assert day.mvp == "tico"
+    assert sorted(result.new_players) == ["biel", "lelo", "nando", "tico"]
     goals = day.matches[0].goals
     assert [(g.player, g.team, g.assist) for g in goals] == [
-        ("golin", "azul", None),
-        ("rick", "azul", "golin"),
+        ("tico", "azul", None),
+        ("nando", "azul", "tico"),
     ]
 
 
 def test_an_existing_player_matches_regardless_of_case():
-    text = "2026-09-16\nAZUL: GOLIN\nBRANCO: vini\n"
-    result = parser.parse(text, known_players=["golin"])
+    text = "2026-09-16\nAZUL: TICO\nBRANCO: lelo\n"
+    result = parser.parse(text, known_players=["tico"])
     assert result.ok
-    assert result.matchdays[0].teams[0].players == ["golin"]
-    assert result.new_players == ["vini"]
+    assert result.matchdays[0].teams[0].players == ["tico"]
+    assert result.new_players == ["lelo"]
 
 
 def goal_count_text(annotation: str) -> str:
-    return f"2026-09-16\nBRANCO: golin\nAZUL: ney\nBRANCO 1x0 AZUL\ngolin({annotation})\n"
+    return f"2026-09-16\nBRANCO: tico\nAZUL: tuca\nBRANCO 1x0 AZUL\ntico({annotation})\n"
 
 
 @pytest.mark.parametrize("annotation", ["1000000", "9" * 4301, "\u1369", "\u0661\u0662"],
@@ -220,20 +220,20 @@ def test_a_goal_count_annotation_must_be_one_or_two_ascii_digits(annotation):
 
 
 def test_a_two_digit_goal_count_is_still_accepted():
-    text = "2026-09-16\nBRANCO: golin\nAZUL: ney\nBRANCO 12x0 AZUL\ngolin (12)\n"
+    text = "2026-09-16\nBRANCO: tico\nAZUL: tuca\nBRANCO 12x0 AZUL\ntico (12)\n"
     result = parser.parse(text)
     assert result.ok
     assert len(result.matchdays[0].matches[0].goals) == 12
 
 
 def test_more_goals_than_the_score_is_an_error():
-    result = parser.parse("2026-09-16\nBRANCO: golin\nAZUL: ney\nBRANCO 1x0 AZUL: golin, golin\n")
+    result = parser.parse("2026-09-16\nBRANCO: tico\nAZUL: tuca\nBRANCO 1x0 AZUL: tico, tico\n")
     assert not result.ok
     assert any(i.code == "too_many_goals" and i.severity == "error" for i in result.issues)
 
 
 def test_multipliers_cannot_inflate_the_goal_list_past_the_score():
-    text = "2026-09-16\nBRANCO: golin\nAZUL: ney\nBRANCO 1x0 AZUL: " + "golin x99, " * 5000
+    text = "2026-09-16\nBRANCO: tico\nAZUL: tuca\nBRANCO 1x0 AZUL: " + "tico x99, " * 5000
     result = parser.parse(text)
     assert not result.ok
     assert len(result.matchdays[0].matches[0].goals) <= 1
@@ -280,10 +280,10 @@ def test_a_matchday_cannot_pass_the_team_cap():
 
 
 def test_runs_of_whitespace_inside_a_line_are_collapsed():
-    text = "2026-09-16\nAZUL:\t rod   kauer ,  ney\nBRANCO: bia\nAZUL   1  x  0\t BRANCO\n"
+    text = "2026-09-16\nAZUL:\t paulo   souza ,  tuca\nBRANCO: bia\nAZUL   1  x  0\t BRANCO\n"
     result = parser.parse(text)
     assert result.ok
-    assert result.matchdays[0].teams[0].players == ["rod kauer", "ney"]
+    assert result.matchdays[0].teams[0].players == ["paulo souza", "tuca"]
     assert len(result.matchdays[0].matches) == 1
 
 
@@ -316,19 +316,19 @@ LONG_LINES = {
     "team_tokens": "VERDE: " + "a " * 100_000,
     "team_commas": "VERDE: " + "a," * 100_000,
     "team_distinct": "VERDE: " + " ".join(f"p{i}" for i in range(40_000)),
-    "goal_tokens": "golin " * 40_000,
+    "goal_tokens": "tico " * 40_000,
     "whitespace": "AZUL" + " \t" * 100_000 + "1",
     "venue_markers": "Local:" + " @" * 100_000,
-    "annotations": "golin(99)" * 25_000,
+    "annotations": "tico(99)" * 25_000,
 }
 
 
 @pytest.mark.timing
 @pytest.mark.parametrize("name", list(LONG_LINES))
 def test_a_200k_single_line_parses_fast(name):
-    head = "2026-09-16\nBRANCO: golin\nAZUL: ney\nBRANCO 1x0 AZUL\n"
+    head = "2026-09-16\nBRANCO: tico\nAZUL: tuca\nBRANCO 1x0 AZUL\n"
     text = (head + LONG_LINES[name])[:200_000]
-    known = ["a b c d e f g h", "golin", "ney"] + [f"k{i}" for i in range(2000)]
+    known = ["a b c d e f g h", "tico", "tuca"] + [f"k{i}" for i in range(2000)]
     start = time.perf_counter()
     result = parser.parse(text, known_players=known)
     assert time.perf_counter() - start < SINGLE_LINE_BUDGET_SECONDS

@@ -60,7 +60,7 @@ def test_a_public_group_is_readable_by_anyone(api, client):
     body = client.get(f"/api/public/{slug}").json()
     assert body["stats"]["total_matchdays"] == 1
     assert len(body["matchdays"]) == 1
-    assert body["matchdays"][0]["mvp_name"] == "golin"
+    assert body["matchdays"][0]["mvp_name"] == "tico"
 
     player_id = body["stats"]["ranking"][0]["player_id"]
     detail = client.get(f"/api/public/{slug}/players/{player_id}")

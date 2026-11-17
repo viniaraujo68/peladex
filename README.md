@@ -104,20 +104,20 @@ e mostra a tabela do dia **antes** de gravar qualquer coisa. Também aceita um `
 ```
 16/09/2026 @ Campo do Ze
 
-BRANCO: golin, galetti, galo, rick, palma, disciplina, mini
-VERMELHO: vini, bamma, breno, igor, rod kauer, cesar, beat
-AZUL: ney, rod, lusca, pipi, nona, cop, guarino
+BRANCO: tico, bento, duda, nando, juca, tonho, caco
+VERMELHO: lelo, biel, beto, dinho, paulo souza, jonas, lipe
+AZUL: tuca, paulo, guto, teco, miro, rafa, chico
 
 VERMELHO 0x0 AZUL
 BRANCO 0x0 AZUL
-BRANCO 1x0 VERMELHO: golin (galetti)
-BRANCO 2x0 AZUL: golin, galo (golin)
+BRANCO 1x0 VERMELHO: tico (bento)
+BRANCO 2x0 AZUL: tico, duda (tico)
 BRANCO 0x0 VERMELHO
 VERMELHO 0x0 AZUL
-AZUL 0x1 BRANCO: disciplina
-BRANCO 1x1 VERMELHO: golin (mini), vini
+AZUL 0x1 BRANCO: tonho
+BRANCO 1x1 VERMELHO: tico (caco), lelo
 
-MVP: golin
+MVP: tico
 ```
 
 Uma linha por coisa, e cada linha se explica sozinha:
@@ -128,10 +128,10 @@ Uma linha por coisa, e cada linha se explica sozinha:
 | `2026-09-16`, `16/09` | outros formatos de data (sem ano, herda o do dia anterior) |
 | `TIME: a, b, c` | escala um time |
 | `CASA 2x1 FORA` | um jogo (vale `2-1` e `2 x 1`) |
-| `CASA 2x1 FORA: golin, vini` | o mesmo jogo com os artilheiros |
-| `golin (galetti)` | gol do golin, assistência do galetti |
-| `golin (gc)` | gol contra — conta para o outro time, e não entra na artilharia dele |
-| `golin x2`, `2x golin`, `golin (2)` | dois gols do mesmo jogador |
+| `CASA 2x1 FORA: tico, lelo` | o mesmo jogo com os artilheiros |
+| `tico (bento)` | gol do tico, assistência do bento |
+| `tico (gc)` | gol contra — conta para o outro time, e não entra na artilharia dele |
+| `tico x2`, `2x tico`, `tico (2)` | dois gols do mesmo jogador |
 | `MVP: nome`, `Local: nome`, `Obs: texto` | opcionais |
 | `---` | separa um dia do próximo |
 | `# comentário` | ignorado |
@@ -142,15 +142,15 @@ que era como a anotação começou. As duas formas convivem.
 Três detalhes que valem saber:
 
 - **Maiúscula e minúscula não mudam nada.** `BRANCO`, `Branco` e `branco` são o mesmo time,
-  e `GOLIN` é o mesmo jogador que `golin`. Nomes de jogador e de time são guardados em
+  e `TICO` é o mesmo jogador que `tico`. Nomes de jogador e de time são guardados em
   minúscula; a interface é que desenha o placar em caixa alta. Nome de local mantém o que
   você escreveu.
 - **O parêntese é assistência**, exceto quando o que está dentro é `gc`, `ct`, `contra`
   ou `og` — aí é gol contra. É o único caso especial do formato.
 - **`2:1` não vale como placar.** Os dois-pontos já separam o jogo dos artilheiros, e
-  aceitar os dois deixaria `BRANCO 2:1 VERMELHO: golin` ambíguo. Use `2x1` ou `2-1`.
-- Nomes são resolvidos por **correspondência mais longa primeiro**, então `rod` e
-  `rod kauer` em times diferentes não se confundem. Numa lista sem vírgulas, o nome
+  aceitar os dois deixaria `BRANCO 2:1 VERMELHO: tico` ambíguo. Use `2x1` ou `2-1`.
+- Nomes são resolvidos por **correspondência mais longa primeiro**, então `paulo` e
+  `paulo souza` em times diferentes não se confundem. Numa lista sem vírgulas, o nome
   conhecido mais longo que ainda casa tem até 8 palavras; com vírgulas não há esse limite.
 
 O parser **recusa** o texto quando há erro estrutural (time jogando contra si mesmo, time
@@ -196,8 +196,8 @@ onde se escolhe a assistência e se marca gol contra — marcar move o gol de la
 sozinho.
 
 Gols aparecem como em súmula: **bola** ao lado de quem marcou, **bola vermelha** para o
-gol contra, e a assistência entre parênteses do lado de fora — `(galetti) golin ⚽` no time
-da esquerda, `⚽ golin (galetti)` no da direita. A bola é SVG, não emoji, então segue a cor
+gol contra, e a assistência entre parênteses do lado de fora — `(bento) tico ⚽` no time
+da esquerda, `⚽ tico (bento)` no da direita. A bola é SVG, não emoji, então segue a cor
 do tema e não muda de desenho entre sistemas.
 
 ## Estatísticas
