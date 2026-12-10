@@ -1,6 +1,6 @@
 import pytest
 
-from tests.conftest import PASSWORD, PELADA_TEXT, OAuthFlow, mcp_as
+from tests.conftest import CLAUDE_CALLBACK, PASSWORD, PELADA_TEXT, OAuthFlow, mcp_as
 
 NEXT_DAY_TEXT = "2026-09-23\nBRANCO: tico, bento\nAZUL: tuca, novato\nBRANCO 1x0 AZUL: tico\n"
 
@@ -30,6 +30,16 @@ def test_a_client_cannot_register_a_redirect_outside_the_allowlist(running_app):
     assert refused.status_code == 400
     assert refused.json()["error"] == "invalid_redirect_uri"
     assert OAuthFlow(running_app, "http://localhost:43123/callback").registration.status_code == 201
+
+
+def test_a_client_asking_for_a_secret_is_registered_as_public(running_app):
+    r = running_app.post("/mcp/register", json={
+        "client_name": "x", "redirect_uris": [CLAUDE_CALLBACK],
+        "token_endpoint_auth_method": "client_secret_post",
+    })
+    assert r.status_code == 201, r.text
+    assert r.json()["token_endpoint_auth_method"] == "none"
+    assert not r.json().get("client_secret")
 
 
 def test_consent_needs_a_session_and_a_request_is_approved_only_once(

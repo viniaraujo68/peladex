@@ -96,6 +96,9 @@ def register_client(db: DBSession, info: OAuthClientInformationFull) -> None:
     if refused or not info.redirect_uris:
         raise RegistrationError("invalid_redirect_uri",
                                 f"Redirect URI not allowed: {', '.join(refused)}")
+    info.token_endpoint_auth_method = "none"
+    info.client_secret = None
+    info.client_secret_expires_at = None
     granted = select(models.OAuthGrant.client_id)
     pending = select(models.OAuthAuthorization.client_id)
     db.execute(
@@ -342,7 +345,7 @@ class Provider:
 
 def _metadata() -> OAuthMetadata:
     issuer = issuer_url()
-    auth_methods = ["none", "client_secret_post", "client_secret_basic"]
+    auth_methods = ["none"]
     return OAuthMetadata.model_validate({
         "issuer": issuer,
         "authorization_endpoint": issuer + AUTHORIZE_PATH,
