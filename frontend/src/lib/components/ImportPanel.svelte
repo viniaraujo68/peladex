@@ -13,7 +13,7 @@
 	 *   players?: { id: number, name: string }[],
 	 *   defaultVenue?: string|null,
 	 *   trackAssists?: boolean,
-	 *   onimported: (result: { created: number, replaced: number }) => void
+	 *   onimported: () => void
 	 * }}
 	 */
 	let {
@@ -106,7 +106,6 @@
 	let text = $state('');
 	let checking = $state(false);
 	let committing = $state(false);
-	let replaceExisting = $state(false);
 	let error = $state('');
 	let preview = $state(
 		/** @type {import('$lib/types.js').ImportPreview|null} */ (null)
@@ -127,7 +126,7 @@
 		preview ? preview.matchdays.filter((m) => m.already_exists).length : 0
 	);
 	const canCommit = $derived(
-		!!preview && preview.ok && preview.matchdays.length > 0 && (existingCount === 0 || replaceExisting)
+		!!preview && preview.ok && preview.matchdays.length > 0 && existingCount === 0
 	);
 
 	$effect(() => {
@@ -159,16 +158,9 @@
 		committing = true;
 		error = '';
 		try {
-			const result = await post(`/groups/${groupId}/import`, {
-				text,
-				create_missing_players: true,
-				replace_existing: replaceExisting
-			});
+			await post(`/groups/${groupId}/import`, { text, create_missing_players: true });
 			toast.success(t('toast.imported'));
-			onimported({
-				created: result.created_matchday_ids.length,
-				replaced: result.replaced
-			});
+			onimported();
 		} catch (e) {
 			error = errorMessage(e);
 		} finally {
@@ -300,13 +292,7 @@
 			</div>
 
 			{#if existingCount > 0}
-				<label class="check">
-					<input type="checkbox" class="checkbox checkbox-sm" bind:checked={replaceExisting} />
-					<span>
-						{t('import.replaceExisting')}
-						<span class="hint block">{t('import.replaceHint')}</span>
-					</span>
-				</label>
+				<p class="text-sm text-error">{t('import.blockedByExisting')}</p>
 			{/if}
 			<button class="btn btn-primary" disabled={!canCommit || committing} onclick={commit}>
 				{committing ? t('import.committing') : t('import.commit')}
@@ -317,7 +303,7 @@
 			<div class="pday">
 				{#if day.already_exists}
 					<span class="badge badge-soft badge-warning badge-sm">
-						{replaceExisting ? t('import.willReplace') : t('import.alreadyExists')}
+						{t('import.alreadyExists')}
 					</span>
 				{/if}
 				{#if day.card}
@@ -428,13 +414,6 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 5px;
-	}
-	.check {
-		display: flex;
-		align-items: flex-start;
-		gap: 10px;
-		font-size: 0.86rem;
-		cursor: pointer;
 	}
 	.sec-head {
 		display: flex;

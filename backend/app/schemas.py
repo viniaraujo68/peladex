@@ -551,12 +551,10 @@ class ImportPreviewOut(BaseModel):
 class ImportCommitIn(BaseModel):
     text: str = Field(max_length=200_000)
     create_missing_players: bool = True
-    replace_existing: bool = False
 
 
 class ImportCommitOut(BaseModel):
     created_matchday_ids: list[int]
-    replaced: int
     created_players: list[str]
     issues: list[ImportIssueOut]
 

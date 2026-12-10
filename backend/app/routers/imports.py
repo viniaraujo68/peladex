@@ -36,13 +36,13 @@ def commit_import(request: Request, group_id: int, body: schemas.ImportCommitIn,
         raise api_error(status.HTTP_400_BAD_REQUEST, "unknown_players",
                         "O texto tem jogadores que ainda não existem nesta pelada.")
 
-    existing = importer.existing_by_date(db, group_id, result.matchdays)
-    existing_dates = [day.date for day in result.matchdays if day.date in existing]
-    if existing_dates and not body.replace_existing:
-        listed = ", ".join(d.isoformat() for d in existing_dates)
+    taken = importer.taken_flags(db, group_id, result.matchdays)
+    taken_dates = sorted({day.date for day, exists in zip(result.matchdays, taken) if exists})
+    if taken_dates:
+        listed = ", ".join(d.isoformat() for d in taken_dates)
         raise api_error(status.HTTP_409_CONFLICT, "matchday_exists",
                         f"Já existe dia registrado em: {listed}.")
 
-    out = importer.write(db, group, result, existing)
+    out = importer.write(db, group, result)
     db.commit()
     return out

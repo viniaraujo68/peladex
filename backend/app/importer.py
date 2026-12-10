@@ -19,15 +19,17 @@ def parse(db: DBSession, group: models.Group, text: str) -> parser.ParseResult:
     return parser.parse(text, list(known), track_scorers=group.track_scorers)
 
 
-def existing_by_date(db: DBSession, group_id: int,
-                     days: list[parser.ParsedMatchday]) -> dict[date, models.Matchday]:
-    rows = db.exec(
-        select(models.Matchday)
+def taken_flags(db: DBSession, group_id: int, days: list[parser.ParsedMatchday]) -> list[bool]:
+    seen = set(db.exec(
+        select(models.Matchday.date)
         .where(models.Matchday.group_id == group_id,
                models.Matchday.date.in_({day.date for day in days if day.date is not None}))
-        .order_by(models.Matchday.id.desc())
-    ).all()
-    return {matchday.date: matchday for matchday in rows}
+    ).all())
+    flags: list[bool] = []
+    for day in days:
+        flags.append(day.date is not None and day.date in seen)
+        seen.add(day.date)
+    return flags
 
 
 def _issues(result: parser.ParseResult) -> list[schemas.ImportIssueOut]:
@@ -126,7 +128,7 @@ def _preview_cards(db: DBSession, group: models.Group,
 
 def preview(db: DBSession, group: models.Group,
             result: parser.ParseResult) -> schemas.ImportPreviewOut:
-    existing = existing_by_date(db, group.id, result.matchdays)
+    taken = taken_flags(db, group.id, result.matchdays)
     cards = _preview_cards(db, group, result)
     matchdays = [
         schemas.ImportMatchdayPreview(
@@ -147,11 +149,11 @@ def preview(db: DBSession, group: models.Group,
                 )
                 for m in day.matches
             ],
-            already_exists=day.date in existing,
+            already_exists=exists,
             standings=_preview_standings(day, group),
             card=card,
         )
-        for day, card in zip(result.matchdays, cards)
+        for day, card, exists in zip(result.matchdays, cards, taken)
     ]
     return schemas.ImportPreviewOut(
         ok=result.ok, matchdays=matchdays, issues=_issues(result),
@@ -215,28 +217,19 @@ def build_payload(day: parser.ParsedMatchday, group: models.Group,
     )
 
 
-def write(db: DBSession, group: models.Group, result: parser.ParseResult,
-          existing: dict[date, models.Matchday]) -> schemas.ImportCommitOut:
+def write(db: DBSession, group: models.Group,
+          result: parser.ParseResult) -> schemas.ImportCommitOut:
     players, created_players = _create_missing(db, models.Player, group.id, result.new_players)
     venues, _ = _create_missing(db, models.Venue, group.id,
                                 [day.venue for day in result.matchdays if day.venue])
     created_ids: list[int] = []
-    replaced = 0
     for day in result.matchdays:
         payload = build_payload(day, group, players, venues)
         writes.validate_payload(db, group.id, payload)
-        matchday = existing.get(day.date)
-        if matchday is not None:
-            writes.clear_children(db, matchday.id)
-            db.expire(matchday)
-            writes.apply_payload(db, matchday, payload)
-            replaced += 1
-        else:
-            matchday = models.Matchday(group_id=group.id, date=day.date)
-            writes.apply_payload(db, matchday, payload)
-            existing[day.date] = matchday
+        matchday = models.Matchday(group_id=group.id, date=day.date)
+        writes.apply_payload(db, matchday, payload)
         created_ids.append(matchday.id)
     return schemas.ImportCommitOut(
-        created_matchday_ids=created_ids, replaced=replaced,
+        created_matchday_ids=created_ids,
         created_players=created_players, issues=_issues(result),
     )

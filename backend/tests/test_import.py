@@ -33,7 +33,6 @@ def test_commit_creates_players_venue_and_the_matchday(api, group):
     assert r.status_code == 200, r.text
     body = r.json()
     assert len(body["created_players"]) == 21
-    assert body["replaced"] == 0
 
     days = api.get(f"/api/groups/{group}/matchdays").json()
     assert len(days) == 1
@@ -49,16 +48,22 @@ def test_commit_creates_players_venue_and_the_matchday(api, group):
                                      "name": "tico", "goals": 3}
 
 
-def test_importing_the_same_day_twice_conflicts_unless_replacing(api, group):
+def test_importing_a_date_that_already_has_a_day_always_conflicts(api, group):
     api.import_text(group, PELADA_TEXT)
     again = api.import_text(group, PELADA_TEXT)
     assert again.status_code == 409
     assert again.json()["detail"]["code"] == "matchday_exists"
-
-    replaced = api.import_text(group, PELADA_TEXT, replace_existing=True)
-    assert replaced.status_code == 200
-    assert replaced.json()["replaced"] == 1
     assert len(api.get(f"/api/groups/{group}/matchdays").json()) == 1
+
+
+def test_the_same_date_twice_in_one_text_conflicts(api, group):
+    day = "2026-09-16\nBRANCO: a\nAZUL: b\nBRANCO 1x0 AZUL: a\n"
+    body = api.post(f"/api/groups/{group}/import/preview", json={"text": f"{day}---\n{day}"}).json()
+    assert [d["already_exists"] for d in body["matchdays"]] == [False, True]
+
+    r = api.import_text(group, f"{day}---\n{day}")
+    assert r.status_code == 409
+    assert api.get(f"/api/groups/{group}/matchdays").json() == []
 
 
 def test_a_second_import_reuses_the_players_already_created(api, group):
