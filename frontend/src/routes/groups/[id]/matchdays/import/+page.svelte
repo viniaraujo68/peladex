@@ -35,8 +35,7 @@
 		}
 	}
 
-	/** @param {{ created: number, replaced: number }} _result */
-	function onimported(_result) {
+	function onimported() {
 		goto(`/groups/${groupId}`);
 	}
 </script>
