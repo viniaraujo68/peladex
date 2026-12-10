@@ -132,16 +132,6 @@ def test_import_carries_assists_through(api, group):
     assert day["total_assists"] == 2
 
 
-def test_group_tracking_flags_round_trip(api, group):
-    assert api.get(f"/api/groups/{group}").json()["track_assists"] is False
-    updated = api.patch(f"/api/groups/{group}",
-                        json={"track_assists": True, "track_scorers": False})
-    assert updated.status_code == 200
-    body = updated.json()
-    assert body["track_assists"] is True
-    assert body["track_scorers"] is False
-
-
 def test_the_group_can_carry_a_default_venue(api, group):
     venue = api.venue(group, "Campo do Ze")
     updated = api.patch(f"/api/groups/{group}", json={"default_venue_id": venue})

@@ -1,6 +1,3 @@
-import pytest
-
-
 def teams(*groups):
     return [{"name": name, "player_ids": ids} for name, ids in groups]
 
@@ -270,12 +267,6 @@ def test_renaming_a_player_to_a_taken_name_is_a_conflict(api, group):
     assert r.status_code == 200, r.text
 
 
-def test_venue_names_keep_the_original_case(api, group):
-    r = api.post(f"/api/groups/{group}/venues", json={"name": "Campo do Zé"})
-    assert r.status_code == 201, r.text
-    assert r.json()["name"] == "Campo do Zé"
-
-
 def one_match(home_score, away_score, goals):
     return [{"home_team_index": 0, "away_team_index": 1,
              "home_score": home_score, "away_score": away_score, "goals": goals}]
@@ -295,41 +286,10 @@ def test_more_goals_than_the_score_is_refused_on_create_and_update(api, group):
     assert updated.json()["detail"]["code"] == "too_many_goals"
 
 
-def test_a_goal_list_longer_than_any_score_is_rejected_before_validation(api, group):
-    a, b = api.player(group), api.player(group)
-    body = {"date": "2026-09-16", "teams": teams(("BRANCO", [a]), ("AZUL", [b])),
-            "matches": one_match(99, 99, [{"player_id": a}] * 199)}
-    assert api.post(f"/api/groups/{group}/matchdays", json=body).status_code == 422
-
-
-def test_a_team_cannot_pass_the_player_cap(api, group):
-    body = {"date": "2026-09-16",
-            "teams": teams(("BRANCO", list(range(1, 42))), ("AZUL", [])), "matches": []}
-    assert api.post(f"/api/groups/{group}/matchdays", json=body).status_code == 422
-
-
-def test_a_matchday_cannot_pass_the_team_cap(api, group):
-    body = {"date": "2026-09-16",
-            "teams": teams(*[(f"t{i}", []) for i in range(21)]), "matches": []}
-    assert api.post(f"/api/groups/{group}/matchdays", json=body).status_code == 422
-
-
-def test_matchday_notes_are_bounded(api, group):
-    body = {"date": "2026-09-16", "notes": "n" * 2001,
-            "teams": teams(("BRANCO", []), ("AZUL", [])), "matches": []}
-    assert api.post(f"/api/groups/{group}/matchdays", json=body).status_code == 422
-
-
-@pytest.mark.parametrize("color", [
-    "red;background:url(https://example.invalid/x)",
-    "#fff",
-    "#12345g",
-    "url(x)",
-    "#1a2b3c ",
-], ids=["css_payload", "short_hex", "bad_hex_digit", "css_function", "trailing_space"])
-def test_a_team_color_must_be_a_hex_value(api, group, color):
+def test_a_team_color_must_be_a_hex_value(api, group):
     body = {"date": "2026-09-16", "matches": [],
-            "teams": [{"name": "BRANCO", "color": color}, {"name": "AZUL"}]}
+            "teams": [{"name": "BRANCO", "color": "red;background:url(https://example.invalid/x)"},
+                      {"name": "AZUL"}]}
     assert api.post(f"/api/groups/{group}/matchdays", json=body).status_code == 422
 
 

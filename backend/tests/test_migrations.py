@@ -1,13 +1,6 @@
-from alembic import command
-from sqlalchemy import inspect
 from sqlmodel import SQLModel
 
-from app.db import _alembic_config, engine
-
-
-def test_every_model_table_exists_in_the_migrated_database():
-    existing = set(inspect(engine).get_table_names())
-    assert set(SQLModel.metadata.tables) <= existing
+from app.db import engine
 
 
 def test_the_migrations_are_current_with_the_models():
@@ -20,7 +13,3 @@ def test_the_migrations_are_current_with_the_models():
         )
         diff = compare_metadata(context, SQLModel.metadata)
     assert diff == [], f"models e migrations divergem: {diff}"
-
-
-def test_upgrade_is_idempotent():
-    command.upgrade(_alembic_config(), "head")

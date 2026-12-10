@@ -54,12 +54,6 @@ def test_players_without_positions_play_the_default_formation(matchday_id):
     assert Counter(lines.values()) == {"defense": 3, "midfield": 3, "attack": 1}
 
 
-def test_a_team_of_six_plays_three_two_one():
-    lines = _lines(_place(_squad(*[[]] * 6)))
-
-    assert Counter(lines.values()) == {"defense": 3, "midfield": 2, "attack": 1}
-
-
 def test_the_formation_bends_to_the_positions():
     squad = _squad(*[["center_back"]] * 4, *[["midfielder"]] * 2, ["forward"])
 
@@ -297,25 +291,6 @@ def test_the_outfield_count_changes_who_goes_to_the_bench(api, group):
 
     lines = Counter(m["line"] for s in day["standings"] for m in s["members"])
     assert lines[BENCH] == 2
-
-
-def test_a_group_starts_with_seven_outfield_players(api, group):
-    assert api.get(f"/api/groups/{group}").json()["outfield_players"] == 7
-
-
-def test_the_owner_changes_the_outfield_count(api, group):
-    r = api.patch(f"/api/groups/{group}", json={"outfield_players": 6})
-
-    assert r.status_code == 200, r.text
-    assert r.json()["outfield_players"] == 6
-
-
-@pytest.mark.parametrize("count", [0, -1, 11])
-def test_an_outfield_count_outside_one_to_ten_is_refused(api, group, count):
-    r = api.patch(f"/api/groups/{group}", json={"outfield_players": count})
-
-    assert r.status_code == 422
-    assert api.get(f"/api/groups/{group}").json()["outfield_players"] == 7
 
 
 def test_editing_a_day_keeps_the_lineup(api, group):

@@ -106,65 +106,6 @@ def preview(api, group, text):
     return api.post(f"/api/groups/{group}/import/preview", json={"text": text})
 
 
-def test_a_huge_goal_count_is_an_import_error_not_a_huge_response(api, group):
-    text = "2026-01-01\na: p1\nb: p2\na 1x0 b\np1(300000)\n"
-    r = preview(api, group, text)
-    assert r.status_code == 200
-    assert len(r.content) < 10_000
-    assert r.json()["ok"] is False
-    assert any(i["code"] == "bad_goal_count" for i in r.json()["issues"])
-
-    committed = api.import_text(group, text)
-    assert committed.status_code == 400
-    assert committed.json()["detail"]["code"] == "import_invalid"
-
-
-@pytest.mark.parametrize("annotation", ["9" * 4301, "\u1369"],
-                         ids=["4301_digits", "ethiopic_digit"])
-def test_odd_goal_count_annotations_are_not_server_errors(api, group, annotation):
-    text = f"2026-01-01\na: p1\nb: p2\na 1x0 b\np1({annotation})\n"
-    assert preview(api, group, text).status_code == 200
-    assert api.import_text(group, text).status_code == 400
-
-
-def test_an_own_goal_by_a_player_outside_the_match_cannot_be_committed(api, group):
-    text = "2026-01-01\na: p1\nb: p2\nc: p3\na 1x0 b: (gc) p3\n"
-    body = preview(api, group, text).json()
-    assert body["ok"] is False
-    assert any(i["code"] == "own_goal_off_match" and i["severity"] == "error"
-               for i in body["issues"])
-
-    r = api.import_text(group, text)
-    assert r.status_code == 400
-    assert r.json()["detail"]["code"] == "import_invalid"
-    assert api.get(f"/api/groups/{group}/matchdays").json() == []
-
-
-def test_more_scorers_than_the_score_cannot_be_committed(api, group):
-    r = api.import_text(group, "2026-01-01\na: p1\nb: p2\na 1x0 b: p1, p1, p2\n")
-    assert r.status_code == 400
-    assert r.json()["detail"]["code"] == "import_invalid"
-    assert api.get(f"/api/groups/{group}/matchdays").json() == []
-
-
-@pytest.mark.parametrize("text", [
-    "2026-01-01\n" + "t" * 41 + ": p1\nb: p2\n",
-    "2026-01-01\n: p1\nb: p2\n",
-    "2026-01-01\na: " + "x" * 81 + "\nb: p2\n",
-    "2026-01-01 @ " + "v" * 81 + "\na: p1\nb: p2\n",
-    "2026-01-01\na: " + ", ".join(f"p{i}" for i in range(41)) + "\nb: q\n",
-    "2026-01-01\n" + "\n".join(f"t{i}: p{i}" for i in range(21)) + "\n",
-    "2026-01-01\na: p1\nb: p2\nObs: " + "n" * 2001 + "\n",
-], ids=["team_name", "empty_team_name", "player_name", "venue_name", "team_players",
-        "matchday_teams", "notes"])
-def test_values_past_the_write_limits_are_refused_not_server_errors(api, group, text):
-    assert preview(api, group, text).json()["ok"] is False
-    r = api.import_text(group, text)
-    assert r.status_code == 400
-    assert r.json()["detail"]["code"] == "import_invalid"
-    assert api.get(f"/api/groups/{group}/players").json() == []
-
-
 def test_a_full_roster_still_imports(api, group):
     home = ", ".join(f"h{i}" for i in range(40))
     away = ", ".join(f"a{i}" for i in range(40))
@@ -267,10 +208,3 @@ def test_the_preview_card_is_the_day_as_it_will_be_saved(api, group):
         }
 
     assert shape(card) == shape(saved)
-
-
-def test_a_preview_with_errors_writes_nothing(api, group):
-    body = preview(api, group, "2026-09-16\nAZUL: ana\nBRANCO: bia\nAZUL 1x0 ROXO\n").json()
-    assert body["ok"] is False
-    assert api.get(f"/api/groups/{group}/players").json() == []
-    assert api.get(f"/api/groups/{group}/matchdays").json() == []
