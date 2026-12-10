@@ -449,7 +449,7 @@ export default {
 	'auth.hasAccount': 'Already have an account?',
 
 	'oauth.title': 'Connect {client}?',
-	'oauth.body': '{client} will be able to read your groups and record new matchdays on them, as {name}. It never deletes or replaces anything.',
+	'oauth.body': '{client} will be able to read your groups, record new matchdays and set player positions, as {name}. It never deletes anything or changes a recorded matchday.',
 	'oauth.redirect': 'You then go back to {host}.',
 	'oauth.approve': 'Authorize',
 	'account.title': 'Account',

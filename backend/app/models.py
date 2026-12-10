@@ -30,6 +30,7 @@ class OAuthClient(SQLModel, table=True):
     client_id: str = Field(primary_key=True)
     info: str
     created_at: datetime = Field(default_factory=utcnow)
+    last_used_at: datetime = Field(default_factory=utcnow)
 
 
 class OAuthAuthorization(SQLModel, table=True):
@@ -60,6 +61,7 @@ class OAuthToken(SQLModel, table=True):
     grant_id: int = Field(foreign_key="oauth_grant.id", index=True)
     kind: str
     expires_at: datetime
+    rotated_at: datetime | None = None
 
 
 class Group(SQLModel, table=True):

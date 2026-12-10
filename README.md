@@ -315,8 +315,13 @@ dinâmico de cliente, pelo SDK oficial do MCP):
   redirect próprio e mandaria o link de consentimento para o dono.
 - Tokens de acesso valem 1 hora e os de refresh 30 dias, trocados a cada uso. Ficam no banco
   só como hash, como a sessão.
+- Um refresh token já trocado que reaparece depois de 1 minuto derruba a conexão inteira: é
+  sinal de que alguém mais tem o token. Dentro do minuto ele só é recusado, para não punir
+  uma retentativa do próprio app.
+- Todo cliente é público (`token_endpoint_auth_method: none`), protegido por PKCE. Não existe
+  `client_secret`.
 - Em **Conta → Apps conectados** dá para desconectar um app. Trocar a senha e "sair de todos"
-  também revogam todos.
+  também revogam todos, inclusive um código já autorizado e ainda não trocado por token.
 - `PELADEX_PUBLIC_URL` precisa ser o endereço público do site: é o emissor dos tokens e a base
   de todos os links do fluxo.
 
@@ -426,6 +431,7 @@ mexa no schema.
 | `PELADEX_RATE_LIMIT_*` | ver `.env.example` | Limites por IP de login, registro, páginas públicas, fotos públicas e importação de texto |
 | `PELADEX_RATE_LIMIT_MCP_*` | ver `.env.example` | Limites dos servidores MCP: por pelada e no total no público, por conta no outro |
 | `PELADEX_RATE_LIMIT_OAUTH_REGISTER` | `30/hour` | Registros de cliente OAuth, no servidor inteiro |
+| `PELADEX_RATE_LIMIT_OAUTH_AUTHORIZE` | `20/minute` | Pedidos de autorização OAuth, por cliente |
 
 ### Variáveis de ambiente (frontend)
 

@@ -449,7 +449,7 @@ export default {
 	'auth.hasAccount': 'Já tem conta?',
 
 	'oauth.title': 'Conectar {client}?',
-	'oauth.body': '{client} vai poder consultar as suas peladas e lançar dias novos nelas, como {name}. Não apaga nem substitui nada.',
+	'oauth.body': '{client} vai poder consultar as suas peladas, lançar dias novos e definir as posições dos jogadores, como {name}. Não apaga nada nem altera um dia já lançado.',
 	'oauth.redirect': 'Depois você volta para {host}.',
 	'oauth.approve': 'Autorizar',
 	'account.title': 'Conta',

@@ -17,6 +17,8 @@ TEST_DB_PATH = os.path.join(TEST_DB_DIR, "test.db")
 os.environ["PELADEX_DATABASE_URL"] = f"sqlite:///{TEST_DB_PATH}"
 os.environ["PELADEX_COOKIE_SECURE"] = "false"
 os.environ["PELADEX_RATE_LIMIT_ENABLED"] = "false"
+os.environ["PELADEX_PUBLIC_URL"] = "http://localhost:5173"
+os.environ["PELADEX_OAUTH_REDIRECT_URIS"] = "https://claude.ai/api/mcp/auth_callback"
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -216,7 +218,7 @@ class OAuthFlow:
         assert r.status_code == 302, r.text
         return urlsplit(r.headers["location"]).path.rsplit("/", 1)[1]
 
-    def code(self, api: "Api") -> str:
+    def code(self, api: Api) -> str:
         r = api.post(f"/api/oauth/requests/{self.request_id()}/approve")
         assert r.status_code == 200, r.text
         return parse_qs(urlsplit(r.json()["redirect_to"]).query)["code"][0]
@@ -224,7 +226,10 @@ class OAuthFlow:
     def exchange(self, **form):
         return self.client.post("/mcp/token", data={"client_id": self.client_id, **form})
 
-    def tokens(self, api: "Api") -> dict:
+    def refresh(self, tokens: dict):
+        return self.exchange(grant_type="refresh_token", refresh_token=tokens["refresh_token"])
+
+    def tokens(self, api: Api) -> dict:
         r = self.exchange(grant_type="authorization_code", code=self.code(api),
                           redirect_uri=self.redirect_uri, code_verifier=self.verifier)
         assert r.status_code == 200, r.text

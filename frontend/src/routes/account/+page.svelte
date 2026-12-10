@@ -25,9 +25,24 @@
 		if (auth.ready && !auth.user) goto(loginUrl(page.url));
 	});
 
+	async function loadGrants() {
+		try {
+			grants = await get('/oauth/grants');
+		} catch (e) {
+			toast.error(errorMessage(e));
+		}
+	}
+
 	$effect(() => {
-		if (auth.user) get('/oauth/grants').then((found) => (grants = found));
+		if (auth.user) loadGrants();
 	});
+
+	/** @param {string} utc */
+	function localDay(utc) {
+		const moment = new Date(utc + 'Z');
+		const pad = (/** @type {number} */ n) => String(n).padStart(2, '0');
+		return `${moment.getFullYear()}-${pad(moment.getMonth() + 1)}-${pad(moment.getDate())}`;
+	}
 
 	/** @param {number} id */
 	async function disconnect(id) {
@@ -48,6 +63,7 @@
 		try {
 			await changePassword(current, next);
 			toast.success(t('account.passwordChanged'));
+			grants = [];
 			current = '';
 			next = '';
 			confirmation = '';
@@ -143,7 +159,7 @@
 								<span class="block truncate font-medium">{grant.client_name}</span>
 								<span class="text-xs text-base-content/65">
 									{t('account.connectedSince', {
-										date: formatNumericDate(grant.created_at.slice(0, 10), true)
+										date: formatNumericDate(localDay(grant.created_at), true)
 									})}
 								</span>
 							</span>

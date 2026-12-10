@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     rate_limit_mcp_public_total: str = "300/minute"
     rate_limit_mcp_account: str = "60/minute"
     rate_limit_oauth_register: str = "30/hour"
+    rate_limit_oauth_authorize: str = "20/minute"
 
 
 settings = Settings()
