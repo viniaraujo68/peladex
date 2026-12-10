@@ -6,6 +6,7 @@
 		DataTable,
 		competitionRanks,
 		emptyFilter,
+		filterRows,
 		sortRows,
 		sortValue
 	} from '@viniaraujo68/plinth/table';
@@ -387,7 +388,7 @@
 	const activeColumn = $derived(columns.find((c) => c.key === sort.key) ?? winRateColumn);
 	const rankColumn = $derived(activeColumn.numeric ? activeColumn : winRateColumn);
 
-	/** @param {Row[]} rows */
+	/** @param {readonly Row[]} rows */
 	function positionsOf(rows) {
 		const direction = rankColumn.defaultSortDirection ?? 'desc';
 		const ordered = sortRows(rows, rankColumn, direction, localeTag());
@@ -396,12 +397,19 @@
 	}
 
 	const rows = $derived(only ? ranking.filter((r) => only.includes(r.player_id)) : ranking);
-	const ranks = $derived(positionsOf(ranking));
+	const overallRanks = $derived(positionsOf(ranking));
+	const ranks = $derived(positionsOf(filterRows(ranking, columns, filters)));
 	const previousRanks = $derived(positionsOf(previousRanking));
 	const showMovement = $derived(previousRanking.length > 0);
 
 	/** @param {Row} r */
-	const rankOf = (r) => ranks.get(r.player_id) ?? null;
+	const rankOf = (r) => overallRanks.get(r.player_id) ?? null;
+
+	/** @param {Row} r */
+	function overallBesideRank(r) {
+		const overall = rankOf(r);
+		return overall !== null && overall !== ranks.get(r.player_id) ? overall : null;
+	}
 	/** @param {Row} r */
 	const previousOf = (r) => previousRanks.get(r.player_id) ?? null;
 
@@ -422,8 +430,20 @@
 	</span>
 {/snippet}
 
+{#snippet overallRank(/** @type {Row} */ r)}
+	{@const overall = overallBesideRank(r)}
+	{#if overall !== null}
+		<small class="overall" title={t('ranking.overallRank', { rank: overall })}>
+			{t('ranking.overallRankShort', { rank: overall })}
+		</small>
+	{/if}
+{/snippet}
+
 {#snippet rankCell(/** @type {Row} */ r)}
-	<span class="rank" data-tier={tier(r)}>{ranks.get(r.player_id) ?? '—'}</span>
+	<span class="rankcell">
+		<span class="rank" data-tier={tier(r)}>{ranks.get(r.player_id) ?? '—'}</span>
+		{@render overallRank(r)}
+	</span>
 {/snippet}
 
 {#snippet nameCell(/** @type {Row} */ r)}
@@ -487,7 +507,10 @@
 
 {#snippet playerCard(/** @type {Row} */ r)}
 	<div class="rcard">
-		<span class="rank rc-rank" data-tier={tier(r)}>{ranks.get(r.player_id) ?? '—'}</span>
+		<span class="rc-rankbox">
+			<span class="rank rc-rank" data-tier={tier(r)}>{ranks.get(r.player_id) ?? '—'}</span>
+			{@render overallRank(r)}
+		</span>
 		<div class="rc-mid">
 			<span class="rc-name" class:dim={!r.qualified}>
 				<SideDot side={sideOf(r.player_id)} />
@@ -602,6 +625,17 @@
 		color: var(--color-primary-content);
 		box-shadow: none;
 	}
+	.rankcell {
+		display: inline-flex;
+		align-items: baseline;
+		gap: 3px;
+		white-space: nowrap;
+	}
+	.overall {
+		font-size: 0.68rem;
+		font-variant-numeric: tabular-nums;
+		color: var(--ink-muted);
+	}
 	.namecell {
 		display: inline-flex;
 		align-items: center;
@@ -629,8 +663,13 @@
 		align-items: center;
 		gap: 12px;
 	}
-	.rc-rank {
+	.rc-rankbox {
+		display: flex;
 		flex: none;
+		flex-direction: column;
+		align-items: center;
+	}
+	.rc-rank {
 		font-size: 1rem;
 	}
 	.rc-mid {
