@@ -1,10 +1,12 @@
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from sqlmodel import Session as DBSession
+from starlette.applications import Starlette
 
 from .. import models, ratelimit
 from ..config import settings
 from . import reads
+from .mount import http_app
 from .tools import INSTRUCTIONS, register_reads
 
 PATH = "/mcp/public"
@@ -21,7 +23,7 @@ def open_group(db: DBSession, ref: str) -> models.Group:
     return group
 
 
-def build() -> MCPServer:
+def build_app() -> Starlette:
     server = MCPServer("peladex-public", title="Peladex", instructions=INSTRUCTIONS)
     register_reads(server, open_group, GROUP_DOC)
-    return server
+    return http_app(server, PATH)

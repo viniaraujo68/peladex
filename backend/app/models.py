@@ -24,6 +24,44 @@ class UserSession(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow)
 
 
+class OAuthClient(SQLModel, table=True):
+    __tablename__ = "oauth_client"
+
+    client_id: str = Field(primary_key=True)
+    info: str
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class OAuthAuthorization(SQLModel, table=True):
+    __tablename__ = "oauth_authorization"
+
+    request_hash: str = Field(primary_key=True)
+    client_id: str = Field(foreign_key="oauth_client.client_id", index=True)
+    params: str
+    code_hash: str | None = Field(default=None, unique=True)
+    user_id: int | None = Field(default=None, foreign_key="user.id")
+    expires_at: datetime
+
+
+class OAuthGrant(SQLModel, table=True):
+    __tablename__ = "oauth_grant"
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    client_id: str = Field(foreign_key="oauth_client.client_id", index=True)
+    scopes: str = ""
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class OAuthToken(SQLModel, table=True):
+    __tablename__ = "oauth_token"
+
+    token_hash: str = Field(primary_key=True)
+    grant_id: int = Field(foreign_key="oauth_grant.id", index=True)
+    kind: str
+    expires_at: datetime
+
+
 class Group(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     owner_id: int = Field(foreign_key="user.id", index=True)

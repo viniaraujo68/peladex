@@ -256,25 +256,42 @@ parceiro com a fase do próprio jogador. Comparar com os dias sem ele controla i
 
 ## Servidor MCP
 
-Um assistente (Claude, ChatGPT) pode consultar a pelada por [MCP](https://modelcontextprotocol.io).
-O servidor mora no próprio backend, em `https://<domínio>/mcp/public`: **sem conta e só de
-leitura**. No claude.ai, é adicionar um connector com essa URL.
+Um assistente (Claude, ChatGPT) pode consultar a pelada, e o dono pode lançar dias por ele, via
+[MCP](https://modelcontextprotocol.io). São dois servidores dentro do próprio backend, que viram
+dois connectors:
 
-Ele não abre nada que o link já não abra. Cada tool recebe a pelada como argumento — o link
-(`https://…/g/<slug>`, com o `?t=…` se for privada) ou o slug — e não existe busca nem lista
-de peladas. Jogadores vão **por nome**; um nome que não fecha com ninguém volta com as opções.
+| Endereço | Conta | O que faz |
+|---|---|---|
+| `https://<domínio>/mcp/public` | não precisa | só leitura, de pelada pública ou privada com o link |
+| `https://<domínio>/mcp` | a do Peladex, via OAuth | tudo do público, as peladas da conta pelo nome e lançar dias nelas |
 
-| Tool | O que devolve |
-|---|---|
-| `group_summary` | o que a pelada anota, a pontuação, quantos dias de cada tipo e o elenco |
-| `ranking` | o ranking do período, com as posições preferidas de cada jogador |
-| `player` | os números de um jogador, os últimos dias e com quem e contra quem ele rende |
-| `pairs` | as duplas que mais e menos rendem juntas, e quem passa pra quem |
-| `rivalries` | os confrontos mais desiguais, mais jogados e mais equilibrados |
-| `combo` | a campanha de um conjunto de jogadores no mesmo time, opcionalmente contra outro |
-| `recent_days` | os últimos dias, com times, jogos e artilheiros |
+No claude.ai, é adicionar um connector com a URL. No `/mcp`, o assistente abre o Peladex para
+você entrar e autorizar.
+
+Nenhum dos dois abre algo que o link já não abra. Cada tool recebe a pelada como argumento — o
+link (`https://…/g/<slug>`, com o `?t=…` se for privada) ou o slug — e não existe busca nem
+lista de peladas dos outros. Jogadores vão **por nome**; um nome que não fecha com ninguém
+volta com as opções.
+
+| Tool | Onde | O que devolve ou faz |
+|---|---|---|
+| `group_summary` | os dois | o que a pelada anota, a pontuação, quantos dias de cada tipo e o elenco |
+| `ranking` | os dois | o ranking do período, com as posições preferidas de cada jogador |
+| `player` | os dois | os números de um jogador, os últimos dias e com quem e contra quem ele rende |
+| `pairs` | os dois | as duplas que mais e menos rendem juntas, e quem passa pra quem |
+| `rivalries` | os dois | os confrontos mais desiguais, mais jogados e mais equilibrados |
+| `combo` | os dois | a campanha de um conjunto de jogadores no mesmo time, opcionalmente contra outro |
+| `recent_days` | os dois | os últimos dias, com times, jogos e artilheiros |
+| `my_groups` | `/mcp` | as peladas de que a conta é dona |
+| `preview_day` | `/mcp` | confere a anotação de um dia sem gravar |
+| `commit_day` | `/mcp` | grava o dia, depois de a pessoa confirmar o preview |
+| `set_player_positions` | `/mcp` | troca as posições preferidas de um jogador |
 
 Mais o prompt `team_of_period`, que pede ao assistente o time do período montado por posição.
+
+**O MCP não apaga nada.** Não há tool de apagar dia, jogador, local ou pelada, e `commit_day`
+recusa uma data que já tem dia, do mesmo jeito que a importação: para corrigir um dia lançado, o
+caminho é a tela. Só o dono escreve.
 
 As respostas são pequenas de propósito: cada tool devolve só o que a pergunta pede, nunca o
 histórico inteiro. As regras para ler os números (rodízio e jogo único não se misturam, o corte
@@ -282,9 +299,28 @@ de `min_days` nas duplas, o placar como fonte da verdade) vão nas instruções 
 o assistente não anunciar um "100% juntos" tirado de um dia só.
 
 O limite de uso **não é por IP**: as chamadas de um connector saem todas da nuvem do
-assistente. Cada pelada tem o seu limite (`PELADEX_RATE_LIMIT_MCP_PUBLIC_GROUP`, 60 por
-minuto) e existe um teto para o servidor inteiro (`PELADEX_RATE_LIMIT_MCP_PUBLIC_TOTAL`, 300
-por minuto).
+assistente. No `/mcp/public` cada pelada tem o seu limite e existe um teto para o servidor
+inteiro; no `/mcp` o limite é por conta, e `preview_day` e `commit_day` dividem o mesmo limite
+da importação de texto.
+
+### OAuth
+
+O Peladex é o próprio servidor de autorização do `/mcp` (OAuth 2.1 com PKCE e registro
+dinâmico de cliente, pelo SDK oficial do MCP):
+
+- O assistente se registra em `/mcp/register`, manda a pessoa para `/mcp/authorize` e ela cai
+  em `/oauth/consent/…`, uma página do Peladex. Ela entra com o login de sempre e autoriza.
+- **Só redirects de uma lista entram** (`PELADEX_OAUTH_REDIRECT_URIS`: claude.ai, ChatGPT) e
+  `http://localhost`, para o Claude Code. Sem a lista, qualquer um registraria um cliente com
+  redirect próprio e mandaria o link de consentimento para o dono.
+- Tokens de acesso valem 1 hora e os de refresh 30 dias, trocados a cada uso. Ficam no banco
+  só como hash, como a sessão.
+- Em **Conta → Apps conectados** dá para desconectar um app. Trocar a senha e "sair de todos"
+  também revogam todos.
+- `PELADEX_PUBLIC_URL` precisa ser o endereço público do site: é o emissor dos tokens e a base
+  de todos os links do fluxo.
+
+O edge precisa mandar `/mcp`, `/mcp/*` e `/.well-known/oauth-*` para o backend, além do `/api/*`.
 
 ## Migrations (Alembic)
 
@@ -385,8 +421,11 @@ mexa no schema.
 | `PELADEX_COOKIE_SECURE` | `false` | **`true` em produção** — o cookie de sessão só viaja por HTTPS |
 | `PELADEX_SESSION_TTL_DAYS` | `30` | Validade da sessão |
 | `PELADEX_ALLOW_REGISTRATION` | `true` | `false` fecha o `/register` sem afetar quem já tem conta |
+| `PELADEX_PUBLIC_URL` | `http://localhost:5173` | Endereço público do site. **Obrigatório em produção** para o OAuth do MCP; o compose monta com `PELADEX_DOMAIN` |
+| `PELADEX_OAUTH_REDIRECT_URIS` | claude.ai e ChatGPT | Redirects de OAuth aceitos, separados por vírgula; um `*` no fim casa por prefixo. `http://localhost` vale sempre |
 | `PELADEX_RATE_LIMIT_*` | ver `.env.example` | Limites por IP de login, registro, páginas públicas, fotos públicas e importação de texto |
-| `PELADEX_RATE_LIMIT_MCP_*` | ver `.env.example` | Limites do servidor MCP, por pelada e no total |
+| `PELADEX_RATE_LIMIT_MCP_*` | ver `.env.example` | Limites dos servidores MCP: por pelada e no total no público, por conta no outro |
+| `PELADEX_RATE_LIMIT_OAUTH_REGISTER` | `30/hour` | Registros de cliente OAuth, no servidor inteiro |
 
 ### Variáveis de ambiente (frontend)
 

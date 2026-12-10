@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Request, Response, status
 from sqlmodel import Session as DBSession
 from sqlmodel import select
 
-from .. import schemas
+from .. import oauth, schemas
 from ..auth import (
     create_session,
     current_token_hash,
@@ -74,6 +74,7 @@ def change_password(request: Request, body: schemas.PasswordChange,
     user.password_hash = hash_password(body.new_password)
     db.add(user)
     revoke_other_sessions(db, user.id, current_token_hash(request))
+    oauth.revoke_user_grants(db, user.id)
     db.commit()
 
 
@@ -81,6 +82,7 @@ def change_password(request: Request, body: schemas.PasswordChange,
 def logout_all(request: Request, response: Response, db: DBSession = Depends(get_session),
                user: User = Depends(get_current_user)):
     revoke_all_sessions(db, user.id)
+    oauth.revoke_user_grants(db, user.id)
     db.commit()
     response.delete_cookie(settings.session_cookie_name, path="/")
 

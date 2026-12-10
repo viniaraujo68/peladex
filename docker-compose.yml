@@ -5,6 +5,7 @@ services:
     environment:
       PELADEX_DATABASE_URL: postgresql+psycopg2://peladex:${PELADEX_DB_PASSWORD}@postgres:5432/peladex
       PELADEX_COOKIE_SECURE: "true"
+      PELADEX_PUBLIC_URL: https://${PELADEX_DOMAIN:-peladex.rastrovin.org}
       PELADEX_SESSION_TTL_DAYS: "30"
       PELADEX_ALLOW_REGISTRATION: "${PELADEX_ALLOW_REGISTRATION:-true}"
     networks:

@@ -11,6 +11,17 @@ from .groups import load_group
 
 router = APIRouter(prefix="/api/groups/{group_id}", tags=["import"])
 
+REFUSAL_STATUS = {
+    "import_invalid": status.HTTP_400_BAD_REQUEST,
+    "unknown_players": status.HTTP_400_BAD_REQUEST,
+    "matchday_exists": status.HTTP_409_CONFLICT,
+}
+REFUSAL_MESSAGE = {
+    "import_invalid": "O texto tem erros que precisam ser corrigidos antes de importar.",
+    "unknown_players": "O texto tem jogadores que ainda não existem nesta pelada.",
+    "matchday_exists": "Já existe dia registrado em: {details}.",
+}
+
 
 @router.post("/import/preview", response_model=schemas.ImportPreviewOut)
 @limiter.limit(settings.rate_limit_import)
@@ -28,20 +39,11 @@ def commit_import(request: Request, group_id: int, body: schemas.ImportCommitIn,
                   db: DBSession = Depends(get_session)):
     group = load_group(db, group_id)
     result = importer.parse(db, group, body.text)
-    if not result.ok:
-        raise api_error(status.HTTP_400_BAD_REQUEST, "import_invalid",
-                        "O texto tem erros que precisam ser corrigidos antes de importar.")
-
-    if result.new_players and not body.create_missing_players:
-        raise api_error(status.HTTP_400_BAD_REQUEST, "unknown_players",
-                        "O texto tem jogadores que ainda não existem nesta pelada.")
-
-    taken = importer.taken_flags(db, group_id, result.matchdays)
-    taken_dates = sorted({day.date for day, exists in zip(result.matchdays, taken) if exists})
-    if taken_dates:
-        listed = ", ".join(d.isoformat() for d in taken_dates)
-        raise api_error(status.HTTP_409_CONFLICT, "matchday_exists",
-                        f"Já existe dia registrado em: {listed}.")
+    refused = importer.refusal(db, group, result, body.create_missing_players)
+    if refused:
+        code, details = refused
+        raise api_error(REFUSAL_STATUS[code], code, REFUSAL_MESSAGE[code].format(
+            details=", ".join(details)))
 
     out = importer.write(db, group, result)
     db.commit()

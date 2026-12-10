@@ -27,6 +27,19 @@ def taken_flags(db: DBSession, group_id: int, days: list[parser.ParsedMatchday])
     return [day.date in taken for day in days]
 
 
+def refusal(db: DBSession, group: models.Group, result: parser.ParseResult,
+            create_missing_players: bool) -> tuple[str, list[str]] | None:
+    if not result.ok:
+        return "import_invalid", []
+    if result.new_players and not create_missing_players:
+        return "unknown_players", result.new_players
+    taken = taken_flags(db, group.id, result.matchdays)
+    dates = sorted({day.date for day, exists in zip(result.matchdays, taken) if exists})
+    if dates:
+        return "matchday_exists", [d.isoformat() for d in dates]
+    return None
+
+
 def _issues(result: parser.ParseResult) -> list[schemas.ImportIssueOut]:
     return [
         schemas.ImportIssueOut(line=i.line, severity=i.severity, code=i.code,

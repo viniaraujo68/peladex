@@ -8,11 +8,11 @@ export default defineConfig({
 		cssTarget: ['chrome123', 'edge123', 'firefox120', 'safari17.5']
 	},
 	server: {
-		proxy: {
-			'/api': {
-				target: process.env.API_PROXY || 'http://localhost:8000',
-				changeOrigin: true
-			}
-		}
+		proxy: Object.fromEntries(
+			['/api', '/mcp', '/.well-known'].map((path) => [
+				path,
+				{ target: process.env.API_PROXY || 'http://localhost:8000', changeOrigin: true }
+			])
+		)
 	}
 });
