@@ -56,13 +56,13 @@ def test_importing_a_date_that_already_has_a_day_always_conflicts(api, group):
     assert len(api.get(f"/api/groups/{group}/matchdays").json()) == 1
 
 
-def test_the_same_date_twice_in_one_text_conflicts(api, group):
+def test_the_same_date_twice_in_one_text_is_an_error_on_the_second_block(api, group):
     day = "2026-09-16\nBRANCO: a\nAZUL: b\nBRANCO 1x0 AZUL: a\n"
     body = api.post(f"/api/groups/{group}/import/preview", json={"text": f"{day}---\n{day}"}).json()
-    assert [d["already_exists"] for d in body["matchdays"]] == [False, True]
+    assert [(i["code"], i["line"]) for i in body["issues"]] == [("duplicate_date", 6)]
 
     r = api.import_text(group, f"{day}---\n{day}")
-    assert r.status_code == 409
+    assert r.json()["detail"]["code"] == "import_invalid"
     assert api.get(f"/api/groups/{group}/matchdays").json() == []
 
 

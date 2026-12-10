@@ -368,6 +368,7 @@ export default {
 	'importIssue.self_assist': '“{player}” não pode dar assistência para si mesmo.',
 	'importIssue.assist_other_team': '“{assist}” não joga no mesmo time de “{player}”, então a assistência foi ignorada.',
 	'importIssue.missing_date': 'Este dia não tem data. Comece o bloco com uma linha de data.',
+	'importIssue.duplicate_date': '{date} aparece mais de uma vez neste texto. Deixe um bloco por data.',
 	'importIssue.no_teams': 'Nenhum time foi escalado neste dia.',
 	'importIssue.notes_too_long': 'As observações do dia passam de {limit} caracteres.',
 	'importIssue.goal_count_mismatch': '{home} {home_score}x{away_score} {away}: {expected} gol(s) no placar, {scored} artilheiro(s) anotado(s).',

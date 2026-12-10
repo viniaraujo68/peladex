@@ -19,16 +19,12 @@ def parse(db: DBSession, group: models.Group, text: str) -> parser.ParseResult:
 
 
 def taken_flags(db: DBSession, group_id: int, days: list[parser.ParsedMatchday]) -> list[bool]:
-    seen = set(db.exec(
+    taken = set(db.exec(
         select(models.Matchday.date)
         .where(models.Matchday.group_id == group_id,
                models.Matchday.date.in_({day.date for day in days if day.date is not None}))
     ).all())
-    flags: list[bool] = []
-    for day in days:
-        flags.append(day.date is not None and day.date in seen)
-        seen.add(day.date)
-    return flags
+    return [day.date in taken for day in days]
 
 
 def _issues(result: parser.ParseResult) -> list[schemas.ImportIssueOut]:
