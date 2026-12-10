@@ -58,6 +58,24 @@ def test_own_goal_is_credited_to_the_other_team(api, group):
     assert day["top_scorers"] == []
 
 
+def test_own_goals_reach_the_ranking_per_match_and_per_matchday(api, group):
+    a, b = api.player(group, "ana"), api.player(group, "bia")
+    api.matchday(
+        group, "2026-09-16", teams(("BRANCO", [a]), ("AZUL", [b])),
+        [{"home_team_index": 0, "away_team_index": 1, "home_score": 2, "away_score": 0,
+          "goals": [{"player_id": b, "own_goal": True}, {"player_id": b, "own_goal": True}]},
+         {"home_team_index": 0, "away_team_index": 1, "home_score": 0, "away_score": 0,
+          "goals": []}],
+    )
+    by_name = {r["name"]: r for r in api.get(f"/api/groups/{group}/stats").json()["ranking"]}
+    bia = by_name["bia"]
+    assert bia["own_goals"] == 2
+    assert bia["own_goals_per_match"] == 2 / 2
+    assert bia["own_goals_per_matchday"] == 2 / 1
+    assert bia["goals"] == 0
+    assert by_name["ana"]["own_goals"] == 0
+
+
 def test_scores_stay_authoritative_when_scorers_are_missing(api, group):
     a, b = api.player(group), api.player(group)
     day = api.matchday(

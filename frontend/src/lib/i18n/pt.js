@@ -673,6 +673,7 @@ export default {
 	'leaders.seeAll': 'Ver todos',
 	'ranking.goal_share': 'Part. gols',
 	'ranking.goals_conceded': 'Sofridos',
+	'ranking.own_goals': 'Gols contra',
 	'chart.runningAverage': '{unit}, média acumulada',
 	'player.goalsInDay': 'No dia',
 	'player.goalsPerMatchChart': 'Gols por jogo em cada dia',

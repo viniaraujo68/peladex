@@ -73,6 +73,7 @@
 		'goals',
 		'assists',
 		'contributions',
+		'own_goals',
 		'goals_conceded',
 		'goal_share',
 		'top_scorer_days',
@@ -298,6 +299,18 @@
 					}
 				]
 			: []),
+		...(showGoals
+			? [
+					{
+						key: 'own_goals',
+						label: perUnitLabel('own_goals'),
+						numeric: true,
+						sortBy: byMetric('own_goals'),
+						cell: ownGoalsCell,
+						filter: metricFilter('own_goals')
+					}
+				]
+			: []),
 		{
 			key: 'goals_conceded',
 			label: perUnitLabel('goals_conceded'),
@@ -462,6 +475,10 @@
 
 {#snippet concededCell(/** @type {Row} */ r)}
 	{@render valueCell('goals_conceded', r)}
+{/snippet}
+
+{#snippet ownGoalsCell(/** @type {Row} */ r)}
+	{@render valueCell('own_goals', r)}
 {/snippet}
 
 {#snippet titleRateCell(/** @type {Row} */ r)}
