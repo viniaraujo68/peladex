@@ -175,6 +175,8 @@
  * @property {number} win_rate
  * @property {number} goals
  * @property {number} own_goals
+ * @property {number} own_goals_per_match
+ * @property {number} own_goals_per_matchday
  * @property {number} assists
  * @property {number} contributions
  * @property {number} goals_per_matchday

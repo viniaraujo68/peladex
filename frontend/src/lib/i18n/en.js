@@ -673,6 +673,7 @@ export default {
 	'leaders.seeAll': 'See all',
 	'ranking.goal_share': 'Goal share',
 	'ranking.goals_conceded': 'Conceded',
+	'ranking.own_goals': 'Own goals',
 	'chart.runningAverage': '{unit}, running average',
 	'player.goalsInDay': 'On the day',
 	'player.goalsPerMatchChart': 'Goals per match on each day',

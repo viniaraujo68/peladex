@@ -285,6 +285,8 @@ class PlayerRow(BaseModel):
     win_rate: float
     goals: int
     own_goals: int
+    own_goals_per_match: float
+    own_goals_per_matchday: float
     assists: int
     contributions: int
     goals_per_matchday: float

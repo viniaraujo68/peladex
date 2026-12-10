@@ -8,7 +8,7 @@ import { t } from './i18n.svelte.js';
  * @typedef {'win_rate'|'goals'|'assists'|'contributions'|'goal_share'|'assist_share'
  *   |'top_scorer_days'|'top_assister_days'|'top_contributor_days'
  *   |'titles'|'title_rate'|'mvp_count'|'matchdays'|'matches_per_matchday'|'matches'
- *   |'goals_conceded'|'best_clean_sheet_streak'} MetricId
+ *   |'goals_conceded'|'own_goals'|'best_clean_sheet_streak'} MetricId
  */
 /**
  * @typedef {object} Metric
@@ -18,6 +18,7 @@ import { t } from './i18n.svelte.js';
  * @property {'scorers'|'assists'|null} needs
  * @property {boolean} [lowerWins]
  * @property {Unit} [fixedUnit]
+ * @property {false} [leaderboard]
  */
 
 /** @type {Unit[]} */
@@ -25,7 +26,7 @@ const UNITS = ['total', 'match', 'day'];
 /** @type {Unit} */
 export const DEFAULT_UNIT = 'match';
 
-/** @typedef {'goals'|'assists'|'contributions'|'goals_conceded'} UnitField */
+/** @typedef {'goals'|'assists'|'contributions'|'goals_conceded'|'own_goals'} UnitField */
 
 /** @type {Record<UnitField, Record<Unit, keyof PlayerRow>>} */
 const UNIT_FIELDS = {
@@ -40,7 +41,8 @@ const UNIT_FIELDS = {
 		total: 'goals_conceded',
 		match: 'goals_conceded_per_match',
 		day: 'goals_conceded_per_matchday'
-	}
+	},
+	own_goals: { total: 'own_goals', match: 'own_goals_per_match', day: 'own_goals_per_matchday' }
 };
 
 /** @param {PlayerRow} row @param {UnitField} field @param {Unit} unit @returns {number} */
@@ -67,6 +69,7 @@ const METRICS = [
 		lowerWins: true,
 		fixedUnit: 'match'
 	},
+	{ id: 'own_goals', kind: 'count', perUnit: true, needs: 'scorers', leaderboard: false },
 	{ id: 'best_clean_sheet_streak', kind: 'count', perUnit: false, needs: null },
 	{ id: 'titles', kind: 'count', perUnit: false, needs: null },
 	{ id: 'title_rate', kind: 'rate', perUnit: false, needs: null },
@@ -84,6 +87,7 @@ export function parseUnit(value) {
 /** @param {import('./tracking.svelte.js').Tracking} tracking */
 export function availableMetrics(tracking) {
 	return METRICS.filter((metric) => {
+		if (metric.leaderboard === false) return false;
 		if (metric.needs === 'scorers') return tracking.trackScorers;
 		if (metric.needs === 'assists') return tracking.trackScorers && tracking.trackAssists;
 		return true;
