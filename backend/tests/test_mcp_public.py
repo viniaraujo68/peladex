@@ -9,7 +9,7 @@ SINGLE_GAME_TEXT = "2026-09-23\nBRANCO: tico, bento\nAZUL: tuca, paulo\nBRANCO 3
 
 
 @pytest.fixture
-def pelada(api) -> dict:
+def public_group(api) -> dict:
     api.group()
     assert api.import_text(api.last_group["id"], PELADA_TEXT).status_code == 200
     return api.last_group
@@ -19,54 +19,59 @@ def publish(api, group: dict) -> None:
     assert api.patch(f"/api/groups/{group['id']}", json={"visibility": "public"}).status_code == 200
 
 
-def test_a_private_group_opens_only_with_its_share_link(api, pelada, mcp_public):
-    assert "private" in mcp_public.error("group_summary", group=pelada["slug"])
-    assert "private" in mcp_public.error("group_summary", group=f"{pelada['slug']}?t=wrong")
+def test_a_private_group_opens_only_with_its_share_link(api, public_group, mcp_public):
+    assert "private" in mcp_public.error("group_summary", group=public_group["slug"])
+    assert "private" in mcp_public.error("group_summary", group=f"{public_group['slug']}?t=wrong")
 
-    token = api.post(f"/api/groups/{pelada['id']}/rotate-share-token").json()["share_token"]
-    link = f"https://peladex.example/g/{pelada['slug']}?t={token}"
-    assert mcp_public.ok("group_summary", group=link)["name"] == pelada["name"]
+    token = api.post(f"/api/groups/{public_group['id']}/rotate-share-token").json()["share_token"]
+    link = f"https://peladex.example/g/{public_group['slug']}?t={token}"
+    assert mcp_public.ok("group_summary", group=link)["name"] == public_group["name"]
+    bare = f"{public_group['slug'].upper()}?t={token}"
+    assert mcp_public.ok("group_summary", group=bare)["name"] == public_group["name"]
 
-    publish(api, pelada)
-    assert len(mcp_public.ok("group_summary", group=pelada["slug"])["players"]) == 21
+    publish(api, public_group)
+    assert len(mcp_public.ok("group_summary", group=public_group["slug"])["players"]) == 21
 
 
 def test_a_player_is_found_by_part_of_the_name_and_ambiguity_lists_the_options(
-        api, pelada, mcp_public):
-    publish(api, pelada)
-    assert mcp_public.ok("player", group=pelada["slug"], name="TON")["name"] == "tonho"
-    assert mcp_public.ok("player", group=pelada["slug"], name="paulo")["name"] == "paulo"
-    message = mcp_public.error("player", group=pelada["slug"], name="pau")
+        api, public_group, mcp_public):
+    publish(api, public_group)
+    assert mcp_public.ok("player", group=public_group["slug"], name="TON")["name"] == "tonho"
+    assert mcp_public.ok("player", group=public_group["slug"], name="paulo")["name"] == "paulo"
+    message = mcp_public.error("player", group=public_group["slug"], name="pau")
     assert "paulo, paulo souza" in message
 
 
 def test_the_day_type_defaults_to_rotation_and_to_all_without_rotation_days(
-        api, pelada, mcp_public):
-    publish(api, pelada)
-    assert api.import_text(pelada["id"], SINGLE_GAME_TEXT).status_code == 200
-    mixed = mcp_public.ok("ranking", group=pelada["slug"])
+        api, public_group, mcp_public):
+    publish(api, public_group)
+    assert api.import_text(public_group["id"], SINGLE_GAME_TEXT).status_code == 200
+    mixed = mcp_public.ok("ranking", group=public_group["slug"])
     assert (mixed["day_type"], mixed["matchdays"]) == ("rotation", 1)
 
-    only_single = mcp_public.ok("ranking", group=pelada["slug"], date_from="2026-09-20")
+    only_single = mcp_public.ok("ranking", group=public_group["slug"], date_from="2026-09-20")
     assert (only_single["day_type"], only_single["matchdays"]) == ("all", 1)
 
 
-def test_scorers_stay_out_when_the_group_does_not_track_them(api, pelada, mcp_public):
-    publish(api, pelada)
-    api.patch(f"/api/groups/{pelada['id']}", json={"track_scorers": False})
-    row = mcp_public.ok("ranking", group=pelada["slug"], limit=1)["players"][0]
-    day = mcp_public.ok("recent_days", group=pelada["slug"])["days"][0]
+def test_scorers_stay_out_when_the_group_does_not_track_them(api, public_group, mcp_public):
+    publish(api, public_group)
+    api.patch(f"/api/groups/{public_group['id']}", json={"track_scorers": False})
+    row = mcp_public.ok("ranking", group=public_group["slug"], limit=1)["players"][0]
+    day = mcp_public.ok("recent_days", group=public_group["slug"])["days"][0]
     assert "goals" not in row
     assert all("goals" not in match for match in day["matches"])
 
 
-def test_a_combo_resolves_names_on_both_sides(api, pelada, mcp_public):
-    publish(api, pelada)
-    combo = mcp_public.ok("combo", group=pelada["slug"], together=["tico", "bento"],
+def test_a_combo_resolves_names_on_both_sides(api, public_group, mcp_public):
+    publish(api, public_group)
+    combo = mcp_public.ok("combo", group=public_group["slug"], together=["tico", "bento"],
                           against=["lelo"])
     assert (combo["days"], combo["matches"], combo["wins"], combo["draws"]) == (1, 3, 1, 2)
     assert {p["name"]: p["side"] for p in combo["players"]} == {
         "tico": "together", "bento": "together", "lelo": "against"}
+    repeated = mcp_public.error("combo", group=public_group["slug"], together=["tico"],
+                                against=["TICO"])
+    assert "tico is repeated" in repeated
 
 
 @pytest.mark.ratelimit

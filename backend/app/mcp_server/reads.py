@@ -12,7 +12,7 @@ from sqlmodel import func, select
 from .. import matchday_view, models, pairs, parser, player_stats, players, schemas
 
 LINK_RE = re.compile(r"/g/(?P<slug>[a-z0-9-]+)[^?#]*(?:\?(?P<query>[^#]*))?")
-BARE_RE = re.compile(r"^(?P<slug>[a-z0-9-]+)(?:\?(?P<query>[^#]*))?$")
+BARE_RE = re.compile(r"^(?P<slug>[a-z0-9-]+)(?:\?(?P<query>[^#]*))?$", re.IGNORECASE)
 MAX_SUGGESTIONS = 5
 PLAYER_HISTORY_DAYS = 10
 PAIR_ENDS = 5
@@ -21,11 +21,11 @@ COMBO_DATES = 20
 
 def parse_group_ref(value: str) -> tuple[str, str | None] | None:
     text = value.strip()
-    match = LINK_RE.search(text) or BARE_RE.match(text.lower())
+    match = LINK_RE.search(text) or BARE_RE.match(text)
     if not match:
         return None
     token = parse_qs(match["query"] or "").get("t", [None])[0]
-    return match["slug"], token
+    return match["slug"].lower(), token
 
 
 def visible_group(db: DBSession, ref: str) -> models.Group:
@@ -93,7 +93,8 @@ def resolve_player(names: dict[int, str], query: str) -> int:
     if len(partial) == 1:
         return by_key[partial[0]]
     close = partial or get_close_matches(key, list(by_key), n=MAX_SUGGESTIONS, cutoff=0.6)
-    hint = (f" Did you mean: {', '.join(sorted(close)[:MAX_SUGGESTIONS])}?" if close
+    suggested = sorted(names[by_key[k]] for k in close)[:MAX_SUGGESTIONS]
+    hint = (f" Did you mean: {', '.join(suggested)}?" if suggested
             else " Call group_summary to see the roster.")
     raise ToolError(f"No player named “{query}” in this group.{hint}")
 
@@ -149,6 +150,7 @@ def group_summary(db: DBSession, group: models.Group) -> dict[str, Any]:
         "tracks_assists": group.track_assists,
         "points": {"win": group.win_points, "draw": group.draw_points,
                    "loss": group.loss_points},
+        "outfield_players_per_team": group.outfield_players,
         "rotation_matchdays": len(matchdays) - single,
         "single_game_matchdays": single,
         "first_date": matchdays[0].date if matchdays else None,
@@ -188,10 +190,11 @@ def _pair_line(row: schemas.PairRow) -> dict[str, Any]:
 
 
 def _ends(rows: list[schemas.PairRow]) -> dict[str, Any]:
+    compared = [row for row in rows if row.delta is not None]
     return {
         "total": len(rows),
-        "best": [_pair_line(row) for row in rows[:PAIR_ENDS]],
-        "worst": [_pair_line(row) for row in reversed(rows[PAIR_ENDS:][-PAIR_ENDS:])],
+        "best": [_pair_line(row) for row in compared[:PAIR_ENDS]],
+        "worst": [_pair_line(row) for row in reversed(compared[PAIR_ENDS:][-PAIR_ENDS:])],
     }
 
 
@@ -248,7 +251,7 @@ def pair_board(db: DBSession, group: models.Group, period: schemas.Period, min_d
         **_period_out(period),
         "min_days": board.min_days,
         "best_together": [line(row) for row in board.together],
-        "worst_together": [line(row) for row in board.apart],
+        "worst_together": [line(row) for row in board.apart if row not in board.together],
     }
     if group.track_assists:
         out["assist_links"] = [
@@ -291,6 +294,10 @@ def combo(db: DBSession, group: models.Group, together: list[str], against: list
     names = player_stats.player_names(db, group.id)
     together_ids = [resolve_player(names, name) for name in together]
     against_ids = [resolve_player(names, name) for name in against]
+    chosen = together_ids + against_ids
+    repeated = sorted({names[pid] for pid in chosen if chosen.count(pid) > 1})
+    if repeated:
+        raise ToolError(f"Each player goes in the combo once: {', '.join(repeated)} is repeated.")
     result = pairs.compute_combo(db, group, schemas.ComboIn(
         together=together_ids, against=against_ids, date_from=period.date_from,
         date_to=period.date_to, day_type=period.day_type,
