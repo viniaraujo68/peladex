@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Literal
 
 from fastapi import Query
@@ -568,3 +568,18 @@ class PublicGroupOut(BaseModel):
     stats: StatsOut
     evolution: EvolutionOut
     matchdays: list[MatchdayOut]
+
+
+class OAuthConsentOut(BaseModel):
+    client_name: str
+    redirect_host: str
+
+
+class OAuthRedirectOut(BaseModel):
+    redirect_to: str
+
+
+class OAuthGrantOut(BaseModel):
+    id: int
+    client_name: str
+    created_at: datetime

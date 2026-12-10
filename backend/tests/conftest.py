@@ -1,9 +1,13 @@
+import base64
+import hashlib
 import itertools
 import json
 import os
+import secrets
 import sys
 import tempfile
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 BACKEND_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND_ROOT))
@@ -185,6 +189,60 @@ def running_app():
 @pytest.fixture
 def mcp_public(running_app) -> McpClient:
     return McpClient(running_app, "/mcp/public")
+
+
+CLAUDE_CALLBACK = "https://claude.ai/api/mcp/auth_callback"
+
+
+class OAuthFlow:
+    def __init__(self, client: TestClient, redirect_uri: str = CLAUDE_CALLBACK):
+        self.client = client
+        self.redirect_uri = redirect_uri
+        self.verifier = secrets.token_urlsafe(48)
+        self.registration = client.post("/mcp/register", json={
+            "client_name": "Test Assistant", "redirect_uris": [redirect_uri],
+            "token_endpoint_auth_method": "none",
+        })
+        self.client_id = self.registration.json().get("client_id")
+
+    def request_id(self) -> str:
+        digest = hashlib.sha256(self.verifier.encode()).digest()
+        r = self.client.get("/mcp/authorize", follow_redirects=False, params={
+            "client_id": self.client_id, "redirect_uri": self.redirect_uri,
+            "response_type": "code", "state": "xyz", "code_challenge_method": "S256",
+            "code_challenge": base64.urlsafe_b64encode(digest).decode().rstrip("="),
+            "resource": "http://localhost:5173/mcp",
+        })
+        assert r.status_code == 302, r.text
+        return urlsplit(r.headers["location"]).path.rsplit("/", 1)[1]
+
+    def code(self, api: "Api") -> str:
+        r = api.post(f"/api/oauth/requests/{self.request_id()}/approve")
+        assert r.status_code == 200, r.text
+        return parse_qs(urlsplit(r.json()["redirect_to"]).query)["code"][0]
+
+    def exchange(self, **form):
+        return self.client.post("/mcp/token", data={"client_id": self.client_id, **form})
+
+    def tokens(self, api: "Api") -> dict:
+        r = self.exchange(grant_type="authorization_code", code=self.code(api),
+                          redirect_uri=self.redirect_uri, code_verifier=self.verifier)
+        assert r.status_code == 200, r.text
+        return r.json()
+
+
+@pytest.fixture
+def oauth_flow(running_app) -> OAuthFlow:
+    return OAuthFlow(running_app)
+
+
+def mcp_as(running_app: TestClient, access_token: str) -> McpClient:
+    return McpClient(running_app, "/mcp", {"Authorization": f"Bearer {access_token}"})
+
+
+@pytest.fixture
+def mcp_account(running_app, oauth_flow, api) -> McpClient:
+    return mcp_as(running_app, oauth_flow.tokens(api)["access_token"])
 
 
 PELADA_TEXT = """2026-09-16

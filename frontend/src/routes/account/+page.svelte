@@ -3,7 +3,8 @@
 	import { page } from '$app/state';
 	import { toast } from '@viniaraujo68/plinth/toast';
 	import { auth, changePassword, logoutEverywhere } from '$lib/stores/auth.svelte.js';
-	import { errorMessage } from '$lib/http.js';
+	import { del, get, errorMessage } from '$lib/http.js';
+	import { formatNumericDate } from '$lib/format.svelte.js';
 	import { loginUrl } from '@viniaraujo68/plinth/routing';
 	import { t } from '$lib/i18n.svelte.js';
 
@@ -16,9 +17,27 @@
 	const mismatch = $derived(confirmation.length > 0 && next !== confirmation);
 	const tooShort = $derived(next.length > 0 && next.length < 6);
 
+	let grants = $state(
+		/** @type {{ id: number, client_name: string, created_at: string }[]} */ ([])
+	);
+
 	$effect(() => {
 		if (auth.ready && !auth.user) goto(loginUrl(page.url));
 	});
+
+	$effect(() => {
+		if (auth.user) get('/oauth/grants').then((found) => (grants = found));
+	});
+
+	/** @param {number} id */
+	async function disconnect(id) {
+		try {
+			await del(`/oauth/grants/${id}`);
+			grants = grants.filter((grant) => grant.id !== id);
+		} catch (e) {
+			toast.error(errorMessage(e));
+		}
+	}
 
 	/** @param {SubmitEvent} ev */
 	async function submit(ev) {
@@ -113,6 +132,29 @@
 				</button>
 			</form>
 		</section>
+
+		{#if grants.length}
+			<section class="card flex flex-col gap-3 bg-base-100 p-5">
+				<h2 class="font-semibold">{t('account.connectedApps')}</h2>
+				<ul class="flex flex-col gap-2">
+					{#each grants as grant (grant.id)}
+						<li class="flex items-center justify-between gap-3">
+							<span class="min-w-0">
+								<span class="block truncate font-medium">{grant.client_name}</span>
+								<span class="text-xs text-base-content/65">
+									{t('account.connectedSince', {
+										date: formatNumericDate(grant.created_at.slice(0, 10), true)
+									})}
+								</span>
+							</span>
+							<button class="btn btn-soft btn-error btn-sm" onclick={() => disconnect(grant.id)}>
+								{t('account.disconnect')}
+							</button>
+						</li>
+					{/each}
+				</ul>
+			</section>
+		{/if}
 
 		<section class="card flex flex-col gap-3 bg-base-100 p-5">
 			<h2 class="font-semibold">{t('account.sessions')}</h2>

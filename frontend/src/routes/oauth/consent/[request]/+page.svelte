@@ -1,0 +1,70 @@
+<script>
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import { loginUrl } from '@viniaraujo68/plinth/routing';
+	import { auth } from '$lib/stores/auth.svelte.js';
+	import { get, post, errorMessage } from '$lib/http.js';
+	import { t } from '$lib/i18n.svelte.js';
+
+	const requestId = $derived(page.params.request);
+
+	let consent = $state(
+		/** @type {{ client_name: string, redirect_host: string }|null} */ (null)
+	);
+	let busy = $state(false);
+	let error = $state('');
+
+	$effect(() => {
+		if (!auth.ready) return;
+		if (!auth.user) {
+			goto(loginUrl(page.url));
+			return;
+		}
+		get(`/oauth/requests/${requestId}`).then(
+			(found) => (consent = found),
+			(e) => (error = errorMessage(e))
+		);
+	});
+
+	/** @param {'approve'|'deny'} decision */
+	async function decide(decision) {
+		busy = true;
+		error = '';
+		try {
+			const { redirect_to } = await post(`/oauth/requests/${requestId}/${decision}`);
+			window.location.assign(redirect_to);
+		} catch (e) {
+			error = errorMessage(e);
+			consent = null;
+			busy = false;
+		}
+	}
+</script>
+
+<svelte:head><title>{t('title.oauthConsent')}</title></svelte:head>
+
+<div class="card mx-auto mt-[6vh] flex max-w-[440px] flex-col gap-4 bg-base-100 p-6">
+	{#if error}
+		<div class="alert alert-soft alert-error">{error}</div>
+	{:else if consent && auth.user}
+		<div>
+			<h1 class="text-xl font-semibold tracking-tight">
+				{t('oauth.title', { client: consent.client_name })}
+			</h1>
+			<p class="mt-2 text-sm text-base-content/80">
+				{t('oauth.body', { client: consent.client_name, name: auth.user.username })}
+			</p>
+			<p class="mt-2 text-sm text-base-content/65">
+				{t('oauth.redirect', { host: consent.redirect_host })}
+			</p>
+		</div>
+		<div class="flex flex-wrap gap-2">
+			<button class="btn btn-primary" disabled={busy} onclick={() => decide('approve')}>
+				{t('oauth.approve')}
+			</button>
+			<button class="btn btn-ghost" disabled={busy} onclick={() => decide('deny')}>
+				{t('common.cancel')}
+			</button>
+		</div>
+	{/if}
+</div>

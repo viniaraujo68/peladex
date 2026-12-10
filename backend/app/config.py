@@ -13,6 +13,14 @@ class Settings(BaseSettings):
 
     allow_registration: bool = True
 
+    public_url: str = "http://localhost:5173"
+    oauth_redirect_uris: str = (
+        "https://claude.ai/api/mcp/auth_callback,"
+        "https://claude.com/api/mcp/auth_callback,"
+        "https://chatgpt.com/connector_platform_oauth_redirect,"
+        "https://chatgpt.com/connector/oauth/*"
+    )
+
     rate_limit_enabled: bool = True
     rate_limit_login: str = "5/minute"
     rate_limit_register: str = "3/minute"
@@ -21,6 +29,8 @@ class Settings(BaseSettings):
     rate_limit_import: str = "20/minute"
     rate_limit_mcp_public_group: str = "60/minute"
     rate_limit_mcp_public_total: str = "300/minute"
+    rate_limit_mcp_account: str = "60/minute"
+    rate_limit_oauth_register: str = "30/hour"
 
 
 settings = Settings()

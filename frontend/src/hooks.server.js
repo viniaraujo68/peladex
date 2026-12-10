@@ -17,9 +17,13 @@ export async function handle({ event, resolve }) {
 				? `data-theme="${DARK_THEME}"`
 				: '';
 
-	return resolve(event, {
+	const response = await resolve(event, {
 		transformPageChunk: ({ html }) => html.replace('%peladex.theme%', attribute)
 	});
+	if (event.url.pathname.startsWith('/oauth/')) {
+		response.headers.set('Content-Security-Policy', "frame-ancestors 'none'");
+	}
+	return response;
 }
 
 const FALLBACK_BASE = dev ? 'http://localhost:8000' : 'http://peladex-backend:8000';
