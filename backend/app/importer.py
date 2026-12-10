@@ -1,6 +1,5 @@
 from collections.abc import Iterable
 from itertools import count
-from datetime import date
 from typing import Any
 
 from pydantic import ValidationError
