@@ -1,0 +1,390 @@
+import calendar
+import re
+from datetime import date
+from difflib import get_close_matches
+from typing import Any
+from urllib.parse import parse_qs
+
+from mcp.server.mcpserver.exceptions import ToolError
+from sqlmodel import Session as DBSession
+from sqlmodel import func, select
+
+from .. import matchday_view, models, pairs, parser, player_stats, players, schemas
+
+LINK_RE = re.compile(r"/g/(?P<slug>[a-z0-9-]+)[^?#]*(?:\?(?P<query>[^#]*))?")
+BARE_RE = re.compile(r"^(?P<slug>[a-z0-9-]+)(?:\?(?P<query>[^#]*))?$")
+MAX_SUGGESTIONS = 5
+PLAYER_HISTORY_DAYS = 10
+PAIR_ENDS = 5
+COMBO_DATES = 20
+
+
+def parse_group_ref(value: str) -> tuple[str, str | None] | None:
+    text = value.strip()
+    match = LINK_RE.search(text) or BARE_RE.match(text.lower())
+    if not match:
+        return None
+    token = parse_qs(match["query"] or "").get("t", [None])[0]
+    return match["slug"], token
+
+
+def visible_group(db: DBSession, ref: str) -> models.Group:
+    parsed = parse_group_ref(ref)
+    if parsed is None:
+        raise ToolError("Pass the group as its share link (https://…/g/<slug>?t=…) or its slug.")
+    slug, token = parsed
+    group = db.exec(select(models.Group).where(models.Group.slug == slug)).first()
+    if not group:
+        raise ToolError("Group not found. Check the link or the slug.")
+    if group.visibility != "public" and not (group.share_token and token == group.share_token):
+        raise ToolError("This group is private. Pass its full share link, with the ?t=… part.")
+    return group
+
+
+def _months_ago(today: date, months: int) -> date:
+    index = today.year * 12 + today.month - 1 - months
+    year, month = divmod(index, 12)
+    last_day = calendar.monthrange(year, month + 1)[1]
+    return date(year, month + 1, min(today.day, last_day))
+
+
+def date_range(date_from: date | None, date_to: date | None,
+               last_months: int | None) -> tuple[date | None, date | None]:
+    if last_months is None:
+        return date_from, date_to
+    if date_from is not None or date_to is not None:
+        raise ToolError("Use either last_months or date_from/date_to, not both.")
+    return _months_ago(date.today(), last_months), None
+
+
+def resolve_period(db: DBSession, group: models.Group, day_type: schemas.DayType | None,
+                   date_from: date | None, date_to: date | None,
+                   last_months: int | None) -> schemas.Period:
+    date_from, date_to = date_range(date_from, date_to, last_months)
+    if day_type is None:
+        day_type = "rotation" if _has_rotation_day(db, group.id, date_from, date_to) else "all"
+    return schemas.Period(date_from, date_to, day_type)
+
+
+def _has_rotation_day(db: DBSession, group_id: int, date_from: date | None,
+                      date_to: date | None) -> bool:
+    filters = [models.Matchday.group_id == group_id]
+    if date_from is not None:
+        filters.append(models.Matchday.date >= date_from)
+    if date_to is not None:
+        filters.append(models.Matchday.date <= date_to)
+    rotation = db.exec(
+        select(models.Matchday.id)
+        .outerjoin(models.Match, models.Match.matchday_id == models.Matchday.id)
+        .where(*filters)
+        .group_by(models.Matchday.id)
+        .having(func.count(models.Match.id) != 1)
+        .limit(1)
+    ).first()
+    return rotation is not None
+
+
+def resolve_player(names: dict[int, str], query: str) -> int:
+    key = parser.normalize(query)
+    by_key = {parser.normalize(name): pid for pid, name in names.items()}
+    if key in by_key:
+        return by_key[key]
+    partial = [k for k in by_key if key and (k.startswith(key) or key in k.split())]
+    if len(partial) == 1:
+        return by_key[partial[0]]
+    close = partial or get_close_matches(key, list(by_key), n=MAX_SUGGESTIONS, cutoff=0.6)
+    hint = (f" Did you mean: {', '.join(sorted(close)[:MAX_SUGGESTIONS])}?" if close
+            else " Call group_summary to see the roster.")
+    raise ToolError(f"No player named “{query}” in this group.{hint}")
+
+
+def _rate(value: float | None) -> float | None:
+    return None if value is None else round(value, 3)
+
+
+def _period_out(period: schemas.Period) -> dict[str, Any]:
+    return {"day_type": period.day_type, "date_from": period.date_from,
+            "date_to": period.date_to}
+
+
+def _player_line(row: schemas.PlayerRow, group: models.Group) -> dict[str, Any]:
+    line: dict[str, Any] = {
+        "rank": row.rank,
+        "name": row.name,
+        "matchdays": row.matchdays,
+        "matches": row.matches,
+        "wins": row.wins,
+        "draws": row.draws,
+        "losses": row.losses,
+        "points": row.points,
+        "win_rate": _rate(row.win_rate),
+        "recent_win_rate": _rate(row.recent_win_rate),
+        "presence": _rate(row.presence),
+        "qualified": row.qualified,
+        "titles": row.titles,
+        "mvp_count": row.mvp_count,
+    }
+    if group.track_scorers:
+        line["goals"] = row.goals
+        line["goals_per_match"] = _rate(row.goals_per_match)
+        line["own_goals"] = row.own_goals
+    if group.track_assists:
+        line["assists"] = row.assists
+    return line
+
+
+def group_summary(db: DBSession, group: models.Group) -> dict[str, Any]:
+    matchdays = player_stats.active_matchdays(db, group.id)
+    single = sum(1 for matchday in matchdays if player_stats.is_single_game(matchday))
+    roster = db.exec(
+        select(models.Player.name)
+        .where(models.Player.group_id == group.id, models.Player.active == True)  # noqa: E712
+        .order_by(models.Player.name)
+    ).all()
+    return {
+        "name": group.name,
+        "slug": group.slug,
+        "description": group.description,
+        "tracks_scorers": group.track_scorers,
+        "tracks_assists": group.track_assists,
+        "points": {"win": group.win_points, "draw": group.draw_points,
+                   "loss": group.loss_points},
+        "rotation_matchdays": len(matchdays) - single,
+        "single_game_matchdays": single,
+        "first_date": matchdays[0].date if matchdays else None,
+        "last_date": matchdays[-1].date if matchdays else None,
+        "players": list(roster),
+    }
+
+
+def ranking(db: DBSession, group: models.Group, period: schemas.Period,
+            limit: int) -> dict[str, Any]:
+    stats = player_stats.compute_stats(db, group, period)
+    positions = players.positions_by_player(db, [row.player_id for row in stats.ranking])
+    return {
+        **_period_out(period),
+        "matchdays": stats.total_matchdays,
+        "matches": stats.total_matches,
+        "first_date": stats.first_date,
+        "last_date": stats.last_date,
+        "min_matchdays_to_qualify": stats.min_matchdays,
+        "players_total": len(stats.ranking),
+        "players": [
+            {**_player_line(row, group), "positions": positions.get(row.player_id, [])}
+            for row in stats.ranking[:limit]
+        ],
+    }
+
+
+def _pair_line(row: schemas.PairRow) -> dict[str, Any]:
+    return {
+        "name": row.name,
+        "days": row.days,
+        "win_rate": _rate(row.win_rate),
+        "days_without": row.days_without,
+        "win_rate_without": _rate(row.win_rate_without),
+        "delta": _rate(row.delta),
+    }
+
+
+def _ends(rows: list[schemas.PairRow]) -> dict[str, Any]:
+    return {
+        "total": len(rows),
+        "best": [_pair_line(row) for row in rows[:PAIR_ENDS]],
+        "worst": [_pair_line(row) for row in reversed(rows[PAIR_ENDS:][-PAIR_ENDS:])],
+    }
+
+
+def player(db: DBSession, group: models.Group, name: str, period: schemas.Period,
+           min_days: int) -> dict[str, Any]:
+    player_id = resolve_player(player_stats.player_names(db, group.id), name)
+    detail = player_stats.compute_player_detail(db, group, player_id, min_days, period)
+    summary = detail.summary
+    return {
+        **_period_out(period),
+        "age": detail.age,
+        "positions": detail.positions,
+        **_player_line(summary, group),
+        "title_streak": summary.title_streak,
+        "best_title_streak": summary.best_title_streak,
+        "presence_streak": summary.presence_streak,
+        "absent_matchdays": summary.absent_matchdays,
+        "recent_days": [
+            {
+                "date": day.date,
+                "team": day.team_name,
+                "position": day.position,
+                "teams": day.teams,
+                "wins": day.wins,
+                "draws": day.draws,
+                "losses": day.losses,
+                **({"goals": day.goals} if group.track_scorers else {}),
+                **({"assists": day.assists} if group.track_assists else {}),
+                "champion": day.champion,
+                "mvp": day.mvp,
+            }
+            for day in detail.history[:PLAYER_HISTORY_DAYS]
+        ],
+        "min_days": detail.min_days,
+        "partners": _ends(detail.partners),
+        "opponents": _ends(detail.opponents),
+    }
+
+
+def pair_board(db: DBSession, group: models.Group, period: schemas.Period, min_days: int,
+               limit: int) -> dict[str, Any]:
+    board = pairs.compute_pair_leaderboard(db, group, min_days, limit, period)
+
+    def line(row: schemas.PairLeaderRow) -> dict[str, Any]:
+        return {
+            "players": [row.player_a, row.player_b],
+            "days": row.days,
+            "win_rate": _rate(row.win_rate),
+            "expected": _rate(row.expected),
+            "delta": _rate(row.delta),
+        }
+
+    out: dict[str, Any] = {
+        **_period_out(period),
+        "min_days": board.min_days,
+        "best_together": [line(row) for row in board.together],
+        "worst_together": [line(row) for row in board.apart],
+    }
+    if group.track_assists:
+        out["assist_links"] = [
+            {"from": link.assist_name, "to": link.scorer_name, "goals": link.goals}
+            for link in board.assists
+        ]
+    return out
+
+
+def rivalries(db: DBSession, group: models.Group, period: schemas.Period, min_days: int,
+              limit: int) -> dict[str, Any]:
+    board = pairs.compute_rivalries(db, group, min_days, limit, period)
+
+    def lines(rows: list[schemas.RivalryRow]) -> list[dict[str, Any]]:
+        return [
+            {
+                "leader": row.leader,
+                "trailer": row.trailer,
+                "days": row.days,
+                "matches": row.matches,
+                "wins": row.wins,
+                "draws": row.draws,
+                "losses": row.losses,
+                "win_rate": _rate(row.win_rate),
+            }
+            for row in rows
+        ]
+
+    return {
+        **_period_out(period),
+        "min_days": board.min_days,
+        "lopsided": lines(board.lopsided),
+        "most_played": lines(board.classics),
+        "balanced": lines(board.balanced),
+    }
+
+
+def combo(db: DBSession, group: models.Group, together: list[str], against: list[str],
+          period: schemas.Period) -> dict[str, Any]:
+    names = player_stats.player_names(db, group.id)
+    together_ids = [resolve_player(names, name) for name in together]
+    against_ids = [resolve_player(names, name) for name in against]
+    result = pairs.compute_combo(db, group, schemas.ComboIn(
+        together=together_ids, against=against_ids, date_from=period.date_from,
+        date_to=period.date_to, day_type=period.day_type,
+    ))
+    sides = {pid: "together" for pid in together_ids} | {pid: "against" for pid in against_ids}
+    return {
+        **_period_out(period),
+        "days": result.days,
+        "matches": result.matches,
+        "wins": result.wins,
+        "draws": result.draws,
+        "losses": result.losses,
+        "goals_for": result.goals_for,
+        "goals_against": result.goals_against,
+        "win_rate": _rate(result.win_rate),
+        "latest_dates": result.dates[-COMBO_DATES:],
+        "players": [
+            {
+                "name": row.name,
+                "side": sides[row.player_id],
+                "matches": row.matches,
+                "win_rate": _rate(row.win_rate),
+                **({"goals": row.goals} if group.track_scorers else {}),
+                **({"assists": row.assists} if group.track_assists else {}),
+            }
+            for row in result.players
+        ],
+    }
+
+
+def _day_out(day: schemas.MatchdayOut, group: models.Group) -> dict[str, Any]:
+    champion = next((row.name for row in day.standings if row.team_id == day.champion_team_id),
+                    None)
+    out: dict[str, Any] = {
+        "date": day.date,
+        "venue": day.venue_name,
+        "day_type": "single" if day.single_game else "rotation",
+        "champion": champion,
+        "mvp": day.mvp_name,
+        "teams": [
+            {
+                "name": row.name,
+                "players": [member.name for member in row.members],
+                "played": row.played,
+                "wins": row.wins,
+                "draws": row.draws,
+                "losses": row.losses,
+                "goals_for": row.goals_for,
+                "goals_against": row.goals_against,
+                "points": row.points,
+                "win_rate": _rate(row.win_rate),
+            }
+            for row in day.standings
+        ],
+        "matches": [
+            {
+                "home": match.home_team_name,
+                "home_score": match.home_score,
+                "away_score": match.away_score,
+                "away": match.away_team_name,
+                **({"goals": [
+                    {
+                        "player": goal.player_name,
+                        **({"assist": goal.assist_name} if goal.assist_name else {}),
+                        **({"own_goal": True} if goal.own_goal else {}),
+                    }
+                    for goal in match.goals
+                ]} if group.track_scorers else {}),
+            }
+            for match in day.matches
+        ],
+    }
+    if day.notes:
+        out["notes"] = day.notes
+    if group.track_scorers:
+        out["scorers_incomplete"] = day.goal_mismatch
+    return out
+
+
+def recent_days(db: DBSession, group: models.Group, date_from: date | None,
+                date_to: date | None, limit: int) -> dict[str, Any]:
+    matchdays = player_stats.active_matchdays(db, group.id)
+    roster = matchday_view.roster(db, group, matchdays)
+    venues = matchday_view.venue_names(db, group.id)
+    in_range = [
+        matchday for matchday in matchdays
+        if (date_from is None or matchday.date >= date_from)
+        and (date_to is None or matchday.date <= date_to)
+    ]
+    newest = sorted(in_range, key=lambda m: (m.date, m.id), reverse=True)[:limit]
+    return {
+        "matchdays_in_range": len(in_range),
+        "days": [
+            _day_out(matchday_view.serialize_matchday(db, matchday, group, roster, venues), group)
+            for matchday in newest
+        ],
+    }

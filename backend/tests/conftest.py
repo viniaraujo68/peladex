@@ -1,4 +1,5 @@
 import itertools
+import json
 import os
 import sys
 import tempfile
@@ -143,6 +144,47 @@ def rate_limits():
     yield ratelimit.limiter
     ratelimit.limiter.enabled = False
     ratelimit.reset()
+
+
+class McpClient:
+    HEADERS = {"Accept": "application/json, text/event-stream",
+               "Content-Type": "application/json"}
+
+    def __init__(self, client: TestClient, path: str, headers: dict[str, str] | None = None):
+        self.client = client
+        self.path = path
+        self.headers = {**self.HEADERS, **(headers or {})}
+
+    def request(self, method: str, params: dict | None = None):
+        body = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}}
+        return self.client.post(self.path, json=body, headers=self.headers)
+
+    def call(self, tool: str, /, **arguments) -> tuple[bool, str]:
+        r = self.request("tools/call", {"name": tool, "arguments": arguments})
+        assert r.status_code == 200, r.text
+        result = r.json()["result"]
+        return bool(result.get("isError")), result["content"][0]["text"]
+
+    def ok(self, tool: str, /, **arguments) -> dict:
+        failed, text = self.call(tool, **arguments)
+        assert not failed, text
+        return json.loads(text)
+
+    def error(self, tool: str, /, **arguments) -> str:
+        failed, text = self.call(tool, **arguments)
+        assert failed, text
+        return text
+
+
+@pytest.fixture(scope="session")
+def running_app():
+    with TestClient(app) as client:
+        yield client
+
+
+@pytest.fixture
+def mcp_public(running_app) -> McpClient:
+    return McpClient(running_app, "/mcp/public")
 
 
 PELADA_TEXT = """2026-09-16

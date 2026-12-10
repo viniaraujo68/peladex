@@ -1,5 +1,8 @@
 from fastapi import Request, status
 from fastapi.responses import JSONResponse
+from limits import parse
+from limits.storage import MemoryStorage
+from limits.strategies import MovingWindowRateLimiter
 from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
@@ -13,6 +16,13 @@ limiter = Limiter(
     key_style="endpoint",
 )
 
+_keyed_storage = MemoryStorage()
+_keyed = MovingWindowRateLimiter(_keyed_storage)
+
+
+def allow(limit: str, *key: str) -> bool:
+    return not limiter.enabled or _keyed.hit(parse(limit), *key)
+
 
 async def rate_limit_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
     return JSONResponse(
@@ -24,3 +34,4 @@ async def rate_limit_handler(request: Request, exc: RateLimitExceeded) -> JSONRe
 
 def reset() -> None:
     limiter.reset()
+    _keyed_storage.reset()

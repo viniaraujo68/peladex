@@ -254,6 +254,38 @@ mesmo**, não com a média do grupo:
 A diferença importa: comparar "com o fulano" contra a média do grupo mistura o efeito do
 parceiro com a fase do próprio jogador. Comparar com os dias sem ele controla isso.
 
+## Servidor MCP
+
+Um assistente (Claude, ChatGPT) pode consultar a pelada por [MCP](https://modelcontextprotocol.io).
+O servidor mora no próprio backend, em `https://<domínio>/mcp/public`: **sem conta e só de
+leitura**. No claude.ai, é adicionar um connector com essa URL.
+
+Ele não abre nada que o link já não abra. Cada tool recebe a pelada como argumento — o link
+(`https://…/g/<slug>`, com o `?t=…` se for privada) ou o slug — e não existe busca nem lista
+de peladas. Jogadores vão **por nome**; um nome que não fecha com ninguém volta com as opções.
+
+| Tool | O que devolve |
+|---|---|
+| `group_summary` | o que a pelada anota, a pontuação, quantos dias de cada tipo e o elenco |
+| `ranking` | o ranking do período, com as posições preferidas de cada jogador |
+| `player` | os números de um jogador, os últimos dias e com quem e contra quem ele rende |
+| `pairs` | as duplas que mais e menos rendem juntas, e quem passa pra quem |
+| `rivalries` | os confrontos mais desiguais, mais jogados e mais equilibrados |
+| `combo` | a campanha de um conjunto de jogadores no mesmo time, opcionalmente contra outro |
+| `recent_days` | os últimos dias, com times, jogos e artilheiros |
+
+Mais o prompt `team_of_period`, que pede ao assistente o time do período montado por posição.
+
+As respostas são pequenas de propósito: cada tool devolve só o que a pergunta pede, nunca o
+histórico inteiro. As regras para ler os números (rodízio e jogo único não se misturam, o corte
+de `min_days` nas duplas, o placar como fonte da verdade) vão nas instruções do servidor, para
+o assistente não anunciar um "100% juntos" tirado de um dia só.
+
+O limite de uso **não é por IP**: as chamadas de um connector saem todas da nuvem do
+assistente. Cada pelada tem o seu limite (`PELADEX_RATE_LIMIT_MCP_PUBLIC_GROUP`, 60 por
+minuto) e existe um teto para o servidor inteiro (`PELADEX_RATE_LIMIT_MCP_PUBLIC_TOTAL`, 300
+por minuto).
+
 ## Migrations (Alembic)
 
 O schema vem **só do Alembic** — não existe `create_all`. No startup o app roda
@@ -354,6 +386,7 @@ mexa no schema.
 | `PELADEX_SESSION_TTL_DAYS` | `30` | Validade da sessão |
 | `PELADEX_ALLOW_REGISTRATION` | `true` | `false` fecha o `/register` sem afetar quem já tem conta |
 | `PELADEX_RATE_LIMIT_*` | ver `.env.example` | Limites por IP de login, registro, páginas públicas, fotos públicas e importação de texto |
+| `PELADEX_RATE_LIMIT_MCP_*` | ver `.env.example` | Limites do servidor MCP, por pelada e no total |
 
 ### Variáveis de ambiente (frontend)
 

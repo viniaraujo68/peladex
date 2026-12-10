@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     rate_limit_public: str = "30/minute"
     rate_limit_photo: str = "300/minute"
     rate_limit_import: str = "20/minute"
+    rate_limit_mcp_public_group: str = "60/minute"
+    rate_limit_mcp_public_total: str = "300/minute"
 
 
 settings = Settings()
