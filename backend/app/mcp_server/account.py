@@ -61,11 +61,19 @@ def current_user_id() -> int:
 
 def _owned(db: DBSession, user_id: int, ref: str) -> models.Group | None:
     parsed = reads.parse_group_ref(ref)
-    slug = parsed[0] if parsed else None
+    written_as_slug = ref.strip().islower() or "/" in ref or "?" in ref
+    slug = parsed[0] if parsed and written_as_slug else None
     name = parser.normalize(ref)
     groups = db.exec(select(models.Group).where(models.Group.owner_id == user_id)).all()
-    return next((group for group in groups
-                 if group.slug == slug or parser.normalize(group.name) == name), None)
+    by_slug = next((group for group in groups if group.slug == slug), None)
+    if by_slug:
+        return by_slug
+    named = [group for group in groups if parser.normalize(group.name) == name]
+    if len(named) > 1:
+        slugs = ", ".join(sorted(group.slug for group in named))
+        raise ToolError(f"This account has more than one group named “{ref}”. "
+                        f"Pass the slug instead: {slugs}.")
+    return named[0] if named else None
 
 
 def open_group(db: DBSession, ref: str) -> models.Group:
@@ -177,7 +185,7 @@ def commit_day(db: DBSession, group: models.Group, text: str,
 def set_player_positions(db: DBSession, group: models.Group, name: str,
                          positions: list[str]) -> dict[str, Any]:
     names = player_stats.player_names(db, group.id)
-    player_id = reads.resolve_player(names, name)
+    player_id = reads.resolve_player(names, name, exact=True)
     known = [position.code for position in players.positions(db)]
     if len(set(positions)) != len(positions) or any(code not in known for code in positions):
         raise ToolError(f"Positions must not repeat and must be among: {', '.join(known)}.")
@@ -191,13 +199,13 @@ def register_account_tools(server: MCPServer) -> None:
         description="A group this account owns: its name or slug, as listed by my_groups.")]
     TextArg = Annotated[str, Field(max_length=200_000, description="The day's notes.")]
 
-    @server.tool(name="my_groups", annotations=READ_ONLY, description=(
+    @server.tool(name="my_groups", structured_output=False, annotations=READ_ONLY, description=(
         "The groups this account owns, with how many matchdays and players each has."))
     def my_groups_tool() -> str:
         with DBSession(engine) as db:
             return dumps(my_groups(db, current_user_id()))
 
-    @server.tool(name="preview_day", annotations=READ_ONLY, description=(
+    @server.tool(name="preview_day", structured_output=False, annotations=READ_ONLY, description=(
         "Check a day's notes without saving anything. Returns the days as they were "
         "understood, each day's table, the players that would be created and every error or "
         "warning with its line. Errors block saving; warnings do not. Call it before "
@@ -207,7 +215,7 @@ def register_account_tools(server: MCPServer) -> None:
         with DBSession(engine) as db:
             return dumps(preview_day(db, open_owned_group(db, group), text))
 
-    @server.tool(name="commit_day", annotations=WRITE, description=(
+    @server.tool(name="commit_day", structured_output=False, annotations=WRITE, description=(
         "Save the days of a text already checked with preview_day. Call it only after the "
         "user has seen the preview and confirmed. It refuses a text with errors, a date that "
         "already has a day, and players that do not exist yet unless create_missing_players "
@@ -220,7 +228,7 @@ def register_account_tools(server: MCPServer) -> None:
             return dumps(commit_day(db, open_owned_group(db, group), text,
                                     create_missing_players))
 
-    @server.tool(name="set_player_positions", annotations=ToolAnnotations(
+    @server.tool(name="set_player_positions", structured_output=False, annotations=ToolAnnotations(
         read_only_hint=False, destructive_hint=True, idempotent_hint=True,
         open_world_hint=False,
     ), description=(
@@ -230,7 +238,7 @@ def register_account_tools(server: MCPServer) -> None:
         "forward, right_winger."))
     def set_player_positions_tool(
             group: GroupArg,
-            name: Annotated[str, Field(description="Player name or nickname.")],
+            name: Annotated[str, Field(description="The player's full name, as in the roster.")],
             positions: Annotated[list[str], Field(
                 max_length=schemas.MAX_PLAYER_POSITIONS)]) -> str:
         with DBSession(engine) as db:

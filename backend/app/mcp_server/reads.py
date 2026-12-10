@@ -84,13 +84,13 @@ def _has_rotation_day(db: DBSession, group_id: int, date_from: date | None,
     return rotation is not None
 
 
-def resolve_player(names: dict[int, str], query: str) -> int:
+def resolve_player(names: dict[int, str], query: str, exact: bool = False) -> int:
     key = parser.normalize(query)
     by_key = {parser.normalize(name): pid for pid, name in names.items()}
     if key in by_key:
         return by_key[key]
     partial = [k for k in by_key if key and (k.startswith(key) or key in k.split())]
-    if len(partial) == 1:
+    if len(partial) == 1 and not exact:
         return by_key[partial[0]]
     close = partial or get_close_matches(key, list(by_key), n=MAX_SUGGESTIONS, cutoff=0.6)
     suggested = sorted(names[by_key[k]] for k in close)[:MAX_SUGGESTIONS]

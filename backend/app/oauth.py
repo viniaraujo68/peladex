@@ -28,7 +28,7 @@ from mcp.server.transport_security import (
     RequestBodyLimitMiddleware,
 )
 from mcp.shared.auth import OAuthClientInformationFull, OAuthMetadata, OAuthToken
-from sqlalchemy import delete
+from sqlalchemy import delete, or_, update
 from sqlmodel import Session as DBSession
 from sqlmodel import select
 from starlette.middleware.cors import CORSMiddleware
@@ -47,6 +47,7 @@ CODE_TTL = timedelta(minutes=5)
 ACCESS_TTL = timedelta(hours=1)
 REFRESH_TTL = timedelta(days=30)
 UNUSED_CLIENT_TTL = timedelta(days=30)
+REUSE_GRACE = timedelta(minutes=1)
 LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
 CONSENT_PATH = "/oauth/consent"
 MCP_PATH = "/mcp"
@@ -57,6 +58,7 @@ REGISTER_PATH = f"{MCP_PATH}/register"
 REVOKE_PATH = f"{MCP_PATH}/revoke"
 ACCESS = "access"
 REFRESH = "refresh"
+ROTATED = "rotated"
 
 
 def issuer_url() -> str:
@@ -103,7 +105,7 @@ def register_client(db: DBSession, info: OAuthClientInformationFull) -> None:
     pending = select(models.OAuthAuthorization.client_id)
     db.execute(
         delete(models.OAuthClient)
-        .where(models.OAuthClient.created_at < models.utcnow() - UNUSED_CLIENT_TTL,
+        .where(models.OAuthClient.last_used_at < models.utcnow() - UNUSED_CLIENT_TTL,
                models.OAuthClient.client_id.not_in(granted),
                models.OAuthClient.client_id.not_in(pending)),
         execution_options={"synchronize_session": False},
@@ -117,6 +119,9 @@ def authorize(db: DBSession, client: OAuthClientInformationFull,
         raise AuthorizeError("invalid_target", "Unknown resource")
     if not redirect_allowed(str(params.redirect_uri)):
         raise AuthorizeError("invalid_request", "Redirect URI not allowed")
+    if not ratelimit.allow(settings.rate_limit_oauth_authorize, "oauth-authorize",
+                           client.client_id):
+        raise AuthorizeError("temporarily_unavailable", "Too many requests, try later")
     db.execute(
         delete(models.OAuthAuthorization)
         .where(models.OAuthAuthorization.expires_at < models.utcnow()),
@@ -199,11 +204,23 @@ def _delete_grants(db: DBSession, *where: Any) -> None:
     db.execute(delete(models.OAuthGrant).where(*where), execution_options=opts)
 
 
+def _live_grants():
+    return select(models.OAuthToken.grant_id).where(
+        models.OAuthToken.kind == REFRESH, models.OAuthToken.expires_at >= models.utcnow())
+
+
 def _issue(db: DBSession, grant: models.OAuthGrant) -> OAuthToken:
-    db.execute(delete(models.OAuthToken).where(models.OAuthToken.grant_id == grant.id),
-               execution_options={"synchronize_session": False})
-    access, refresh = new_token(), new_token()
     now = models.utcnow()
+    opts = {"synchronize_session": False}
+    mine = models.OAuthToken.grant_id == grant.id
+    db.execute(delete(models.OAuthToken).where(
+        mine, or_(models.OAuthToken.kind == ACCESS, models.OAuthToken.expires_at < now)),
+        execution_options=opts)
+    db.execute(update(models.OAuthToken).where(mine, models.OAuthToken.kind == REFRESH)
+               .values(kind=ROTATED, rotated_at=now), execution_options=opts)
+    db.execute(update(models.OAuthClient).where(models.OAuthClient.client_id == grant.client_id)
+               .values(last_used_at=now), execution_options=opts)
+    access, refresh = new_token(), new_token()
     db.add(models.OAuthToken(token_hash=hash_token(access), grant_id=grant.id, kind=ACCESS,
                              expires_at=now + ACCESS_TTL))
     db.add(models.OAuthToken(token_hash=hash_token(refresh), grant_id=grant.id, kind=REFRESH,
@@ -222,7 +239,8 @@ def exchange_authorization_code(db: DBSession, client: OAuthClientInformationFul
         raise TokenError("invalid_grant", "authorization code does not exist")
     db.delete(row)
     _delete_grants(db, models.OAuthGrant.user_id == row.user_id,
-                   models.OAuthGrant.client_id == client.client_id)
+                   or_(models.OAuthGrant.client_id == client.client_id,
+                       models.OAuthGrant.id.not_in(_live_grants())))
     grant = models.OAuthGrant(user_id=row.user_id, client_id=client.client_id,
                               scopes=" ".join(code.scopes))
     db.add(grant)
@@ -240,6 +258,9 @@ def _token_grant(db: DBSession, token: str,
 
 def load_refresh_token(db: DBSession, client: OAuthClientInformationFull,
                        token: str) -> RefreshToken | None:
+    reused = _token_grant(db, token, ROTATED)
+    if reused and models.utcnow() - reused[0].rotated_at > REUSE_GRACE:
+        _delete_grants(db, models.OAuthGrant.id == reused[1].id)
     found = _token_grant(db, token, REFRESH)
     if not found or found[1].client_id != client.client_id:
         return None
@@ -276,7 +297,8 @@ def revoke_token(db: DBSession, token: AccessToken | RefreshToken) -> None:
 def list_grants(db: DBSession, user_id: int) -> list[schemas.OAuthGrantOut]:
     grants = db.exec(
         select(models.OAuthGrant)
-        .where(models.OAuthGrant.user_id == user_id)
+        .where(models.OAuthGrant.user_id == user_id,
+               models.OAuthGrant.id.in_(_live_grants()))
         .order_by(models.OAuthGrant.created_at.desc())
     ).all()
     return [
@@ -286,11 +308,22 @@ def list_grants(db: DBSession, user_id: int) -> list[schemas.OAuthGrantOut]:
     ]
 
 
+def _delete_approved(db: DBSession, *where: Any) -> None:
+    db.execute(delete(models.OAuthAuthorization).where(*where),
+               execution_options={"synchronize_session": False})
+
+
 def revoke_grant(db: DBSession, user_id: int, grant_id: int) -> None:
-    _delete_grants(db, models.OAuthGrant.id == grant_id, models.OAuthGrant.user_id == user_id)
+    grant = db.get(models.OAuthGrant, grant_id)
+    if not grant or grant.user_id != user_id:
+        return
+    _delete_approved(db, models.OAuthAuthorization.user_id == user_id,
+                     models.OAuthAuthorization.client_id == grant.client_id)
+    _delete_grants(db, models.OAuthGrant.id == grant_id)
 
 
 def revoke_user_grants(db: DBSession, user_id: int) -> None:
+    _delete_approved(db, models.OAuthAuthorization.user_id == user_id)
     _delete_grants(db, models.OAuthGrant.user_id == user_id)
 
 

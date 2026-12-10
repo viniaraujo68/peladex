@@ -6,7 +6,7 @@
 	import { get, post, errorMessage } from '$lib/http.js';
 	import { t } from '$lib/i18n.svelte.js';
 
-	const requestId = $derived(page.params.request);
+	const requestId = $derived(/** @type {string} */ (page.params.request));
 
 	let consent = $state(
 		/** @type {{ client_name: string, redirect_host: string }|null} */ (null)
@@ -14,16 +14,20 @@
 	let busy = $state(false);
 	let error = $state('');
 
-	$effect(() => {
-		if (!auth.ready) return;
-		if (!auth.user) {
-			goto(loginUrl(page.url));
-			return;
+	async function load() {
+		try {
+			consent = await get(`/oauth/requests/${requestId}`);
+		} catch (e) {
+			error = errorMessage(e);
 		}
-		get(`/oauth/requests/${requestId}`).then(
-			(found) => (consent = found),
-			(e) => (error = errorMessage(e))
-		);
+	}
+
+	$effect(() => {
+		if (auth.ready && !auth.user) goto(loginUrl(page.url));
+	});
+
+	$effect(() => {
+		if (requestId && auth.user) load();
 	});
 
 	/** @param {'approve'|'deny'} decision */
@@ -35,7 +39,6 @@
 			window.location.assign(redirect_to);
 		} catch (e) {
 			error = errorMessage(e);
-			consent = null;
 			busy = false;
 		}
 	}
@@ -46,7 +49,8 @@
 <div class="card mx-auto mt-[6vh] flex max-w-[440px] flex-col gap-4 bg-base-100 p-6">
 	{#if error}
 		<div class="alert alert-soft alert-error">{error}</div>
-	{:else if consent && auth.user}
+	{/if}
+	{#if consent && auth.user}
 		<div>
 			<h1 class="text-xl font-semibold tracking-tight">
 				{t('oauth.title', { client: consent.client_name })}

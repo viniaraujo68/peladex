@@ -1,5 +1,8 @@
+from datetime import timedelta
+
 import pytest
 
+from app import oauth
 from tests.conftest import CLAUDE_CALLBACK, PASSWORD, PELADA_TEXT, OAuthFlow, mcp_as
 
 NEXT_DAY_TEXT = "2026-09-23\nBRANCO: tico, bento\nAZUL: tuca, novato\nBRANCO 1x0 AZUL: tico\n"
@@ -70,14 +73,34 @@ def test_a_code_is_single_use_and_bound_to_its_verifier(api, oauth_flow):
 
 def test_refreshing_rotates_both_tokens(running_app, api, oauth_flow):
     first = oauth_flow.tokens(api)
-    second = oauth_flow.exchange(grant_type="refresh_token",
-                                 refresh_token=first["refresh_token"])
+    second = oauth_flow.refresh(first)
     assert second.status_code == 200
     assert mcp_as(running_app, second.json()["access_token"]).ok("my_groups") == {"groups": []}
     assert mcp_as(running_app, first["access_token"]).request("tools/list").status_code == 401
-    reused = oauth_flow.exchange(grant_type="refresh_token",
-                                 refresh_token=first["refresh_token"])
-    assert reused.status_code == 400
+
+    assert oauth_flow.refresh(first).status_code == 400
+    assert oauth_flow.refresh(second.json()).status_code == 200
+
+
+def test_a_refresh_token_replayed_after_the_grace_period_ends_the_connection(
+        running_app, api, oauth_flow, monkeypatch):
+    monkeypatch.setattr(oauth, "REUSE_GRACE", timedelta(0))
+    first = oauth_flow.tokens(api)
+    second = oauth_flow.refresh(first).json()
+    assert oauth_flow.refresh(first).status_code == 400
+    assert mcp_as(running_app, second["access_token"]).request("tools/list").status_code == 401
+    assert oauth_flow.refresh(second).status_code == 400
+    assert api.get("/api/oauth/grants").json() == []
+
+
+def test_changing_the_password_kills_a_code_approved_but_not_yet_exchanged(api, oauth_flow):
+    code = oauth_flow.code(api)
+    body = {"current_password": PASSWORD, "new_password": "outra-senha"}
+    assert api.post("/api/auth/change-password", json=body).status_code == 204
+    exchanged = oauth_flow.exchange(grant_type="authorization_code", code=code,
+                                    redirect_uri=oauth_flow.redirect_uri,
+                                    code_verifier=oauth_flow.verifier)
+    assert exchanged.status_code == 400
 
 
 @pytest.mark.parametrize("revoke", ["grant", "password", "logout_all"])
@@ -159,8 +182,19 @@ def test_positions_are_replaced_and_show_up_in_the_ranking(api, mcp_account):
                    positions=["goalkeeper"])
     assert "goalkeeper, left_back" in mcp_account.error(
         "set_player_positions", group=group["slug"], name="tico", positions=["striker"])
+    assert "tonho" in mcp_account.error(
+        "set_player_positions", group=group["slug"], name="ton", positions=["forward"])
     rows = mcp_account.ok("ranking", group=group["slug"], limit=50)["players"]
     assert next(row for row in rows if row["name"] == "tico")["positions"] == ["goalkeeper"]
+
+
+def test_a_name_shared_by_two_own_groups_asks_for_the_slug(api, mcp_account):
+    api.group(name="Quinta")
+    first = api.last_group["slug"]
+    api.group(name="quinta")
+    message = mcp_account.error("preview_day", group="Quinta", text=NEXT_DAY_TEXT)
+    assert first in message and api.last_group["slug"] in message
+    assert mcp_account.ok("group_summary", group=first)["slug"] == first
 
 
 @pytest.mark.ratelimit

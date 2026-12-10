@@ -14,6 +14,7 @@ def upgrade() -> None:
         sa.Column('client_id', sqlmodel.sql.sqltypes.AutoString(), nullable=False),
         sa.Column('info', sqlmodel.sql.sqltypes.AutoString(), nullable=False),
         sa.Column('created_at', sa.DateTime(), nullable=False),
+        sa.Column('last_used_at', sa.DateTime(), nullable=False),
         sa.PrimaryKeyConstraint('client_id'),
     )
     op.create_table(
@@ -50,6 +51,7 @@ def upgrade() -> None:
         sa.Column('grant_id', sa.Integer(), nullable=False),
         sa.Column('kind', sqlmodel.sql.sqltypes.AutoString(), nullable=False),
         sa.Column('expires_at', sa.DateTime(), nullable=False),
+        sa.Column('rotated_at', sa.DateTime(), nullable=True),
         sa.ForeignKeyConstraint(['grant_id'], ['oauth_grant.id'], ),
         sa.PrimaryKeyConstraint('token_hash'),
     )
