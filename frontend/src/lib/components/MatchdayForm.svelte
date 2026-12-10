@@ -261,7 +261,6 @@
 		teams = teams.map((team, index) => ({ ...team, playerIds: picked[index] ?? [] }));
 		picker = null;
 		activeTeam = 0;
-		openMatches = [];
 		editingGoal = null;
 	}
 
@@ -339,7 +338,7 @@
 	/** @param {number} home @param {number} away */
 	async function addMatch(home, away) {
 		matches = [...matches, { home, away, homeScore: 0, awayScore: 0, goals: [] }];
-		openMatches = [];
+		openMatches = [matches.length - 1];
 		editingGoal = null;
 		await tick();
 		document
@@ -349,7 +348,7 @@
 
 	/** @param {number} index */
 	function isOpen(index) {
-		return index === matches.length - 1 || openMatches.includes(index);
+		return openMatches.includes(index);
 	}
 
 	/** @param {number} index */
@@ -583,7 +582,7 @@
 		}));
 		picker = restorePicker(s.picker, new Set(rosterPlayers.map((p) => p.id)), teams.length);
 		activeTeam = 0;
-		openMatches = [];
+		openMatches = matches.length ? [matches.length - 1] : [];
 		editingGoal = null;
 	}
 
@@ -937,16 +936,14 @@
 					<div class="mtop">
 						<span class="mlabel">{t('day.matchNumber', { n: index + 1 })}</span>
 						<span class="flex items-center gap-1">
-							{#if index !== matches.length - 1}
-								<button
-									type="button"
-									class="btn btn-ghost btn-xs"
-									aria-expanded="true"
-									onclick={() => toggleMatch(index)}
-								>
-									{t('day.collapseMatch')}
-								</button>
-							{/if}
+							<button
+								type="button"
+								class="btn btn-ghost btn-xs"
+								aria-expanded="true"
+								onclick={() => toggleMatch(index)}
+							>
+								{t('day.collapseMatch')}
+							</button>
 							<button
 								type="button"
 								class="mx hit-44"
