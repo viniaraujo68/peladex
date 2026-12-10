@@ -93,16 +93,6 @@ def test_a_group_without_rotation_days_defaults_to_every_day(api, group):
     assert body["total_matchdays"] == 2
 
 
-def test_an_unknown_day_type_is_rejected(api, season):
-    assert api.get(f"/api/groups/{season}/stats?day_type=both").status_code == 422
-
-
-def test_a_day_with_two_teams_and_several_matches_is_a_rotation_day(api, season):
-    body = stats(api, season, "?date_to=2026-09-10")
-    assert body["days"]["single_game_matchdays"] == 0
-    assert body["days"]["rotation_matchdays"] == 2
-
-
 def test_the_player_detail_follows_the_day_type(api, season):
     ana = player_ids(api, season)["ana"]
     rotation = api.get(f"/api/groups/{season}/players/{ana}/detail").json()

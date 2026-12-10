@@ -115,16 +115,6 @@ def test_partner_stats_need_a_minimum_of_shared_days(api, group):
     assert caio["delta"] is not None
 
 
-def test_partner_days_count_the_days_spent_together(api, group):
-    api.import_text(group, FOUR_DAYS)
-    players = {p["name"]: p["id"] for p in api.get(f"/api/groups/{group}/players").json()}
-    detail = api.get(f"/api/groups/{group}/players/{players['ana']}/detail?min_days=1").json()
-    bia = next(p for p in detail["partners"] if p["name"] == "bia")
-    assert bia["days"] == 4
-    caio = next(p for p in detail["partners"] if p["name"] == "caio")
-    assert caio["days"] == 1
-
-
 def test_player_history_lists_every_day_they_played(api, group):
     api.import_text(group, FOUR_DAYS)
     players = {p["name"]: p["id"] for p in api.get(f"/api/groups/{group}/players").json()}

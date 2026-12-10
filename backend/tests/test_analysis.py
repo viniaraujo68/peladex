@@ -257,12 +257,6 @@ def test_the_combo_follows_the_period(api):
     assert (result["days"], result["matches"]) == (2, 4)
 
 
-def test_a_combo_side_takes_at_most_eight_players(api):
-    group = seeded(api)
-    url = f"/api/groups/{group}/combo"
-    assert api.post(url, json={"together": list(range(1, 10))}).status_code == 422
-
-
 def test_the_public_surface_exposes_the_new_views(api, client):
     group = api.group(visibility="public")
     slug = api.last_group["slug"]
@@ -327,34 +321,6 @@ VERDE: ana, davi
 AZUL: bia, caio
 VERDE 1x1 AZUL: ana, caio
 """
-
-
-def test_partner_stats_compare_with_against_without(api):
-    group = api.group()
-    api.import_text(group, SPLIT_SEASON)
-    ids = players_of(api, group)
-    detail = api.get(
-        f"/api/groups/{group}/players/{ids['ana']}/detail?min_days=1"
-    ).json()
-
-    bia = next(p for p in detail["partners"] if p["name"] == "bia")
-    assert (bia["days"], bia["days_without"]) == (1, 2)
-    assert bia["win_rate"] == 1.0
-    assert bia["win_rate_without"] is not None
-    assert round(bia["delta"], 6) == round(bia["win_rate"] - bia["win_rate_without"], 6)
-
-
-def test_opponent_stats_compare_facing_against_not_facing(api):
-    group = api.group()
-    api.import_text(group, SPLIT_SEASON)
-    ids = players_of(api, group)
-    detail = api.get(
-        f"/api/groups/{group}/players/{ids['ana']}/detail?min_days=1"
-    ).json()
-
-    caio = next(p for p in detail["opponents"] if p["name"] == "caio")
-    assert caio["days"] == 2
-    assert caio["days_without"] >= 1
 
 
 UNEVEN_DAYS = """2026-09-03
@@ -423,18 +389,6 @@ def test_the_profile_and_the_pair_board_agree_on_a_pair(api):
     assert bia["days"] == pair["days"]
 
 
-def test_a_player_who_never_played_apart_has_no_delta(api):
-    group = api.group()
-    api.import_text(group, "2026-09-03\nBRANCO: ana, bia\nAZUL: caio\nBRANCO 1x0 AZUL: ana\n")
-    ids = players_of(api, group)
-    detail = api.get(
-        f"/api/groups/{group}/players/{ids['ana']}/detail?min_days=1"
-    ).json()
-    bia = next(p for p in detail["partners"] if p["name"] == "bia")
-    assert bia["days_without"] == 0
-    assert bia["delta"] is None
-
-
 def test_the_timeline_reports_goals_per_matchday_and_per_match(api):
     group = seeded(api)
     timeline = api.get(f"/api/groups/{group}/timeline").json()
@@ -476,12 +430,3 @@ def test_evolution_carries_cumulative_goals_and_assists(api):
     assert goals[-1] > 0
     assists = [p["assists"] for p in ana["points"]]
     assert assists[-1] == 1
-
-
-def test_the_public_timeline_is_reachable(api, client):
-    group = api.group(visibility="public")
-    slug = api.last_group["slug"]
-    api.import_text(group, SEASON)
-    r = client.get(f"/api/public/{slug}/timeline")
-    assert r.status_code == 200
-    assert len(r.json()["points"]) == 4

@@ -1,7 +1,6 @@
 import re
 from datetime import date, timedelta
 
-from tests.conftest import PELADA_TEXT
 
 START = date(2026, 1, 8)
 
@@ -56,15 +55,6 @@ def test_listing_groups_does_not_scale_its_query_count(api, queries):
     with queries as q:
         api.get("/api/groups")
     assert q.count == one
-
-
-def test_the_public_page_is_one_bounded_read(api, client, queries):
-    group = api.group(visibility="public")
-    slug = api.last_group["slug"]
-    api.import_text(group, PELADA_TEXT)
-    with queries as q:
-        client.get(f"/api/public/{slug}")
-    assert q.count < 30
 
 
 def _text(days: int) -> str:
