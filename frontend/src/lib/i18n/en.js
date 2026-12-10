@@ -266,6 +266,8 @@ export default {
 	'ranking.titles': 'Titles',
 	'ranking.titleRate': '% on winner',
 	'ranking.mvp': 'MVPs',
+	'ranking.overallRank': 'Overall position: #{rank}',
+	'ranking.overallRankShort': '#{rank}',
 	'ranking.empty': 'No player with recorded matchdays.',
 	'sort.asc': 'Ascending',
 	'sort.desc': 'Descending',

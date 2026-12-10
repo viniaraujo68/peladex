@@ -266,6 +266,8 @@ export default {
 	'ranking.titles': 'Títulos',
 	'ranking.titleRate': '% no campeão',
 	'ranking.mvp': 'MVPs',
+	'ranking.overallRank': 'Posição geral: {rank}º',
+	'ranking.overallRankShort': '{rank}º',
 	'ranking.empty': 'Nenhum jogador com dias registrados.',
 	'sort.asc': 'Crescente',
 	'sort.desc': 'Decrescente',
