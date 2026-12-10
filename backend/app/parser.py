@@ -78,6 +78,7 @@ ISSUE_MESSAGES = {
     "self_assist": "\u201c{player}\u201d cannot assist their own goal.",
     "assist_other_team": "\u201c{assist}\u201d does not play on the same team as \u201c{player}\u201d, so the assist was ignored.",
     "missing_date": "This matchday has no date. Start the block with a date line.",
+    "duplicate_date": "{date} appears more than once in this text. Keep one block per date.",
     "no_teams": "No team was lined up on this day.",
     "notes_too_long": "The matchday notes are longer than {limit} characters.",
     "goal_count_mismatch": "{home} {home_score}x{away_score} {away}: {expected} goal(s) in the score, {scored} scorer(s) written.",
@@ -497,6 +498,9 @@ def parse(text: str, known_players: list[str] | None = None,
         finished = builder.finish()
         if finished.date is not None:
             year_hint = finished.date.year
+            if any(day.date == finished.date for day in result.matchdays):
+                builder.issue(finished.line, SEVERITY_ERROR, "duplicate_date",
+                              date=finished.date.isoformat())
         result.matchdays.append(finished)
         result.issues.extend(builder.issues)
         for name in builder.new_players:
