@@ -33,7 +33,7 @@ NOTES_FORMAT = """\
 Notes format, one thing per line:
 16/09/2026 @ Campo do Ze    <- the date opens a day; "@ venue" is optional
 BRANCO: tico, bento, duda   <- TEAM: its players
-BRANCO 2x1 AZUL: tico, tico (bento), lelo   <- a game, scorers after the colon
+BRANCO 2x1 AZUL: tico, tico (bento), lelo   <- a match, scorers after the colon
 MVP: tico
 ---                         <- separates one day from the next
 In the scorers, "tico (bento)" is a goal by tico assisted by bento, "tico (gc)" is an own goal \

@@ -13,18 +13,18 @@ from ..db import engine
 from . import reads
 
 INSTRUCTIONS = """\
-Peladex keeps the history of a pickup football group (a "pelada"): its matchdays, the teams \
-of each day, the games between them, the scorers and the day's MVP. Teams exist for one day \
-only, so every player number is the record of the teams that player was on.
+Peladex keeps the history of a casual football group: its matchdays (each one a "pelada"), \
+the teams of each day, the matches between them, the scorers and the day's MVP. Teams exist \
+for one day only, so every player number is the record of the teams that player was on.
 
 How to read the numbers:
 - win_rate goes from 0 to 1: points won over points possible. Report it as a percentage.
-- Rotation days (several short games) and single-game days (one long game) are never mixed \
+- Rotation days (several short matches) and single-game days (one long match) are never mixed \
 unless asked. day_type defaults to "rotation" when the period asked has rotation days. "all" \
-compares games of different sizes: say so whenever you use it.
+compares matches of different sizes: say so whenever you use it.
 - The score is the source of truth. Scorer and assist counts may be incomplete, and a group \
 may not track them at all: group_summary tells.
-- Pair and rivalry numbers add up the games of every day the two players shared. Pairs with \
+- Pair and rivalry numbers add up the matches of every day the two players shared. Pairs with \
 fewer than min_days days are left out on purpose, so never conclude anything from one or two days.
 - In the ranking, qualified=false marks players with too few days to be ranked: mention them apart.
 """
@@ -75,7 +75,7 @@ def register_reads(server: MCPServer, open_group: OpenGroup, group_doc: str) -> 
     @server.tool(structured_output=False, annotations=READ_ONLY, description=(
         "One player's record: totals, streaks, the latest days, and how the player's teams did "
         "with and against each other player. In partners, win_rate is with that partner and "
-        "win_rate_without is the player's other games; in opponents, win_rate is against that "
+        "win_rate_without is the player's other matches; in opponents, win_rate is against that "
         "opponent. delta is the difference, and best/worst are ordered by it."))
     def player(group: GroupArg,
                name: Annotated[str, Field(description="Player name or nickname.")],
@@ -114,7 +114,7 @@ def register_reads(server: MCPServer, open_group: OpenGroup, group_doc: str) -> 
             return dumps(reads.rivalries(db, found, period, min_days, limit))
 
     @server.tool(structured_output=False, annotations=READ_ONLY, description=(
-        "Record of the days a set of players was on the same team, optionally only the games "
+        "Record of the days a set of players was on the same team, optionally only the matches "
         "against another set that shared the opposing team. days says how many days back the "
         "numbers: few days mean noise."))
     def combo(group: GroupArg,
@@ -132,7 +132,7 @@ def register_reads(server: MCPServer, open_group: OpenGroup, group_doc: str) -> 
 
     @server.tool(structured_output=False, annotations=READ_ONLY, description=(
         "The latest matchdays, newest first: teams with their players and day table, every "
-        "game with its score and scorers, champion and MVP. scorers_incomplete marks a day "
+        "match with its score and scorers, champion and MVP. scorers_incomplete marks a day "
         "whose recorded scorers do not add up to the scores."))
     def recent_days(group: GroupArg, limit: Annotated[int, Field(ge=1, le=20)] = 5,
                     date_from: DateFromArg = None, date_to: DateToArg = None,
