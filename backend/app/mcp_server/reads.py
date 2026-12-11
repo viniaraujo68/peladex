@@ -36,7 +36,7 @@ def visible_group(db: DBSession, ref: str) -> models.Group:
     group = db.exec(select(models.Group).where(models.Group.slug == slug)).first()
     if not group:
         raise ToolError("Group not found. Check the link or the slug.")
-    if group.visibility != "public" and not (group.share_token and token == group.share_token):
+    if not group.readable_with(token):
         raise ToolError("This group is private. Pass its full share link, with the ?t=… part.")
     return group
 
