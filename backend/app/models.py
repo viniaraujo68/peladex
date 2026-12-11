@@ -49,6 +49,9 @@ class Group(SQLModel, table=True):
     )
     matchdays: list["Matchday"] = Relationship(back_populates="group")
 
+    def readable_with(self, token: str | None) -> bool:
+        return self.visibility == "public" or bool(self.share_token and token == self.share_token)
+
 
 class Player(SQLModel, table=True):
     __table_args__ = (UniqueConstraint("group_id", "name", name="uq_player_group_name"),)

@@ -15,8 +15,7 @@ def visible_group(db: DBSession, slug: str, token: str | None) -> models.Group:
     group = db.exec(select(models.Group).where(models.Group.slug == slug)).first()
     if not group:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Pelada não encontrada")
-    allowed = group.visibility == "public" or (group.share_token and token == group.share_token)
-    if not allowed:
+    if not group.readable_with(token):
         raise api_error(status.HTTP_403_FORBIDDEN, "group_private", "Esta pelada é privada")
     return group
 
