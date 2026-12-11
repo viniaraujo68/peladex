@@ -139,8 +139,8 @@
 						{matchday.venue_name}
 					</span>
 				{/if}
-				{#if matchday.single_game}
-					<span class="badge badge-soft badge-primary badge-sm">{t('day.singleGame')}</span>
+				{#if matchday.single_match}
+					<span class="badge badge-soft badge-primary badge-sm">{t('day.singleMatch')}</span>
 				{:else}
 					<span class="badge badge-soft badge-sm">
 						{t('day.matchCount', { count: matchday.matches.length })}

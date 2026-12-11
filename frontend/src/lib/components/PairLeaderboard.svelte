@@ -5,17 +5,17 @@
 	import { getTracking } from '$lib/tracking.svelte.js';
 	import BoardCard from './BoardCard.svelte';
 	import CompareButton from './CompareButton.svelte';
-	import MinDaysField from './MinDaysField.svelte';
+	import MinMatchdaysField from './MinMatchdaysField.svelte';
 
 	/**
 	 * @type {{
 	 *   board: import('$lib/types.js').PairLeaderboard,
-	 *   onMinDays: (value: number) => void,
+	 *   onMinMatchdays: (value: number) => void,
 	 *   playerHref: (playerId: number) => string,
 	 *   onCompare: (sides: { a: number[], b: number[] }) => void
 	 * }}
 	 */
-	let { board, onMinDays, playerHref, onCompare } = $props();
+	let { board, onMinMatchdays, playerHref, onCompare } = $props();
 
 	const tracking = getTracking();
 	const showAssists = $derived(tracking.trackScorers && tracking.trackAssists);
@@ -33,7 +33,7 @@
 
 	const empty = $derived.by(() => {
 		if (shown === 'assists') return board.assists.length ? null : t('stats.assistsEmpty');
-		return board[shown].length ? null : t('stats.pairsEmpty', { count: board.min_days });
+		return board[shown].length ? null : t('stats.pairsEmpty', { count: board.min_matchdays });
 	});
 </script>
 
@@ -49,7 +49,7 @@
 	{empty}
 >
 	{#snippet controls()}
-		{#if shown !== 'assists'}<MinDaysField value={board.min_days} onchange={onMinDays} />{/if}
+		{#if shown !== 'assists'}<MinMatchdaysField value={board.min_matchdays} onchange={onMinMatchdays} />{/if}
 	{/snippet}
 	{#if shown === 'assists'}
 		<thead>
@@ -109,7 +109,7 @@
 					<td class="early text-right tabular-nums {rateClass(row.delta)}">
 						{formatRateDelta(row.delta)}
 					</td>
-					<td class="text-right tabular-nums text-[var(--ink-muted)]">{row.days}</td>
+					<td class="text-right tabular-nums text-[var(--ink-muted)]">{row.matchdays}</td>
 					<td class="text-right tabular-nums">{formatRate(row.win_rate)}</td>
 					<td class="text-right tabular-nums text-[var(--ink-muted)]">{formatRate(row.expected)}</td>
 					<td class="late text-right tabular-nums {rateClass(row.delta)}">

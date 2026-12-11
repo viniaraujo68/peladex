@@ -1,5 +1,5 @@
 <script>
-	import { getDayTypeView } from '$lib/dayType.js';
+	import { getMatchdayTypeView } from '$lib/matchdayType.js';
 	import { SegmentedControl } from '@viniaraujo68/plinth/components';
 	import { onMount } from 'svelte';
 	import { getThemeContext } from '@viniaraujo68/plinth/theme';
@@ -21,7 +21,7 @@
 	 */
 	let { playerId, playerName, evolution, history } = $props();
 
-	const dayView = getDayTypeView();
+	const dayView = getMatchdayTypeView();
 
 	const theme = getThemeContext();
 

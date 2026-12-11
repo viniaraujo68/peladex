@@ -42,22 +42,22 @@ def test_a_player_is_found_by_part_of_the_name_and_ambiguity_lists_the_options(
     assert "paulo, paulo souza" in message
 
 
-def test_the_day_type_defaults_to_rotation_and_to_all_without_rotation_days(
+def test_the_matchday_type_defaults_to_winner_stays_on_and_to_all_without_such_matchdays(
         api, public_group, mcp_public):
     publish(api, public_group)
     assert api.import_text(public_group["id"], SINGLE_GAME_TEXT).status_code == 200
     mixed = mcp_public.ok("ranking", group=public_group["slug"])
-    assert (mixed["day_type"], mixed["matchdays"]) == ("rotation", 1)
+    assert (mixed["matchday_type"], mixed["matchdays"]) == ("winner_stays_on", 1)
 
     only_single = mcp_public.ok("ranking", group=public_group["slug"], date_from="2026-09-20")
-    assert (only_single["day_type"], only_single["matchdays"]) == ("all", 1)
+    assert (only_single["matchday_type"], only_single["matchdays"]) == ("all", 1)
 
 
 def test_scorers_stay_out_when_the_group_does_not_track_them(api, public_group, mcp_public):
     publish(api, public_group)
     api.patch(f"/api/groups/{public_group['id']}", json={"track_scorers": False})
     row = mcp_public.ok("ranking", group=public_group["slug"], limit=1)["players"][0]
-    day = mcp_public.ok("recent_days", group=public_group["slug"])["days"][0]
+    day = mcp_public.ok("recent_matchdays", group=public_group["slug"])["matchdays"][0]
     assert "goals" not in row
     assert all("goals" not in match for match in day["matches"])
 
@@ -66,7 +66,7 @@ def test_a_combo_resolves_names_on_both_sides(api, public_group, mcp_public):
     publish(api, public_group)
     combo = mcp_public.ok("combo", group=public_group["slug"], together=["tico", "bento"],
                           against=["lelo"])
-    assert (combo["days"], combo["matches"], combo["wins"], combo["draws"]) == (1, 3, 1, 2)
+    assert (combo["matchdays"], combo["matches"], combo["wins"], combo["draws"]) == (1, 3, 1, 2)
     assert {p["name"]: p["side"] for p in combo["players"]} == {
         "tico": "together", "bento": "together", "lelo": "against"}
     repeated = mcp_public.error("combo", group=public_group["slug"], together=["tico"],

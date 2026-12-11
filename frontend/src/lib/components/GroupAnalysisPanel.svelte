@@ -15,7 +15,7 @@
 	 *   comboAccess?: string,
 	 *   players: { id: number, name: string }[],
 	 *   period: import('$lib/period.js').Period,
-	 *   dayType: import('$lib/types.js').DayType|null,
+	 *   matchdayType: import('$lib/types.js').MatchdayType|null,
 	 *   playerHref: (playerId: number) => string
 	 * }}
 	 */
@@ -28,7 +28,7 @@
 		comboAccess,
 		players,
 		period,
-		dayType,
+		matchdayType,
 		playerHref
 	} = $props();
 </script>
@@ -44,7 +44,7 @@
 		ranking={stats.ranking}
 		{players}
 		{period}
-		{dayType}
+		{matchdayType}
 		{playerHref}
 	/>
 {:else if view.tab === 'stats'}

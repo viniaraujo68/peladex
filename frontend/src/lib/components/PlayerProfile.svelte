@@ -13,16 +13,16 @@
 	 * @type {{
 	 *   detail: import('$lib/types.js').PlayerDetail,
 	 *   evolution: import('$lib/types.js').Evolution,
-	 *   minDays: number,
-	 *   onMinDays: (value: number) => void,
+	 *   minMatchdays: number,
+	 *   onMinMatchdays: (value: number) => void,
 	 *   playerHref?: (playerId: number) => string
 	 * }}
 	 */
 	let {
 		detail,
 		evolution,
-		minDays,
-		onMinDays,
+		minMatchdays,
+		onMinMatchdays,
 		playerHref
 	} = $props();
 
@@ -176,8 +176,8 @@
 					rateLabel={t('player.rateTogether')}
 					rateWithoutLabel={t('player.rateWithout')}
 					peerLabel={t('player.teammate')}
-					{minDays}
-					{onMinDays}
+					{minMatchdays}
+					{onMinMatchdays}
 					{playerHref}
 				/>
 				<PairList
@@ -186,8 +186,8 @@
 					rateLabel={t('player.rateAgainst')}
 					rateWithoutLabel={t('player.rateAgainstWithout')}
 					peerLabel={t('player.opponent')}
-					{minDays}
-					{onMinDays}
+					{minMatchdays}
+					{onMinMatchdays}
 					{playerHref}
 				/>
 			</div>
@@ -221,9 +221,9 @@
 												<Icon name="star" class="size-3" />
 											</span>
 										{/if}
-										{#if row.single_game}
+										{#if row.single_match}
 											<span class="badge badge-soft badge-primary badge-xs">
-												{t('player.singleGameBadge')}
+												{t('player.singleMatchBadge')}
 											</span>
 										{/if}
 									</td>

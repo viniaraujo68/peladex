@@ -3,12 +3,12 @@
 	import { tick, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import {
-		DAY_TYPES,
-		SINGLE_GAME_UNITS,
-		dayTypeParam,
-		hasBothDayTypes,
+		MATCHDAY_TYPES,
+		SINGLE_MATCH_UNITS,
+		matchdayTypeParam,
+		hasBothMatchdayTypes,
 		visibleUnit
-	} from '$lib/dayType.js';
+	} from '$lib/matchdayType.js';
 	import { replaceParams } from '$lib/groupView.svelte.js';
 	import { FILTERS_HEIGHT } from '$lib/scroll.js';
 	import { t } from '$lib/i18n.svelte.js';
@@ -24,10 +24,10 @@
 
 	/**
 	 * @type {{
-	 *   days: import('$lib/types.js').Days,
+	 *   days: import('$lib/types.js').MatchdayTypes,
 	 *   mixedDays: boolean,
 	 *   narrow?: boolean,
-	 *   defaultDayType?: import('$lib/types.js').DayType,
+	 *   defaultMatchdayType?: import('$lib/types.js').MatchdayType,
 	 *   unit?: boolean,
 	 *   unitTitle?: string
 	 * }}
@@ -36,7 +36,7 @@
 		days,
 		mixedDays,
 		narrow = false,
-		defaultDayType,
+		defaultMatchdayType,
 		unit: withUnit = false,
 		unitTitle
 	} = $props();
@@ -50,29 +50,29 @@
 	const period = $derived(periodParam(params));
 	const presets = $derived(periodPresets());
 	const selection = $derived(periodSelection(period, presets));
-	const single = $derived(days.day_type === 'single');
+	const single = $derived(days.matchday_type === 'single');
 	const unit = $derived(visibleUnit(parseUnit(params.get('per')), single));
 	const unitHeading = $derived(unitTitle ?? t('unit.label'));
 
-	const showDayType = $derived(mixedDays || dayTypeParam(params) !== null);
-	const dayType = $derived(
-		defaultDayType ? (dayTypeParam(params) ?? defaultDayType) : days.day_type
+	const showMatchdayType = $derived(mixedDays || matchdayTypeParam(params) !== null);
+	const matchdayType = $derived(
+		defaultMatchdayType ? (matchdayTypeParam(params) ?? defaultMatchdayType) : days.matchday_type
 	);
 
-	/** @type {Record<import('$lib/types.js').DayType, number>} */
+	/** @type {Record<import('$lib/types.js').MatchdayType, number>} */
 	const dayCounts = $derived({
-		rotation: days.rotation_matchdays,
-		single: days.single_game_matchdays,
-		all: days.rotation_matchdays + days.single_game_matchdays
+		winner_stays_on: days.winner_stays_on_matchdays,
+		single: days.single_match_matchdays,
+		all: days.winner_stays_on_matchdays + days.single_match_matchdays
 	});
 
-	const dayOptions = $derived(DAY_TYPES.map((id) => ({ value: id, label: t(`dayType.${id}`) })));
+	const dayOptions = $derived(MATCHDAY_TYPES.map((id) => ({ value: id, label: t(`matchdayType.${id}`) })));
 	const periodOptions = $derived([
 		...presets.map((preset) => ({ value: preset.id, label: preset.label })),
 		{ value: CUSTOM_PRESET_ID, label: t('stats.periodCustom') }
 	]);
 	const unitChoices = $derived(
-		unitOptions(single ? SINGLE_GAME_UNITS : undefined).map((o) => ({ value: o.id, label: o.label }))
+		unitOptions(single ? SINGLE_MATCH_UNITS : undefined).map((o) => ({ value: o.id, label: o.label }))
 	);
 
 	let dayMenu = $state(/** @type {FilterMenu|undefined} */ (undefined));
@@ -127,9 +127,9 @@
 	});
 
 	/** @param {Option} option */
-	function pickDayType(option) {
+	function pickMatchdayType(option) {
 		dayMenu?.close();
-		replaceParams({ day_type: option.value });
+		replaceParams({ matchday_type: option.value });
 	}
 
 	/** @param {Option} option */
@@ -176,17 +176,17 @@
 </script>
 
 <div class="viewfilters" class:narrow bind:offsetHeight={barHeight}>
-	{#if showDayType}
+	{#if showMatchdayType}
 		<FilterMenu
 			bind:this={dayMenu}
-			title={t('dayType.label')}
-			value={dayType === 'all' ? t('dayType.allDays') : t(`dayType.${dayType}`)}
+			title={t('matchdayType.label')}
+			value={matchdayType === 'all' ? t('matchdayType.allMatchdays') : t(`matchdayType.${matchdayType}`)}
 		>
 			{#snippet children(/** @type {string} */ titleId)}
 				<Listbox
 					options={dayOptions}
-					value={dayType}
-					onpick={pickDayType}
+					value={matchdayType}
+					onpick={pickMatchdayType}
 					autofocus
 					aria-labelledby={titleId}
 				>
@@ -195,12 +195,12 @@
 							<span>{row.label}</span>
 							<span class="vf-count">
 								{t('common.days', {
-									count: dayCounts[/** @type {import('$lib/types.js').DayType} */ (row.value)]
+									count: dayCounts[/** @type {import('$lib/types.js').MatchdayType} */ (row.value)]
 								})}
 							</span>
 						</span>
 						{#if row.value === 'all' && !narrow}
-							<span class="vf-note">{t('dayType.hint.all')}</span>
+							<span class="vf-note">{t('matchdayType.hint.all')}</span>
 						{/if}
 					{/snippet}
 				</Listbox>
@@ -278,8 +278,8 @@
 	</div>
 {/if}
 
-{#if !narrow && dayType === 'all' && hasBothDayTypes(days)}
-	<p class="vf-hint">{t('dayType.hint.all')}</p>
+{#if !narrow && matchdayType === 'all' && hasBothMatchdayTypes(days)}
+	<p class="vf-hint">{t('matchdayType.hint.all')}</p>
 {/if}
 
 <style>

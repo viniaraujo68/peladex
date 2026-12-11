@@ -45,9 +45,9 @@ class Bucket(SideRecord):
     matchdays: int = 0
     mvp_count: int = 0
     titles: int = 0
-    top_scorer_days: int = 0
-    top_assister_days: int = 0
-    top_contributor_days: int = 0
+    top_scorer_matchdays: int = 0
+    top_assister_matchdays: int = 0
+    top_contributor_matchdays: int = 0
 
 
 @dataclass(slots=True)
@@ -68,7 +68,7 @@ class _DayEntry:
     goals: int
     assists: int
     mvp: bool
-    single_game: bool
+    single_match: bool
     conceded: list[int]
 
 
@@ -97,13 +97,13 @@ def active_matchdays(db: DBSession, group_id: int, date_from=None,
     )
 
 
-def is_single_game(matchday: models.Matchday) -> bool:
+def is_single_match(matchday: models.Matchday) -> bool:
     return len(matchday.matches) == 1
 
 
 class DaySelection(NamedTuple):
     matchdays: list[models.Matchday]
-    summary: schemas.DaysOut
+    summary: schemas.MatchdayTypesOut
 
 
 def select_days(matchdays: list[models.Matchday], period: schemas.Period) -> DaySelection:
@@ -112,15 +112,15 @@ def select_days(matchdays: list[models.Matchday], period: schemas.Period) -> Day
         if (period.date_from is None or matchday.date >= period.date_from)
         and (period.date_to is None or matchday.date <= period.date_to)
     ]
-    single = sum(1 for matchday in matchdays if is_single_game(matchday))
-    rotation = len(matchdays) - single
-    resolved = period.day_type or ("rotation" if rotation else "all")
+    single = sum(1 for matchday in matchdays if is_single_match(matchday))
+    winner_stays_on = len(matchdays) - single
+    resolved = period.matchday_type or ("winner_stays_on" if winner_stays_on else "all")
     chosen = matchdays if resolved == "all" else [
         matchday for matchday in matchdays
-        if is_single_game(matchday) == (resolved == "single")
+        if is_single_match(matchday) == (resolved == "single")
     ]
-    return DaySelection(chosen, schemas.DaysOut(
-        day_type=resolved, rotation_matchdays=rotation, single_game_matchdays=single,
+    return DaySelection(chosen, schemas.MatchdayTypesOut(
+        matchday_type=resolved, winner_stays_on_matchdays=winner_stays_on, single_match_matchdays=single,
     ))
 
 
@@ -196,7 +196,7 @@ def _credit_teams(agg: dict[int, Bucket], history: dict[int, list[_DayEntry]], i
                 goals=goals.get(member.player_id, 0),
                 assists=assists.get(member.player_id, 0),
                 mvp=matchday.mvp_player_id == member.player_id,
-                single_game=is_single_game(matchday),
+                single_match=is_single_match(matchday),
                 conceded=conceded[team.id],
             ))
 
@@ -217,11 +217,11 @@ def _credit_individuals(agg: dict[int, Bucket], matchday: models.Matchday,
     if matchday.mvp_player_id:
         agg[matchday.mvp_player_id].mvp_count += 1
     for pid in day_leaders(goals):
-        agg[pid].top_scorer_days += 1
+        agg[pid].top_scorer_matchdays += 1
     for pid in day_leaders(assists):
-        agg[pid].top_assister_days += 1
+        agg[pid].top_assister_matchdays += 1
     for pid in day_leaders(contributions):
-        agg[pid].top_contributor_days += 1
+        agg[pid].top_contributor_matchdays += 1
 
 
 def aggregate(matchdays: list[models.Matchday], group: models.Group
@@ -365,9 +365,9 @@ def player_row(pid: int, name: str, bucket: Bucket, group: models.Group,
         assist_share=_share(bucket.assists, team_goals),
         contribution_share=_share(contributions, team_goals),
         mvp_count=bucket.mvp_count,
-        top_scorer_days=bucket.top_scorer_days,
-        top_assister_days=bucket.top_assister_days,
-        top_contributor_days=bucket.top_contributor_days,
+        top_scorer_matchdays=bucket.top_scorer_matchdays,
+        top_assister_matchdays=bucket.top_assister_matchdays,
+        top_contributor_matchdays=bucket.top_contributor_matchdays,
         titles=bucket.titles,
         title_rate=_ratio(bucket.titles, days),
         presence=_ratio(days, total_matchdays if period_matchdays is None else period_matchdays),
@@ -444,11 +444,11 @@ def compute_stats(db: DBSession, group: models.Group, period: schemas.Period, *,
     draws = sum(1 for match in matches if match.home_score == match.away_score)
 
     return schemas.StatsOut(
-        days=days,
+        matchday_types=days,
         ranking=_ranking(current, previous.ranks, group, names),
         previous_ranking=_ranking(previous, {}, group, names) if total > 1 else [],
         total_matchdays=total,
-        min_matchdays=min_qualifying_matchdays(total),
+        min_qualifying_matchdays=min_qualifying_matchdays(total),
         total_matches=len(matches),
         total_goals=count_goals(matches),
         total_assists=count_assists(matches),
@@ -560,11 +560,11 @@ def _opponents(matchdays: list[models.Matchday], group: models.Group,
 
 
 def _pair_rows(together: dict[int, _PairRecord], total: _PairRecord,
-               days_without: dict[int, int], names: dict[int, str],
-               group: models.Group, min_days: int) -> list[schemas.PairRow]:
+               matchdays_without: dict[int, int], names: dict[int, str],
+               group: models.Group, min_matchdays: int) -> list[schemas.PairRow]:
     rows: list[schemas.PairRow] = []
     for other, record in together.items():
-        if record.days < min_days:
+        if record.days < min_matchdays:
             continue
         rate = win_rate(record.points, record.matches, group) or 0.0
         rate_without = win_rate(total.points - record.points, total.matches - record.matches,
@@ -572,18 +572,18 @@ def _pair_rows(together: dict[int, _PairRecord], total: _PairRecord,
         rows.append(schemas.PairRow(
             player_id=other,
             name=names.get(other, "?"),
-            days=record.days,
+            matchdays=record.days,
             win_rate=rate,
-            days_without=days_without[other],
+            matchdays_without=matchdays_without[other],
             win_rate_without=rate_without,
             delta=(rate - rate_without) if rate_without is not None else None,
         ))
-    rows.sort(key=lambda r: (r.delta if r.delta is not None else -9, r.days), reverse=True)
+    rows.sort(key=lambda r: (r.delta if r.delta is not None else -9, r.matchdays), reverse=True)
     return rows
 
 
 def compute_player_detail(db: DBSession, group: models.Group, player_id: int,
-                          min_days: int, period: schemas.Period
+                          min_matchdays: int, period: schemas.Period
                           ) -> schemas.PlayerDetailOut | None:
     player = db.get(models.Player, player_id)
     if not player or player.group_id != group.id:
@@ -610,16 +610,16 @@ def compute_player_detail(db: DBSession, group: models.Group, player_id: int,
         age=players.age_on(player.birth_date, date.today()),
         positions=players.positions_by_player(db, [player_id]).get(player_id, []),
         photo_version=players.photo_versions(db, [player_id]).get(player_id),
-        days=days,
+        matchday_types=days,
         summary=summary,
         history=rows,
         partners=_pair_rows(
             partners, total, {other: total.days - r.days for other, r in partners.items()},
-            names, group, min_days,
+            names, group, min_matchdays,
         ),
         opponents=_pair_rows(
             opponents, total, {other: total.days - facing_only[other] for other in opponents},
-            names, group, min_days,
+            names, group, min_matchdays,
         ),
-        min_days=min_days,
+        min_matchdays=min_matchdays,
     )

@@ -141,21 +141,21 @@ def test_a_day_is_previewed_then_committed_and_never_replaced(api, mcp_account):
     group = api.last_group
     assert api.import_text(group["id"], PELADA_TEXT).status_code == 200
 
-    preview = mcp_account.ok("preview_day", group=group["slug"], text=NEXT_DAY_TEXT)
+    preview = mcp_account.ok("preview_matchday", group=group["slug"], text=NEXT_DAY_TEXT)
     assert (preview["ok"], preview["new_players"]) == (True, ["novato"])
-    assert preview["days"][0]["table"][0] == {
+    assert preview["matchdays"][0]["table"][0] == {
         "name": "branco", "points": 3, "played": 1, "wins": 1, "draws": 0, "losses": 0}
     assert len(api.get(f"/api/groups/{group['id']}/matchdays").json()) == 1
 
-    refused = mcp_account.error("commit_day", group=group["slug"], text=NEXT_DAY_TEXT)
+    refused = mcp_account.error("commit_matchday", group=group["slug"], text=NEXT_DAY_TEXT)
     assert "novato" in refused
 
-    saved = mcp_account.ok("commit_day", group=group["slug"], text=NEXT_DAY_TEXT,
+    saved = mcp_account.ok("commit_matchday", group=group["slug"], text=NEXT_DAY_TEXT,
                            create_missing_players=True)
     assert saved["saved_days"] == ["2026-09-23"]
     assert saved["created_players"] == ["novato"]
 
-    again = mcp_account.error("commit_day", group=group["slug"], text=NEXT_DAY_TEXT)
+    again = mcp_account.error("commit_matchday", group=group["slug"], text=NEXT_DAY_TEXT)
     assert "2026-09-23" in again
     assert len(api.get(f"/api/groups/{group['id']}/matchdays").json()) == 2
 
@@ -164,8 +164,8 @@ def test_writes_are_refused_on_a_group_the_account_does_not_own(other_api, mcp_a
     other_api.group(visibility="public")
     theirs = other_api.last_group
     for tool, arguments in [
-        ("preview_day", {"text": NEXT_DAY_TEXT}),
-        ("commit_day", {"text": NEXT_DAY_TEXT, "create_missing_players": True}),
+        ("preview_matchday", {"text": NEXT_DAY_TEXT}),
+        ("commit_matchday", {"text": NEXT_DAY_TEXT, "create_missing_players": True}),
         ("set_player_positions", {"name": "tico", "positions": ["forward"]}),
     ]:
         assert "does not own" in mcp_account.error(tool, group=theirs["slug"], **arguments)
@@ -192,7 +192,7 @@ def test_a_name_shared_by_two_own_groups_asks_for_the_slug(api, mcp_account):
     api.group(name="Quinta")
     first = api.last_group["slug"]
     api.group(name="quinta")
-    message = mcp_account.error("preview_day", group="Quinta", text=NEXT_DAY_TEXT)
+    message = mcp_account.error("preview_matchday", group="Quinta", text=NEXT_DAY_TEXT)
     assert first in message and api.last_group["slug"] in message
     assert mcp_account.ok("group_summary", group=first)["slug"] == first
 

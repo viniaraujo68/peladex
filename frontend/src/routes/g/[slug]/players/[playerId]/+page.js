@@ -9,10 +9,10 @@ export async function load({ fetch, params, url }) {
 	const token = url.searchParams.get('t');
 	const tokenQuery = token ? `t=${encodeURIComponent(token)}` : '';
 	const slug = encodeURIComponent(params.slug);
-	const minDays = url.searchParams.get('min') ?? '3';
+	const minMatchdays = url.searchParams.get('min') ?? '3';
 	const filterQuery = [tokenQuery, viewFilterQuery(url.searchParams)].filter(Boolean).join('&');
 
-	const detailQuery = [filterQuery, `min_days=${encodeURIComponent(minDays)}`]
+	const detailQuery = [filterQuery, `min_matchdays=${encodeURIComponent(minMatchdays)}`]
 		.filter(Boolean)
 		.join('&');
 
@@ -27,6 +27,6 @@ export async function load({ fetch, params, url }) {
 		detail: detail.data,
 		group: group.data,
 		status: detail.status === 200 ? group.status : detail.status,
-		minDays: Number(minDays) || 3
+		minMatchdays: Number(minMatchdays) || 3
 	};
 }

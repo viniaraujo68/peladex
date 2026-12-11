@@ -12,10 +12,10 @@
 	 *   evolution: import('$lib/types.js').Evolution,
 	 *   metric?: 'win_rate'|'goals'|'assists',
 	 *   unit?: import('$lib/metrics.js').Unit,
-	 *   minMatchdays?: number
+	 *   minQualifyingMatchdays?: number
 	 * }}
 	 */
-	let { evolution, metric = 'win_rate', unit = 'total', minMatchdays = 0 } = $props();
+	let { evolution, metric = 'win_rate', unit = 'total', minQualifyingMatchdays = 0 } = $props();
 
 	const isRate = $derived(metric === 'win_rate');
 	const isAverage = $derived(!isRate && unit !== 'total');
@@ -61,7 +61,7 @@
 		if (series.length <= MAX_DEFAULT_SERIES) return [];
 		const ranked = [...series].sort((a, b) => (currentValue(b) ?? 0) - (currentValue(a) ?? 0));
 		const eligible = ranked.filter(
-			(s) => (!isRate && !isAverage) || s.matchdays >= minMatchdays
+			(s) => (!isRate && !isAverage) || s.matchdays >= minQualifyingMatchdays
 		);
 		const keep = new Set(eligible.slice(0, MAX_DEFAULT_SERIES).map((s) => s.id));
 		return series.filter((s) => !keep.has(s.id)).map((s) => s.id);

@@ -4,17 +4,17 @@
 	import { rowTap } from '$lib/rowLinks.js';
 	import BoardCard from './BoardCard.svelte';
 	import CompareButton from './CompareButton.svelte';
-	import MinDaysField from './MinDaysField.svelte';
+	import MinMatchdaysField from './MinMatchdaysField.svelte';
 
 	/**
 	 * @type {{
 	 *   board: import('$lib/types.js').RivalryBoard,
-	 *   onMinDays: (value: number) => void,
+	 *   onMinMatchdays: (value: number) => void,
 	 *   playerHref: (playerId: number) => string,
 	 *   onCompare: (sides: { a: number[], b: number[] }) => void
 	 * }}
 	 */
-	let { board, onMinDays, playerHref, onCompare } = $props();
+	let { board, onMinMatchdays, playerHref, onCompare } = $props();
 
 	/** @typedef {'lopsided'|'classics'|'balanced'} ListId */
 
@@ -27,7 +27,7 @@
 	]);
 
 	const isLopsided = $derived(list === 'lopsided');
-	const empty = $derived(board[list].length ? null : t('rivalry.empty', { count: board.min_days }));
+	const empty = $derived(board[list].length ? null : t('rivalry.empty', { count: board.min_matchdays }));
 </script>
 
 <BoardCard
@@ -38,7 +38,7 @@
 	{empty}
 >
 	{#snippet controls()}
-		<MinDaysField value={board.min_days} onchange={onMinDays} />
+		<MinMatchdaysField value={board.min_matchdays} onchange={onMinMatchdays} />
 	{/snippet}
 	<thead>
 		<tr>
@@ -61,7 +61,7 @@
 					<a class="link-hover" href={playerHref(row.trailer_id)}>{row.trailer}</a>
 				</td>
 				<td class="text-right tabular-nums text-[var(--ink-muted)]">
-					{isLopsided ? row.days : row.matches}
+					{isLopsided ? row.matchdays : row.matches}
 				</td>
 				<td class="record text-right tabular-nums whitespace-nowrap">
 					<span class="w">{row.wins}</span>-<span>{row.draws}</span>-<span class="l">{row.losses}</span>

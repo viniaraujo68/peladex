@@ -1,7 +1,7 @@
 <script>
 	import { page } from '$app/state';
 	import { toast } from '@viniaraujo68/plinth/toast';
-	import { dayTypeQuery } from '$lib/dayType.js';
+	import { matchdayTypeQuery } from '$lib/matchdayType.js';
 	import { readIdListParam, replaceParams, sidesParams } from '$lib/groupView.svelte.js';
 	import { errorMessage, get, post } from '$lib/http.js';
 	import { t } from '$lib/i18n.svelte.js';
@@ -17,13 +17,13 @@
 	 *   ranking: import('$lib/types.js').PlayerRow[],
 	 *   players: { id: number, name: string }[],
 	 *   period: { from: string, to: string },
-	 *   dayType: import('$lib/dayType.js').DayType|null,
+	 *   matchdayType: import('$lib/matchdayType.js').MatchdayType|null,
 	 *   playerHref: (playerId: number) => string
 	 * }}
 	 */
-	let { root, access = '', ranking, players, period, dayType, playerHref } = $props();
+	let { root, access = '', ranking, players, period, matchdayType, playerHref } = $props();
 
-	const DEFAULT_MIN_DAYS = 3;
+	const DEFAULT_MIN_MATCHDAYS = 3;
 
 	let top = $state(/** @type {HTMLElement|undefined} */ (undefined));
 	let pairs = $state(/** @type {import('$lib/types.js').PairLeaderboard|null} */ (null));
@@ -31,11 +31,11 @@
 
 	const a = $derived(readIdListParam(page.url.searchParams, 'a'));
 	const b = $derived(readIdListParam(page.url.searchParams, 'b'));
-	const minDays = $derived(Number(page.url.searchParams.get('min_days')) || DEFAULT_MIN_DAYS);
+	const minMatchdays = $derived(Number(page.url.searchParams.get('min_matchdays')) || DEFAULT_MIN_MATCHDAYS);
 
 	const accessSuffix = $derived(access ? `?${access}` : '');
 	const boardQuery = $derived(
-		[access, periodQuery(period), dayTypeQuery(dayType), `min_days=${minDays}`]
+		[access, periodQuery(period), matchdayTypeQuery(matchdayType), `min_matchdays=${minMatchdays}`]
 			.filter(Boolean)
 			.join('&')
 	);
@@ -56,11 +56,11 @@
 	});
 
 	/** @param {import('$lib/types.js').ComboRequest} body */
-	const runCombo = (body) => post(`${root}/combo${accessSuffix}`, { ...body, day_type: dayType });
+	const runCombo = (body) => post(`${root}/combo${accessSuffix}`, { ...body, matchday_type: matchdayType });
 
 	/** @param {number} value */
-	const setMinDays = (value) =>
-		replaceParams({ min_days: value === DEFAULT_MIN_DAYS ? null : String(value) });
+	const setMinMatchdays = (value) =>
+		replaceParams({ min_matchdays: value === DEFAULT_MIN_MATCHDAYS ? null : String(value) });
 
 	/** @param {{ a: number[], b: number[] }} sides */
 	const setSides = (sides) => replaceParams(sidesParams(sides));
@@ -79,10 +79,10 @@
 	{#if pairs || rivalries}
 		<div class="boards">
 			{#if pairs}
-				<PairLeaderboard board={pairs} onMinDays={setMinDays} {playerHref} onCompare={show} />
+				<PairLeaderboard board={pairs} onMinMatchdays={setMinMatchdays} {playerHref} onCompare={show} />
 			{/if}
 			{#if rivalries}
-				<RivalryBoard board={rivalries} onMinDays={setMinDays} {playerHref} onCompare={show} />
+				<RivalryBoard board={rivalries} onMinMatchdays={setMinMatchdays} {playerHref} onCompare={show} />
 			{/if}
 		</div>
 	{/if}

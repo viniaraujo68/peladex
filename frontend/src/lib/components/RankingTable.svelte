@@ -1,5 +1,5 @@
 <script>
-	import { SINGLE_GAME_UNITS, getDayTypeView, visibleUnit } from '$lib/dayType.js';
+	import { SINGLE_MATCH_UNITS, getMatchdayTypeView, visibleUnit } from '$lib/matchdayType.js';
 	import { untrack } from 'svelte';
 	import { SegmentedControl } from '@viniaraujo68/plinth/components';
 	import {
@@ -77,9 +77,9 @@
 		'own_goals',
 		'goals_conceded',
 		'goal_share',
-		'top_scorer_days',
-		'top_assister_days',
-		'top_contributor_days',
+		'top_scorer_matchdays',
+		'top_assister_matchdays',
+		'top_contributor_matchdays',
 		'titles',
 		'mvp_count',
 		'matchdays'
@@ -88,9 +88,9 @@
 	const showGoals = $derived(tracking.trackScorers);
 	const showAssists = $derived(tracking.trackScorers && tracking.trackAssists);
 
-	const dayView = getDayTypeView();
+	const dayView = getMatchdayTypeView();
 	const unit = $derived(visibleUnit(requestedUnit, dayView.single));
-	const unitChoices = $derived(unitOptions(dayView.single ? SINGLE_GAME_UNITS : undefined));
+	const unitChoices = $derived(unitOptions(dayView.single ? SINGLE_MATCH_UNITS : undefined));
 
 	const matchesMetric = $derived(metricById(unit === 'day' ? 'matches_per_matchday' : 'matches'));
 
@@ -332,26 +332,26 @@
 						filter: metricFilter('goal_share')
 					},
 					{
-						key: 'top_scorer_days',
-						label: t('ranking.top_scorer_days'),
+						key: 'top_scorer_matchdays',
+						label: t('ranking.top_scorer_matchdays'),
 						numeric: true,
-						filter: metricFilter('top_scorer_days')
+						filter: metricFilter('top_scorer_matchdays')
 					}
 				]
 			: []),
 		...(showAssists
 			? [
 					{
-						key: 'top_assister_days',
-						label: t('ranking.top_assister_days'),
+						key: 'top_assister_matchdays',
+						label: t('ranking.top_assister_matchdays'),
 						numeric: true,
-						filter: metricFilter('top_assister_days')
+						filter: metricFilter('top_assister_matchdays')
 					},
 					{
-						key: 'top_contributor_days',
-						label: t('ranking.top_contributor_days'),
+						key: 'top_contributor_matchdays',
+						label: t('ranking.top_contributor_matchdays'),
 						numeric: true,
-						filter: metricFilter('top_contributor_days')
+						filter: metricFilter('top_contributor_matchdays')
 					}
 				]
 			: []),

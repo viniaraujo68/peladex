@@ -95,23 +95,23 @@ def test_partner_stats_need_a_minimum_of_shared_days(api, group):
     players = {p["name"]: p["id"] for p in api.get(f"/api/groups/{group}/players").json()}
 
     tight = api.get(
-        f"/api/groups/{group}/players/{players['ana']}/detail?min_days=4"
+        f"/api/groups/{group}/players/{players['ana']}/detail?min_matchdays=4"
     ).json()
     assert [p["name"] for p in tight["partners"]] == ["bia"]
-    assert tight["partners"][0]["days"] == 4
+    assert tight["partners"][0]["matchdays"] == 4
 
     loose = api.get(
-        f"/api/groups/{group}/players/{players['ana']}/detail?min_days=1"
+        f"/api/groups/{group}/players/{players['ana']}/detail?min_matchdays=1"
     ).json()
     assert len(loose["partners"]) == 5
 
     bia = next(p for p in loose["partners"] if p["name"] == "bia")
-    assert (bia["days"], bia["days_without"]) == (4, 0)
+    assert (bia["matchdays"], bia["matchdays_without"]) == (4, 0)
     assert bia["win_rate_without"] is None
     assert bia["delta"] is None
 
     caio = next(p for p in loose["partners"] if p["name"] == "caio")
-    assert (caio["days"], caio["days_without"]) == (1, 3)
+    assert (caio["matchdays"], caio["matchdays_without"]) == (1, 3)
     assert caio["delta"] is not None
 
 
@@ -129,9 +129,9 @@ def test_player_history_lists_every_day_they_played(api, group):
 def test_opponent_stats_are_the_head_to_head_of_the_day(api, group):
     api.import_text(group, FOUR_DAYS)
     players = {p["name"]: p["id"] for p in api.get(f"/api/groups/{group}/players").json()}
-    detail = api.get(f"/api/groups/{group}/players/{players['ana']}/detail?min_days=1").json()
+    detail = api.get(f"/api/groups/{group}/players/{players['ana']}/detail?min_matchdays=1").json()
     caio = next(o for o in detail["opponents"] if o["name"] == "caio")
-    assert caio["days"] == 3
+    assert caio["matchdays"] == 3
     bia = [o for o in detail["opponents"] if o["name"] == "bia"]
     assert bia == []
 
@@ -154,7 +154,7 @@ def test_the_qualifying_minimum_is_forty_percent_of_the_days_capped_at_three(tot
 def test_players_below_the_minimum_rank_after_the_qualified_ones(api, group):
     api.import_text(group, GUEST_ON_THE_LAST_DAY)
     stats = api.get(f"/api/groups/{group}/stats").json()
-    assert stats["min_matchdays"] == 2
+    assert stats["min_qualifying_matchdays"] == 2
 
     by_name = {row["name"]: row for row in stats["ranking"]}
     assert by_name["zeca"]["win_rate"] == 1.0
@@ -318,10 +318,10 @@ def test_top_scorer_of_the_day_counts_every_player_tied_at_the_top(api, group):
     by_name = {
         row["name"]: row for row in api.get(f"/api/groups/{group}/stats").json()["ranking"]
     }
-    assert by_name["ana"]["top_scorer_days"] == 4
-    assert (by_name["bia"]["top_scorer_days"], by_name["caio"]["top_scorer_days"]) == (1, 1)
-    assert by_name["davi"]["top_scorer_days"] == 0
-    assert all(row["top_assister_days"] == 0 for row in by_name.values())
+    assert by_name["ana"]["top_scorer_matchdays"] == 4
+    assert (by_name["bia"]["top_scorer_matchdays"], by_name["caio"]["top_scorer_matchdays"]) == (1, 1)
+    assert by_name["davi"]["top_scorer_matchdays"] == 0
+    assert all(row["top_assister_matchdays"] == 0 for row in by_name.values())
 
 
 def test_day_leaders_for_assists_and_goal_contributions(api, group):
@@ -329,12 +329,12 @@ def test_day_leaders_for_assists_and_goal_contributions(api, group):
     by_name = {
         row["name"]: row for row in api.get(f"/api/groups/{group}/stats").json()["ranking"]
     }
-    assert {n: r["top_scorer_days"] for n, r in by_name.items()} == {
+    assert {n: r["top_scorer_matchdays"] for n, r in by_name.items()} == {
         "ana": 1, "bia": 1, "caio": 0, "davi": 1
     }
-    assert {n: r["top_assister_days"] for n, r in by_name.items()} == {
+    assert {n: r["top_assister_matchdays"] for n, r in by_name.items()} == {
         "ana": 0, "bia": 1, "caio": 1, "davi": 0
     }
-    assert {n: r["top_contributor_days"] for n, r in by_name.items()} == {
+    assert {n: r["top_contributor_matchdays"] for n, r in by_name.items()} == {
         "ana": 1, "bia": 2, "caio": 1, "davi": 1
     }

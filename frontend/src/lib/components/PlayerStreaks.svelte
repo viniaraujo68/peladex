@@ -22,13 +22,13 @@
 	/**
 	 * @type {{
 	 *   ranking: import('$lib/types.js').PlayerRow[],
-	 *   minMatchdays: number,
+	 *   minQualifyingMatchdays: number,
 	 *   playerHref: (playerId: number) => string,
 	 *   focus: string|null,
 	 *   onFocus: (id: string|null) => void
 	 * }}
 	 */
-	let { ranking, minMatchdays, playerHref, focus, onFocus } = $props();
+	let { ranking, minQualifyingMatchdays, playerHref, focus, onFocus } = $props();
 
 	/** @typedef {import('$lib/types.js').PlayerRow} Row */
 
@@ -107,11 +107,11 @@
 			{
 				id: 'absent_matchdays',
 				title: t('streaks.missing'),
-				hint: t('streaks.missingHint', { count: minMatchdays }),
+				hint: t('streaks.missingHint', { count: minQualifyingMatchdays }),
 				phrase: 'streaks.away',
 				...streak(
 					(r) => r.absent_matchdays,
-					(r) => r.matchdays >= minMatchdays
+					(r) => r.matchdays >= minQualifyingMatchdays
 				)
 			}
 		])

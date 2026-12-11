@@ -12,7 +12,7 @@ from .player_stats import (
     aggregate,
     bucket_rate,
     day_team_map,
-    is_single_game,
+    is_single_match,
     player_names,
     player_row,
     selected_matchdays,
@@ -30,7 +30,7 @@ from .standings import (
     win_rate,
 )
 
-MIN_PAIR_DAYS = 3
+MIN_PAIR_MATCHDAYS = 3
 
 
 def _assist_counts(matches: Iterable[models.Match]) -> dict[tuple[int, int], int]:
@@ -56,7 +56,7 @@ def _assist_links(counts: dict[tuple[int, int], int],
     return rows
 
 
-def compute_pair_leaderboard(db: DBSession, group: models.Group, min_days: int, limit: int,
+def compute_pair_leaderboard(db: DBSession, group: models.Group, min_matchdays: int, limit: int,
                              period: schemas.Period) -> schemas.PairLeaderboard:
     matchdays = selected_matchdays(db, group.id, period).matchdays
     names = player_names(db, group.id)
@@ -66,22 +66,22 @@ def compute_pair_leaderboard(db: DBSession, group: models.Group, min_days: int, 
 
     rows: list[schemas.PairLeaderRow] = []
     for (a, b), record in partner_records(matchdays, group).items():
-        if record["days"] < min_days:
+        if record["days"] < min_matchdays:
             continue
         rate = win_rate(record["points"], record["matches"], group) or 0.0
         expected = (overall.get(a, 0.0) + overall.get(b, 0.0)) / 2
         rows.append(schemas.PairLeaderRow(
             player_a_id=a, player_a=names.get(a, "?"),
             player_b_id=b, player_b=names.get(b, "?"),
-            days=record["days"], win_rate=rate, expected=expected, delta=rate - expected,
+            matchdays=record["days"], win_rate=rate, expected=expected, delta=rate - expected,
             assists_a_to_b=assists.get((a, b), 0), assists_b_to_a=assists.get((b, a), 0),
         ))
-    rows.sort(key=lambda r: (r.delta, r.days), reverse=True)
+    rows.sort(key=lambda r: (r.delta, r.matchdays), reverse=True)
     return schemas.PairLeaderboard(
         together=rows[:limit],
         apart=list(reversed(rows[-limit:])) if rows else [],
         assists=_assist_links(assists, names)[:limit],
-        min_days=min_days,
+        min_matchdays=min_matchdays,
     )
 
 
@@ -95,26 +95,26 @@ def _rivalry_row(pair: tuple[int, int], row: Meeting, names: dict[int, str],
     return schemas.RivalryRow(
         leader_id=first, leader=names.get(first, "?"),
         trailer_id=second, trailer=names.get(second, "?"),
-        days=len(row.days), matches=row.matches, **asdict(record),
+        matchdays=len(row.days), matches=row.matches, **asdict(record),
         win_rate=win_rate(record_points(record, group), row.matches, group) or 0.0,
     )
 
 
-def compute_rivalries(db: DBSession, group: models.Group, min_days: int, limit: int,
+def compute_rivalries(db: DBSession, group: models.Group, min_matchdays: int, limit: int,
                       period: schemas.Period) -> schemas.RivalryBoard:
     matchdays = selected_matchdays(db, group.id, period).matchdays
     names = player_names(db, group.id)
     rows = [
         _rivalry_row(pair, row, names, group)
         for pair, row in head_to_heads(matchdays).items()
-        if len(row.days) >= min_days
+        if len(row.days) >= min_matchdays
     ]
     lopsided = sorted(rows, key=lambda r: (r.win_rate, r.matches), reverse=True)
     classics = sorted(rows, key=lambda r: (r.matches, -abs(r.wins - r.losses)), reverse=True)
     balanced = sorted(rows, key=lambda r: (abs(r.wins - r.losses) / r.matches, -r.matches))
     return schemas.RivalryBoard(
         lopsided=lopsided[:limit], classics=classics[:limit], balanced=balanced[:limit],
-        min_days=min_days,
+        min_matchdays=min_matchdays,
     )
 
 
@@ -212,7 +212,7 @@ def _combo_players(combo: _ComboTally, group: models.Group, names: dict[int, str
 
 
 def compute_combo(db: DBSession, group: models.Group, body: schemas.ComboIn) -> schemas.ComboOut:
-    period = schemas.Period(body.date_from, body.date_to, body.day_type)
+    period = schemas.Period(body.date_from, body.date_to, body.matchday_type)
     matchdays = selected_matchdays(db, group.id, period).matchdays
     names = player_names(db, group.id)
     together = [pid for pid in body.together if pid in names]
@@ -220,7 +220,7 @@ def compute_combo(db: DBSession, group: models.Group, body: schemas.ComboIn) -> 
     combo = _combo_tally(matchdays, group, together, against)
     ours = combo.records[together[0]] if together else SideRecord()
     return schemas.ComboOut(
-        days=len(combo.days),
+        matchdays=len(combo.days),
         matches=ours.matches,
         wins=ours.wins,
         draws=ours.draws,
@@ -263,7 +263,7 @@ def compute_timeline(db: DBSession, group: models.Group,
             assists=assists,
             goals_per_match=(goals / matches) if matches else 0.0,
             players=players,
-            single_game=is_single_game(matchday),
+            single_match=is_single_match(matchday),
         ))
 
     rows = [

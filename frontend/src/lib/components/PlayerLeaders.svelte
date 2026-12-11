@@ -1,5 +1,5 @@
 <script>
-	import { getDayTypeView, visibleUnit } from '$lib/dayType.js';
+	import { getMatchdayTypeView, visibleUnit } from '$lib/matchdayType.js';
 	import { SegmentedControl, Select } from '@viniaraujo68/plinth/components';
 	import { fold } from '$lib/fold.js';
 	import { localeTag, t } from '$lib/i18n.svelte.js';
@@ -26,14 +26,14 @@
 	 * @type {{
 	 *   ranking: import('$lib/types.js').PlayerRow[],
 	 *   previousRanking: import('$lib/types.js').PlayerRow[],
-	 *   minMatchdays: number,
+	 *   minQualifyingMatchdays: number,
 	 *   playerHref: (playerId: number) => string,
 	 *   focus: import('$lib/metrics.js').MetricId|null,
 	 *   unit: import('$lib/metrics.js').Unit,
 	 *   onFocus: (id: import('$lib/metrics.js').MetricId|null) => void
 	 * }}
 	 */
-	let { ranking, previousRanking, minMatchdays, playerHref, focus, unit: requestedUnit, onFocus } =
+	let { ranking, previousRanking, minQualifyingMatchdays, playerHref, focus, unit: requestedUnit, onFocus } =
 		$props();
 
 	/** @typedef {import('$lib/metrics.js').MetricId} MetricId */
@@ -67,7 +67,7 @@
 		metrics.filter((m) => !variantGroup(m.id) || m.id === variants[variantGroup(m.id)?.id ?? ''])
 	);
 
-	const dayView = getDayTypeView();
+	const dayView = getMatchdayTypeView();
 	const unit = $derived(visibleUnit(requestedUnit, dayView.single));
 	const metricOptions = $derived(
 		metrics
@@ -187,7 +187,7 @@
 			{/each}
 		</ColumnList>
 		{#if full.unranked.length}
-			<p class="divider-label">{t('leaders.fewDays', { count: minMatchdays })}</p>
+			<p class="divider-label">{t('leaders.fewDays', { count: minQualifyingMatchdays })}</p>
 			<ColumnList count={full.unranked.length}>
 				{#each full.unranked as row (row.player_id)}
 					<li class="lrow muted">

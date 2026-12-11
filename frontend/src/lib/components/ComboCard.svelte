@@ -23,7 +23,7 @@
 	const scorers = $derived(
 		[...result.players].sort((x, y) => y.goals + y.assists - (x.goals + x.assists))
 	);
-	const days = $derived(t('common.days', { count: result.days }));
+	const days = $derived(t('common.days', { count: result.matchdays }));
 
 	const verdict = $derived.by(() => {
 		if (result.wins === result.losses) return t('compare.verdictEven');

@@ -2,7 +2,7 @@
 	import { formatRate, formatRateDelta, rateClass } from '$lib/format.svelte.js';
 	import { t } from '$lib/i18n.svelte.js';
 	import { rowLinks } from '$lib/rowLinks.js';
-	import MinDaysField from './MinDaysField.svelte';
+	import MinMatchdaysField from './MinMatchdaysField.svelte';
 
 	/**
 	 * @type {{
@@ -11,8 +11,8 @@
 	 *   rateLabel: string,
 	 *   rateWithoutLabel: string,
 	 *   peerLabel: string,
-	 *   minDays: number,
-	 *   onMinDays: (value: number) => void,
+	 *   minMatchdays: number,
+	 *   onMinMatchdays: (value: number) => void,
 	 *   playerHref?: (playerId: number) => string,
 	 *   limit?: number
 	 * }}
@@ -23,8 +23,8 @@
 		rateLabel,
 		rateWithoutLabel,
 		peerLabel,
-		minDays,
-		onMinDays,
+		minMatchdays,
+		onMinMatchdays,
 		playerHref,
 		limit = 6
 	} = $props();
@@ -55,11 +55,11 @@
 <section class="card flex flex-col gap-3 bg-base-100 p-5">
 	<div class="head">
 		<h3 class="font-semibold">{title}</h3>
-		<MinDaysField value={minDays} onchange={onMinDays} />
+		<MinMatchdaysField value={minMatchdays} onchange={onMinMatchdays} />
 	</div>
 
 	{#if rows.length === 0}
-		<p class="empty">{t('player.needMoreDays', { count: minDays })}</p>
+		<p class="empty">{t('player.needMoreDays', { count: minMatchdays })}</p>
 	{:else}
 		<div class="scroll">
 			<table class="table table-sm">
@@ -84,14 +84,14 @@
 								{/if}
 							</td>
 							<td class="num early {deltaClass(row)}">{@render delta(row)}</td>
-							<td class="num muted">{row.days}</td>
+							<td class="num muted">{row.matchdays}</td>
 							<td class="num">{formatRate(row.win_rate)}</td>
 							<td class="num muted">
 								{#if row.win_rate_without === null}
 									<span title={t('player.neverApart')}>—</span>
 								{:else}
 									{formatRate(row.win_rate_without)}
-									<span class="sub">({row.days_without})</span>
+									<span class="sub">({row.matchdays_without})</span>
 								{/if}
 							</td>
 							<td class="num late {deltaClass(row)}">{@render delta(row)}</td>
