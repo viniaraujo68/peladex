@@ -11,62 +11,62 @@ Caddy + Docker Compose (deploy).
 
 ## Conceitos
 
-- **Pelada (grupo)** — unidade central. Tem um **dono**: a conta que a criou.
-- **Jogadores** — pessoas da pelada (não são usuários/contas), isolados por grupo.
-- **Dia** — uma data, um local opcional, os **times** daquele dia com suas escalações, os
+- **Grupo** — unidade central. Tem um **dono**: a conta que o criou.
+- **Jogadores** — pessoas do grupo (não são usuários/contas), isolados por grupo.
+- **Pelada** — cada encontro: uma data, um local opcional, os **times** daquele dia com suas escalações, os
   **jogos** entre eles e os **gols** com artilheiro. O MVP do dia é um campo — a votação
   acontece no grupo e aqui só se registra o eleito.
-- **Times são do dia, não da pelada.** BRANCO de uma quinta não é o BRANCO da seguinte.
+- **Times são da pelada, não do grupo.** BRANCO de uma quinta não é o BRANCO da seguinte.
 - **O placar é a fonte da verdade; os artilheiros são atribuição.** Se os dois não fecham,
   o app **avisa** mas deixa salvar — anotar quem fez o gol nem sempre é possível.
 - **Gol contra conta para o outro time** e não entra na artilharia de quem fez.
-- **Acesso** — não existe vitrine nem busca de peladas: só vê quem recebeu o link. Uma
-  pelada **pública** abre pelo slug legível (`/g/minha-pelada`); uma **privada** só com o
+- **Acesso** — não existe vitrine nem busca de grupos: só vê quem recebeu o link. Um
+  grupo **público** abre pelo slug legível (`/g/minha-pelada`); um **privado** só com o
   `share_token` rotacionável (`/g/minha-pelada?t=…`). As páginas públicas vão com
   `noindex`, para o Google não virar uma vitrine por fora.
 
-### Como o dia é ordenado
+### Como a tabela do dia é ordenada
 
-No rodízio os times fazem números diferentes de jogos (ontem: 6, 5 e 5). Por isso a
+No rei da mesa os times fazem números diferentes de jogos (ontem: 6, 5 e 5). Por isso a
 tabela do dia é ordenada por **aproveitamento** — `pontos ÷ pontos possíveis` — e não por
-pontos, que premiaria quem calhou de jogar mais. Empate total na liderança deixa o dia
+pontos, que premiaria quem calhou de jogar mais. Empate total na liderança deixa a pelada
 **sem campeão**, em vez de sortear um.
 
-A pontuação é configurável por pelada (padrão 3/1/0) e vale para todo o histórico.
+A pontuação é configurável por grupo (padrão 3/1/0) e vale para todo o histórico.
 
-### Rodízio e jogo único
+### Rei da mesa e jogo único
 
-Nem todo dia é rodízio. Com só dois times, o dia vira **um jogo grande** — 12x10 em
-noventa minutos não se compara com um 1x0 de dez. Por isso o Peladex separa os dias em dois
+Nem toda pelada é rei da mesa. Com só dois times, ela vira **um jogo grande** — 12x10 em
+noventa minutos não se compara com um 1x0 de dez. Por isso o Peladex separa as peladas em dois
 tipos, sem nenhum campo a mais no cadastro:
 
-- **Jogo único** — o dia tem **um jogo só**;
-- **Rodízio** — todo o resto, inclusive dois times fazendo vários jogos curtos.
+- **Jogo único** — a pelada tem **um jogo só**;
+- **Rei da mesa** — todo o resto, inclusive dois times fazendo vários jogos curtos.
 
 Ranking, jogadores, estatísticas, duplas, gráficos e combinações têm o seletor
-**Rodízio · Jogo único · Todos**, e cada visão é calculada só com os dias daquele tipo — as
-mesmas contas de sempre, sem regra especial. "Todos" mistura os dois, como antes, e avisa
+**Rei da mesa · Jogo único · Todas**, e cada visão é calculada só com as peladas daquele tipo — as
+mesmas contas de sempre, sem regra especial. "Todas" mistura os dois, como antes, e avisa
 que ali aproveitamento e médias por jogo comparam jogos de tamanhos diferentes. O padrão
-é Rodízio; uma pelada que nunca teve rodízio abre em Todos, e o seletor só aparece quando
+é Rei da mesa; um grupo que nunca teve rei da mesa abre em Todas, e o seletor só aparece quando
 existem os dois tipos. A escolha fica na URL (`?day_type=single`) e na API pelo mesmo
-parâmetro (`rotation`, `single` ou `all`). A lista de dias mostra todos, com um selo no
+parâmetro (`rotation`, `single` ou `all`). A lista de peladas mostra todas, com um selo no
 jogo único.
 
 ### O que as estatísticas de dupla medem — e o que não medem
 
-Os times são **fixos o dia inteiro**. Para dois jogadores do mesmo time, a "winrate jogando
-junto" é a campanha daquele time naquele dia. O aproveitamento junto **soma os jogos de
-todos os dias e divide uma vez**, como o Ranking: um dia de 8 jogos pesa mais que um de 5.
+Os times são **fixos a pelada inteira**. Para dois jogadores do mesmo time, o "aproveitamento jogando
+junto" é a campanha daquele time naquela pelada. O aproveitamento junto **soma os jogos de
+todas as peladas e divide uma vez**, como o Ranking: uma pelada de 8 jogos pesa mais que uma de 5.
 O quadro de Duplas, as Rivalidades e o perfil contam do mesmo jeito. Por isso:
 
-- `partners` soma pontos e jogos dos dias em que os dois estavam no mesmo time, e o
+- `partners` soma pontos e jogos das peladas em que os dois estavam no mesmo time, e o
   "sem" soma os outros jogos do jogador;
 - `opponents` soma os jogos em que os dois estavam em lados opostos, e o "sem" soma os
   outros jogos do jogador;
-- pares com menos de `min_days` dias juntos **não aparecem** (padrão 3, ajustável na tela).
+- pares com menos de `min_days` peladas juntos **não aparecem** (padrão 3, ajustável na tela).
 
-Com 21 jogadores são 210 duplas possíveis e ~63 observações de dupla por dia. Só depois de
-muitas peladas esses números param de ser ruído — o gate é o que impede um "100% em 1 dia"
+Com 21 jogadores são 210 duplas possíveis e ~63 observações de dupla por pelada. Só depois de
+muitas peladas esses números param de ser ruído — o gate é o que impede um "100% em 1 pelada"
 de encabeçar a lista.
 
 ## Rodando em desenvolvimento
@@ -124,8 +124,8 @@ Uma linha por coisa, e cada linha se explica sozinha:
 
 | Linha | Significado |
 |---|---|
-| `16/09/2026 @ Campo do Ze` | abre o dia; o `@ local` é opcional |
-| `2026-09-16`, `16/09` | outros formatos de data (sem ano, herda o do dia anterior) |
+| `16/09/2026 @ Campo do Ze` | abre a pelada; o `@ local` é opcional |
+| `2026-09-16`, `16/09` | outros formatos de data (sem ano, herda o da pelada anterior) |
 | `TIME: a, b, c` | escala um time |
 | `CASA 2x1 FORA` | um jogo (vale `2-1` e `2 x 1`) |
 | `CASA 2x1 FORA: tico, lelo` | o mesmo jogo com os artilheiros |
@@ -133,7 +133,7 @@ Uma linha por coisa, e cada linha se explica sozinha:
 | `tico (gc)` | gol contra — conta para o outro time, e não entra na artilharia dele |
 | `tico x2`, `2x tico`, `tico (2)` | dois gols do mesmo jogador |
 | `MVP: nome`, `Local: nome`, `Obs: texto` | opcionais |
-| `---` | separa um dia do próximo |
+| `---` | separa uma pelada da próxima |
 | `# comentário` | ignorado |
 
 Os artilheiros também podem ficar na **linha de baixo** do jogo, sem os dois-pontos —
@@ -157,7 +157,7 @@ O parser **recusa** o texto quando há erro estrutural (time jogando contra si m
 não escalado, jogador em dois times, mais gols anotados do que o placar, quantidade de gols
 entre parênteses com mais de dois dígitos) ou quando algo passa dos limites: nome de jogador ou local com mais
 de 80 caracteres, nome de time com mais de 40, mais de 40 jogadores num time, mais de 20
-times num dia, observações com mais de 2000 caracteres. Ele apenas **avisa** quando algo é
+times numa pelada, observações com mais de 2000 caracteres. Ele apenas **avisa** quando algo é
 suspeito mas plausível: artilheiros a menos que o placar, assistência de alguém de outro
 time, MVP fora da escalação.
 
@@ -169,9 +169,9 @@ servidor acessível de fora.
 
 ## O que o grupo escolhe anotar
 
-Em **Config** cada pelada liga ou desliga:
+Em **Config** cada grupo liga ou desliga:
 
-- **Anotar quem fez os gols** — desligado, o dia guarda só os placares.
+- **Anotar quem fez os gols** — desligado, a pelada guarda só os placares.
 - **Anotar quem deu a assistência** — cada gol pode ter no máximo uma, de alguém do
   **mesmo time**, e gol contra nunca tem. É opcional gol a gol: registrar o gol sem saber
   quem deu o passe é normal.
@@ -179,16 +179,16 @@ Em **Config** cada pelada liga ou desliga:
 As opções de gol e assistência **governam o que a interface mostra**: com artilheiro
 desligado somem as colunas de gol e assistência do ranking, a ordenação por gols e o
 artilheiro do dia; com assistência desligada some só a parte dela. Quando o grupo anota
-artilharia, a aba Dias sempre avisa quantos dias têm gols anotados que não fecham com o
+artilharia, a aba Peladas sempre avisa quantas peladas têm gols anotados que não fecham com o
 placar.
 O texto importado guarda o que estiver escrito de qualquer jeito — desligar a opção
 esconde, não apaga.
 
-A pelada também escolhe um **local padrão**. Ele entra selecionado num dia novo e vale na
+O grupo também escolhe um **local padrão**. Ele entra selecionado numa pelada nova e vale na
 importação quando a anotação não traz `@ local` — na prática, quem joga sempre no mesmo
 campo nunca mais digita o nome dele.
 
-Renomear a pelada **muda o link** (`/g/<slug>`) junto, e o link antigo para de funcionar —
+Renomear o grupo **muda o link** (`/g/<slug>`) junto, e o link antigo para de funcionar —
 a tela de Config avisa antes de salvar.
 
 No formulário, cada gol vira uma etiqueta. **Tocar na etiqueta abre o editor daquele gol**,
@@ -204,23 +204,23 @@ do tema e não muda de desenho entre sistemas.
 
 Além da tabela do dia, ranking e artilharia:
 
-- **Aba Estatísticas** — números da pelada, não de jogador: dias, jogos, jogos por dia, % de empates,
-  gols, gols por jogo e por dia, e assistências quando o grupo anota. Embaixo, os
+- **Aba Estatísticas** — números do grupo, não de jogador: peladas, jogos, jogos por pelada, % de empates,
+  gols, gols por jogo e por pelada, e assistências quando o grupo anota. Embaixo, os
   placares mais comuns e o gráfico de gols.
 - **Aba Jogadores** — o índice de todo mundo, ordenável por aproveitamento, nome,
-  gols, assistências, MVPs, títulos e dias; empatados aparecem juntos. Abre com os dez
+  gols, assistências, MVPs, títulos e peladas; empatados aparecem juntos. Abre com os dez
   primeiros e a busca só aparece ao expandir, para não empurrar os gráficos para longe.
   Embaixo vêm a evolução, as duplas e quem passa pra quem.
 - **Filtro de período** (tudo / 3 / 6 / 12 meses / intervalo) que vale para o ranking e
   os gráficos.
-- **Últimos 5** — aproveitamento nos cinco últimos dias jogados, e **presença** sobre os
-  dias do período.
-- **Sequência** de dias como campeão, atual e a maior.
-- **Duplas da pelada** — quem rende mais e menos junto, contado por jogo e com mínimo de dias.
+- **Últimos 5** — aproveitamento nas cinco últimas peladas jogadas, e **presença** sobre as
+  peladas do período.
+- **Sequência** de peladas como campeão, atual e a maior.
+- **Duplas do grupo** — quem rende mais e menos junto, contado por jogo e com mínimo de peladas.
 - **Quem passa pra quem** — o par que mais produz gol, um dando o passe e o outro
   finalizando.
 - **Combinações** — escolha quem joga junto e, se quiser, contra
-  quem; o app acha os dias em que isso aconteceu e compara a campanha com o que se
+  quem; o app acha as peladas em que isso aconteceu e compara a campanha com o que se
   esperaria dos jogadores separados.
 
 ### Os gráficos
@@ -233,18 +233,18 @@ dois nomes, em vez de desligar dezenove.
 Do lado do grupo, e não do jogador:
 
 - **Placares mais comuns**, contando os dois lados juntos — `1x0` e `0x1` são o mesmo
-  placar. É o gráfico que mostra o caráter da pelada: na temporada de demonstração, 47%
+  placar. É o gráfico que mostra o caráter do grupo: na temporada de demonstração, 47%
   dos jogos terminam 0x0. Por isso não existe "maior goleada": jogo que acaba em 2 gols
   ou 10 minutos quase nunca passa de 2x0.
-- **Gols** em barras, alternando **por dia** e **por jogo** (a média de cada dia).
+- **Gols** em barras, alternando **por pelada** e **por jogo** (a média de cada pelada).
 
 ### A tela do jogador
 
 Cada jogador tem a sua (`/groups/<id>/players/<id>`), e ali a comparação é **com ele
 mesmo**, não com a média do grupo:
 
-- **Com X / sem X** — o aproveitamento do seu time nos dias com cada parceiro, contra os
-  dias sem ele. Um parceiro que nunca faltou não tem base de comparação, e a tabela diz
+- **Com X / sem X** — o aproveitamento do seu time nas peladas com cada parceiro, contra as
+  peladas sem ele. Um parceiro que nunca faltou não tem base de comparação, e a tabela diz
   isso em vez de inventar um número.
 - **Contra X / sem enfrentar X** — o mesmo para adversários, usando só os jogos contra
   o time dele.
@@ -252,54 +252,54 @@ mesmo**, não com a média do grupo:
   quem e contra quem.
 
 A diferença importa: comparar "com o fulano" contra a média do grupo mistura o efeito do
-parceiro com a fase do próprio jogador. Comparar com os dias sem ele controla isso.
+parceiro com a fase do próprio jogador. Comparar com as peladas sem ele controla isso.
 
 ## Servidor MCP
 
-Um assistente (Claude, ChatGPT) pode consultar a pelada, e o dono pode lançar dias por ele, via
+Um assistente (Claude, ChatGPT) pode consultar o grupo, e o dono pode lançar peladas por ele, via
 [MCP](https://modelcontextprotocol.io). São dois servidores dentro do próprio backend, que viram
 dois connectors:
 
 | Endereço | Conta | O que faz |
 |---|---|---|
-| `https://<domínio>/mcp/public` | não precisa | só leitura, de pelada pública ou privada com o link |
-| `https://<domínio>/mcp` | a do Peladex, via OAuth | tudo do público, as peladas da conta pelo nome e lançar dias nelas |
+| `https://<domínio>/mcp/public` | não precisa | só leitura, de grupo público ou privado com o link |
+| `https://<domínio>/mcp` | a do Peladex, via OAuth | tudo do público, os grupos da conta pelo nome e lançar peladas neles |
 
 No claude.ai, é adicionar um connector com a URL. No `/mcp`, o assistente abre o Peladex para
 você entrar e autorizar.
 
-Nenhum dos dois abre algo que o link já não abra. Cada tool recebe a pelada como argumento — o
-link (`https://…/g/<slug>`, com o `?t=…` se for privada) ou o slug — e não existe busca nem
-lista de peladas dos outros. Jogadores vão **por nome**; um nome que não fecha com ninguém
+Nenhum dos dois abre algo que o link já não abra. Cada tool recebe o grupo como argumento — o
+link (`https://…/g/<slug>`, com o `?t=…` se for privado) ou o slug — e não existe busca nem
+lista de grupos dos outros. Jogadores vão **por nome**; um nome que não fecha com ninguém
 volta com as opções.
 
 | Tool | Onde | O que devolve ou faz |
 |---|---|---|
-| `group_summary` | os dois | o que a pelada anota, a pontuação, quantos dias de cada tipo e o elenco |
+| `group_summary` | os dois | o que o grupo anota, a pontuação, quantas peladas de cada tipo e o elenco |
 | `ranking` | os dois | o ranking do período, com as posições preferidas de cada jogador |
-| `player` | os dois | os números de um jogador, os últimos dias e com quem e contra quem ele rende |
+| `player` | os dois | os números de um jogador, as últimas peladas e com quem e contra quem ele rende |
 | `pairs` | os dois | as duplas que mais e menos rendem juntas, e quem passa pra quem |
 | `rivalries` | os dois | os confrontos mais desiguais, mais jogados e mais equilibrados |
 | `combo` | os dois | a campanha de um conjunto de jogadores no mesmo time, opcionalmente contra outro |
-| `recent_days` | os dois | os últimos dias, com times, jogos e artilheiros |
-| `my_groups` | `/mcp` | as peladas de que a conta é dona |
-| `preview_day` | `/mcp` | confere a anotação de um dia sem gravar |
-| `commit_day` | `/mcp` | grava o dia, depois de a pessoa confirmar o preview |
+| `recent_days` | os dois | as últimas peladas, com times, jogos e artilheiros |
+| `my_groups` | `/mcp` | os grupos de que a conta é dona |
+| `preview_day` | `/mcp` | confere a anotação de uma pelada sem gravar |
+| `commit_day` | `/mcp` | grava a pelada, depois de a pessoa confirmar o preview |
 | `set_player_positions` | `/mcp` | troca as posições preferidas de um jogador |
 
 Mais o prompt `team_of_period`, que pede ao assistente o time do período montado por posição.
 
-**O MCP não apaga nada.** Não há tool de apagar dia, jogador, local ou pelada, e `commit_day`
-recusa uma data que já tem dia, do mesmo jeito que a importação: para corrigir um dia lançado, o
+**O MCP não apaga nada.** Não há tool de apagar pelada, jogador, local ou grupo, e `commit_day`
+recusa uma data que já tem pelada, do mesmo jeito que a importação: para corrigir uma pelada lançada, o
 caminho é a tela. Só o dono escreve.
 
 As respostas são pequenas de propósito: cada tool devolve só o que a pergunta pede, nunca o
-histórico inteiro. As regras para ler os números (rodízio e jogo único não se misturam, o corte
+histórico inteiro. As regras para ler os números (rei da mesa e jogo único não se misturam, o corte
 de `min_days` nas duplas, o placar como fonte da verdade) vão nas instruções do servidor, para
-o assistente não anunciar um "100% juntos" tirado de um dia só.
+o assistente não anunciar um "100% juntos" tirado de uma pelada só.
 
 O limite de uso **não é por IP**: as chamadas de um connector saem todas da nuvem do
-assistente. No `/mcp/public` cada pelada tem o seu limite e existe um teto para o servidor
+assistente. No `/mcp/public` cada grupo tem o seu limite e existe um teto para o servidor
 inteiro; no `/mcp` o limite é por conta, e `preview_day` e `commit_day` dividem o mesmo limite
 da importação de texto.
 
@@ -354,7 +354,7 @@ cd backend
 
 Cada execução usa um SQLite temporário, migrado pelo Alembic como o banco de produção.
 `tests/test_queries.py` protege contra N+1: o número de queries de um request não pode
-crescer com a quantidade de dias.
+crescer com a quantidade de peladas.
 
 ## Deploy na VPS (Docker Compose + Cloudflare Tunnel)
 
@@ -391,11 +391,11 @@ header não escapa do rate limit, mesmo que o edge um dia passe a anexar em vez 
 O banco sobe vazio e as migrations rodam sozinhas no startup. Então, pela interface:
 
 1. `/register` — crie a sua conta.
-2. Crie a pelada e deixe-a **pública** se quiser mandar o link no grupo.
+2. Crie o grupo e deixe-o **público** se quiser mandar o link no grupo.
 3. Em **Config**, ligue o que vai anotar (artilheiro, assistência) e escolha o local padrão.
-4. Em **Importar texto**, cole o histórico — vários dias de uma vez, separados por `---`.
+4. Em **Importar texto**, cole o histórico — várias peladas de uma vez, separadas por `---`.
 5. **Feche o cadastro.** Por padrão qualquer um que ache o site cria conta — não é perigoso
-   (cada um só enxerga as próprias peladas), mas depois que a sua conta existe não há razão
+   (cada um só enxerga os próprios grupos), mas depois que a sua conta existe não há razão
    para deixar aberto:
 
    ```bash
@@ -429,7 +429,7 @@ mexa no schema.
 | `PELADEX_PUBLIC_URL` | `http://localhost:5173` | Endereço público do site. **Obrigatório em produção** para o OAuth do MCP; o compose monta com `PELADEX_DOMAIN` |
 | `PELADEX_OAUTH_REDIRECT_URIS` | claude.ai e ChatGPT | Redirects de OAuth aceitos, separados por vírgula; um `*` no fim casa por prefixo. `http://localhost` vale sempre |
 | `PELADEX_RATE_LIMIT_*` | ver `.env.example` | Limites por IP de login, registro, páginas públicas, fotos públicas e importação de texto |
-| `PELADEX_RATE_LIMIT_MCP_*` | ver `.env.example` | Limites dos servidores MCP: por pelada e no total no público, por conta no outro |
+| `PELADEX_RATE_LIMIT_MCP_*` | ver `.env.example` | Limites dos servidores MCP: por grupo e no total no público, por conta no outro |
 | `PELADEX_RATE_LIMIT_OAUTH_REGISTER` | `30/hour` | Registros de cliente OAuth, no servidor inteiro |
 | `PELADEX_RATE_LIMIT_OAUTH_AUTHORIZE` | `20/minute` | Pedidos de autorização OAuth, por cliente |
 
