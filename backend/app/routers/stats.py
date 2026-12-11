@@ -25,12 +25,12 @@ def get_evolution(group_id: int, period: schemas.Period = Depends(),
 
 @router.get("/players/{player_id}/detail", response_model=schemas.PlayerDetailOut)
 def get_player_detail(group_id: int, player_id: int,
-                      min_days: schemas.MinDays = pairs.MIN_PAIR_DAYS,
+                      min_matchdays: schemas.MinMatchdays = pairs.MIN_PAIR_MATCHDAYS,
                       period: schemas.Period = Depends(),
                       _: models.User = Depends(require_owner),
                       db: DBSession = Depends(get_session)):
     detail = player_stats.compute_player_detail(
-        db, load_group(db, group_id), player_id, min_days, period
+        db, load_group(db, group_id), player_id, min_matchdays, period
     )
     if detail is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Jogador não encontrado")
@@ -38,21 +38,21 @@ def get_player_detail(group_id: int, player_id: int,
 
 
 @router.get("/pairs", response_model=schemas.PairLeaderboard)
-def get_pairs(group_id: int, min_days: schemas.MinDays = pairs.MIN_PAIR_DAYS,
+def get_pairs(group_id: int, min_matchdays: schemas.MinMatchdays = pairs.MIN_PAIR_MATCHDAYS,
               limit: int = Query(10, ge=1, le=50), period: schemas.Period = Depends(),
               _: models.User = Depends(require_owner),
               db: DBSession = Depends(get_session)):
     return pairs.compute_pair_leaderboard(
-        db, load_group(db, group_id), min_days, limit, period
+        db, load_group(db, group_id), min_matchdays, limit, period
     )
 
 
 @router.get("/rivalries", response_model=schemas.RivalryBoard)
-def get_rivalries(group_id: int, min_days: schemas.MinDays = pairs.MIN_PAIR_DAYS,
+def get_rivalries(group_id: int, min_matchdays: schemas.MinMatchdays = pairs.MIN_PAIR_MATCHDAYS,
                   limit: int = Query(10, ge=1, le=50), period: schemas.Period = Depends(),
                   _: models.User = Depends(require_owner),
                   db: DBSession = Depends(get_session)):
-    return pairs.compute_rivalries(db, load_group(db, group_id), min_days, limit, period)
+    return pairs.compute_rivalries(db, load_group(db, group_id), min_matchdays, limit, period)
 
 
 @router.post("/combo", response_model=schemas.ComboOut)

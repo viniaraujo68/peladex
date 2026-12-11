@@ -83,8 +83,8 @@ export function overallLines(left, right, unit, tracking) {
 			? [compareLine(t('compare.metric.goal_share'), left.goal_share, right.goal_share, formatRate)]
 			: []),
 		dayShare(t('compare.dayShare.titles'), (row) => row.titles),
-		...(scorers ? [dayShare(t('compare.dayShare.topScorer'), (row) => row.top_scorer_days)] : []),
-		...(assists ? [dayShare(t('compare.dayShare.topAssister'), (row) => row.top_assister_days)] : []),
+		...(scorers ? [dayShare(t('compare.dayShare.topScorer'), (row) => row.top_scorer_matchdays)] : []),
+		...(assists ? [dayShare(t('compare.dayShare.topAssister'), (row) => row.top_assister_matchdays)] : []),
 		dayShare(t('compare.dayShare.mvp'), (row) => row.mvp_count)
 	];
 }

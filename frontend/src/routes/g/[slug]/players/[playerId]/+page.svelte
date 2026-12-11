@@ -10,7 +10,7 @@
 	import PlayerTitle from '$lib/components/PlayerTitle.svelte';
 	import { Tabs } from '@viniaraujo68/plinth/components';
 	import { publicTabs } from '$lib/groupTabs.js';
-	import { mixesDayTypes, setDayTypeContext } from '$lib/dayType.js';
+	import { mixesMatchdayTypes, setMatchdayTypeContext } from '$lib/matchdayType.js';
 	import { viewFilterQuery } from '$lib/period.js';
 	import { publicPhotoUrl } from '$lib/photo.js';
 
@@ -19,7 +19,7 @@
 	 *   detail: import('$lib/types.js').PlayerDetail|null,
 	 *   group: import('$lib/types.js').PublicGroup|null,
 	 *   status: number,
-	 *   minDays: number
+	 *   minMatchdays: number
 	 * } }}
 	 */
 	let { data } = $props();
@@ -28,7 +28,7 @@
 	const group = $derived(data.group);
 
 	setGroupTracking(() => group);
-	setDayTypeContext(() => detail?.days);
+	setMatchdayTypeContext(() => detail?.matchday_types);
 	const token = $derived(page.url.searchParams.get('t'));
 	const slug = $derived(/** @type {string} */ (page.params.slug));
 
@@ -46,7 +46,7 @@
 	const tabHref = (tab) => `/g/${slug}?${[`tab=${tab}`, filterQuery].filter(Boolean).join('&')}`;
 
 	/** @param {number} value */
-	function setMinDays(value) {
+	function setMinMatchdays(value) {
 		const url = new URL(page.url);
 		url.searchParams.set('min', String(value));
 		goto(url, { keepFocus: true, noScroll: true });
@@ -88,7 +88,7 @@
 			class="mb-6"
 		/>
 	</div>
-	<ViewFilters days={detail.days} mixedDays={mixesDayTypes(group.matchdays)} />
+	<ViewFilters days={detail.matchday_types} mixedDays={mixesMatchdayTypes(group.matchdays)} />
 	<div id="public-panel" role="tabpanel" aria-labelledby="ptab-players">
 		<PlayerTitle
 			name={detail.name}
@@ -101,8 +101,8 @@
 			<PlayerProfile
 				{detail}
 				evolution={group.evolution}
-				minDays={data.minDays}
-				onMinDays={setMinDays}
+				minMatchdays={data.minMatchdays}
+				onMinMatchdays={setMinMatchdays}
 				{playerHref}
 			/>
 		{/key}

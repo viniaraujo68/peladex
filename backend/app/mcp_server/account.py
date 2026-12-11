@@ -26,8 +26,8 @@ ACCOUNT_INSTRUCTIONS = INSTRUCTIONS + """
 This connection is signed in to a Peladex account. It reads any group the public server \
 reads, plus the account's own groups by name, and it records new matchdays on the groups the \
 account owns. It never deletes anything and never replaces a day that already exists: fixing a \
-recorded day is done in the app. Always show the user the preview_day result and wait for a \
-clear yes before calling commit_day.
+recorded day is done in the app. Always show the user the preview_matchday result and wait for a \
+clear yes before calling commit_matchday.
 """
 NOTES_FORMAT = """\
 Notes format, one thing per line:
@@ -42,7 +42,7 @@ never "2:1". Scorers may be missing: the score is what counts."""
 WRITE = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False,
                         open_world_hint=False)
 COMMIT_REFUSALS = {
-    "import_invalid": ("The text has errors. Call preview_day, fix what it reports and show "
+    "import_invalid": ("The text has errors. Call preview_matchday, fix what it reports and show "
                        "the user the result before committing."),
     "unknown_players": ("These players do not exist in the group yet: {details}. Ask the user "
                         "whether they are new people or misspelled names, then pass "
@@ -127,13 +127,13 @@ def _issue_lines(issues: list[schemas.ImportIssueOut]) -> list[dict[str, Any]]:
     ]
 
 
-def preview_day(db: DBSession, group: models.Group, text: str) -> dict[str, Any]:
+def preview_matchday(db: DBSession, group: models.Group, text: str) -> dict[str, Any]:
     out = importer.preview(db, group, importer.parse(db, group, text))
     return {
         "ok": out.ok,
         "issues": _issue_lines(out.issues),
         "new_players": out.new_players,
-        "days": [
+        "matchdays": [
             {
                 "date": day.date,
                 "venue": day.venue,
@@ -166,7 +166,7 @@ def preview_day(db: DBSession, group: models.Group, text: str) -> dict[str, Any]
     }
 
 
-def commit_day(db: DBSession, group: models.Group, text: str,
+def commit_matchday(db: DBSession, group: models.Group, text: str,
                create_missing_players: bool) -> dict[str, Any]:
     result = importer.parse(db, group, text)
     refused = importer.refusal(db, group, result, create_missing_players)
@@ -205,28 +205,35 @@ def register_account_tools(server: MCPServer) -> None:
         with DBSession(engine) as db:
             return dumps(my_groups(db, current_user_id()))
 
-    @server.tool(name="preview_day", structured_output=False, annotations=READ_ONLY, description=(
-        "Check a day's notes without saving anything. Returns the days as they were "
+    @server.tool(name="preview_matchday", structured_output=False, annotations=READ_ONLY, description=(
+        "Check a matchday's notes without saving anything. Returns the matchdays as they were "
         "understood, each day's table, the players that would be created and every error or "
         "warning with its line. Errors block saving; warnings do not. Call it before "
-        "commit_day, rewriting the user's raw notes into the format below first.\n\n"
+        "commit_matchday, rewriting the user's raw notes into the format below first.\n\n"
         + NOTES_FORMAT))
-    def preview_day_tool(group: GroupArg, text: TextArg) -> str:
+    def preview_matchday_tool(group: GroupArg, text: TextArg) -> str:
         with DBSession(engine) as db:
-            return dumps(preview_day(db, open_owned_group(db, group), text))
+            return dumps(preview_matchday(db, open_owned_group(db, group), text))
 
-    @server.tool(name="commit_day", structured_output=False, annotations=WRITE, description=(
-        "Save the days of a text already checked with preview_day. Call it only after the "
+    @server.tool(name="commit_matchday", structured_output=False, annotations=WRITE, description=(
+        "Save the matchdays of a text already checked with preview_matchday. Call it only after the "
         "user has seen the preview and confirmed. It refuses a text with errors, a date that "
         "already has a day, and players that do not exist yet unless create_missing_players "
         "is true."))
-    def commit_day_tool(group: GroupArg, text: TextArg,
-                        create_missing_players: Annotated[bool, Field(description=(
-                            "Create the players preview_day listed in new_players. Only after "
-                            "the user confirmed they are new people."))] = False) -> str:
+    def commit_matchday_tool(
+        group: GroupArg,
+        text: TextArg,
+        create_missing_players: Annotated[bool, Field(description=(
+            "Create the players preview_matchday listed in new_players. Only after "
+            "the user confirmed they are new people."))] = False,
+    ) -> str:
         with DBSession(engine) as db:
-            return dumps(commit_day(db, open_owned_group(db, group), text,
-                                    create_missing_players))
+            return dumps(commit_matchday(
+                db,
+                open_owned_group(db, group),
+                text,
+                create_missing_players,
+            ))
 
     @server.tool(name="set_player_positions", structured_output=False, annotations=ToolAnnotations(
         read_only_hint=False, destructive_hint=True, idempotent_hint=True,

@@ -16,12 +16,12 @@
 		PUBLIC_TAB_IDS,
 		hasUnitFilter,
 		hasViewFilters,
-		tabDefaultDayType,
+		tabDefaultMatchdayType,
 		publicTabs,
 		unitFilterTitle
 	} from '$lib/groupTabs.js';
 	import ViewFilters from '$lib/components/ViewFilters.svelte';
-	import { dayTypeParam, mixesDayTypes, setDayTypeContext } from '$lib/dayType.js';
+	import { matchdayTypeParam, mixesMatchdayTypes, setMatchdayTypeContext } from '$lib/matchdayType.js';
 	import { createGroupView, withQuery } from '$lib/groupView.svelte.js';
 
 	/** @type {{ data: { group: import('$lib/types.js').PublicGroup|null, status: number } }} */
@@ -32,7 +32,7 @@
 	const token = $derived(page.url.searchParams.get('t'));
 
 	setGroupTracking(() => group);
-	setDayTypeContext(() => group?.stats.days);
+	setMatchdayTypeContext(() => group?.stats.matchday_types);
 	const slug = $derived(/** @type {string} */ (page.params.slug));
 
 	const error = $derived(publicErrorMessage(data.status));
@@ -41,7 +41,7 @@
 
 	const tabs = $derived(publicTabs());
 
-	const dayType = $derived(dayTypeParam(page.url.searchParams));
+	const matchdayType = $derived(matchdayTypeParam(page.url.searchParams));
 	const period = $derived(periodParam(page.url.searchParams));
 
 	/** @param {number} playerId */
@@ -62,7 +62,7 @@
 		[tokenQuery, viewFilterQuery(page.url.searchParams)].filter(Boolean).join('&')
 	);
 	const profileQuery = $derived(
-		[tokenQuery, viewFilterQuery(page.url.searchParams, tabDefaultDayType(view.tab))]
+		[tokenQuery, viewFilterQuery(page.url.searchParams, tabDefaultMatchdayType(view.tab))]
 			.filter(Boolean)
 			.join('&')
 	);
@@ -136,10 +136,10 @@
 
 	{#if hasViewFilters(view.tab)}
 		<ViewFilters
-			days={group.stats.days}
-			mixedDays={mixesDayTypes(group.matchdays)}
+			days={group.stats.matchday_types}
+			mixedDays={mixesMatchdayTypes(group.matchdays)}
 			narrow={view.tab === 'matchdays'}
-			defaultDayType={tabDefaultDayType(view.tab) ?? undefined}
+			defaultMatchdayType={tabDefaultMatchdayType(view.tab) ?? undefined}
 			unit={hasUnitFilter(view.tab, group.track_scorers)}
 			unitTitle={unitFilterTitle(view.tab, group.track_scorers && group.track_assists)}
 		/>
@@ -155,7 +155,7 @@
 			<MatchdaysList
 				matchdays={group.matchdays}
 				{period}
-				dayType={dayType ?? 'all'}
+				matchdayType={matchdayType ?? 'all'}
 				showMismatch={false}
 				{playerHref}
 				photoUrl={(playerId, version) => publicPhotoUrl(slug, playerId, version, token)}
@@ -172,7 +172,7 @@
 				comboAccess={tokenQuery}
 				{players}
 				{period}
-				{dayType}
+				{matchdayType}
 				{playerHref}
 			/>
 		{/if}

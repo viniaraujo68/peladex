@@ -112,13 +112,13 @@
  * @property {number} assists
  */
 
-/** @typedef {'rotation'|'single'|'all'} DayType */
+/** @typedef {'winner_stays_on'|'single'|'all'} MatchdayType */
 
 /**
- * @typedef {object} Days
- * @property {DayType} day_type
- * @property {number} rotation_matchdays
- * @property {number} single_game_matchdays
+ * @typedef {object} MatchdayTypes
+ * @property {MatchdayType} matchday_type
+ * @property {number} winner_stays_on_matchdays
+ * @property {number} single_match_matchdays
  */
 
 /**
@@ -138,7 +138,7 @@
  * @property {number} total_goals
  * @property {number} total_assists
  * @property {boolean} goal_mismatch
- * @property {boolean} single_game
+ * @property {boolean} single_match
  */
 
 /**
@@ -193,9 +193,9 @@
  * @property {number|null} assist_share
  * @property {number|null} contribution_share
  * @property {number} mvp_count
- * @property {number} top_scorer_days
- * @property {number} top_assister_days
- * @property {number} top_contributor_days
+ * @property {number} top_scorer_matchdays
+ * @property {number} top_assister_matchdays
+ * @property {number} top_contributor_matchdays
  * @property {number} titles
  * @property {number} title_rate
  * @property {number} presence
@@ -216,11 +216,11 @@
 
 /**
  * @typedef {object} Stats
- * @property {Days} days
+ * @property {MatchdayTypes} matchday_types
  * @property {PlayerRow[]} ranking
  * @property {PlayerRow[]} previous_ranking
  * @property {number} total_matchdays
- * @property {number} min_matchdays
+ * @property {number} min_qualifying_matchdays
  * @property {number} total_matches
  * @property {number} total_goals
  * @property {number} total_assists
@@ -235,7 +235,7 @@
  * @property {string} player_a
  * @property {number} player_b_id
  * @property {string} player_b
- * @property {number} days
+ * @property {number} matchdays
  * @property {number} win_rate
  * @property {number} expected
  * @property {number} delta
@@ -248,7 +248,7 @@
  * @property {PairLeaderRow[]} together
  * @property {PairLeaderRow[]} apart
  * @property {AssistLink[]} assists
- * @property {number} min_days
+ * @property {number} min_matchdays
  */
 
 /**
@@ -257,7 +257,7 @@
  * @property {string} leader
  * @property {number} trailer_id
  * @property {string} trailer
- * @property {number} days
+ * @property {number} matchdays
  * @property {number} matches
  * @property {number} wins
  * @property {number} draws
@@ -270,7 +270,7 @@
  * @property {RivalryRow[]} lopsided
  * @property {RivalryRow[]} classics
  * @property {RivalryRow[]} balanced
- * @property {number} min_days
+ * @property {number} min_matchdays
  */
 
 /**
@@ -283,7 +283,7 @@
 
 /**
  * @typedef {object} ComboResult
- * @property {number} days
+ * @property {number} matchdays
  * @property {number} matches
  * @property {number} wins
  * @property {number} draws
@@ -325,7 +325,7 @@
  * @property {number} assists
  * @property {number} goals_per_match
  * @property {number} players
- * @property {boolean} single_game
+ * @property {boolean} single_match
  */
 
 /**
@@ -361,9 +361,9 @@
  * @typedef {object} PairRow
  * @property {number} player_id
  * @property {string} name
- * @property {number} days
+ * @property {number} matchdays
  * @property {number} win_rate
- * @property {number} days_without
+ * @property {number} matchdays_without
  * @property {number|null} win_rate_without
  * @property {number|null} delta
  */
@@ -384,7 +384,7 @@
  * @property {number} assists
  * @property {boolean} champion
  * @property {boolean} mvp
- * @property {boolean} single_game
+ * @property {boolean} single_match
  */
 
 /**
@@ -394,12 +394,12 @@
  * @property {number|null} age
  * @property {string[]} positions
  * @property {string|null} photo_version
- * @property {Days} days
+ * @property {MatchdayTypes} matchday_types
  * @property {PlayerRow} summary
  * @property {PlayerMatchdayRow[]} history
  * @property {PairRow[]} partners
  * @property {PairRow[]} opponents
- * @property {number} min_days
+ * @property {number} min_matchdays
  */
 
 /**

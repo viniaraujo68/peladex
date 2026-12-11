@@ -48,8 +48,8 @@ Ranking, jogadores, estatísticas, duplas, gráficos e combinações têm o sele
 mesmas contas de sempre, sem regra especial. "Todas" mistura os dois, como antes, e avisa
 que ali aproveitamento e médias por jogo comparam jogos de tamanhos diferentes. O padrão
 é Rei da mesa; um grupo que nunca teve rei da mesa abre em Todas, e o seletor só aparece quando
-existem os dois tipos. A escolha fica na URL (`?day_type=single`) e na API pelo mesmo
-parâmetro (`rotation`, `single` ou `all`). A lista de peladas mostra todas, com um selo no
+existem os dois tipos. A escolha fica na URL (`?matchday_type=single`) e na API pelo mesmo
+parâmetro (`winner_stays_on`, `single` ou `all`). A lista de peladas mostra todas, com um selo no
 jogo único.
 
 ### O que as estatísticas de dupla medem — e o que não medem
@@ -63,7 +63,7 @@ O quadro de Duplas, as Rivalidades e o perfil contam do mesmo jeito. Por isso:
   "sem" soma os outros jogos do jogador;
 - `opponents` soma os jogos em que os dois estavam em lados opostos, e o "sem" soma os
   outros jogos do jogador;
-- pares com menos de `min_days` peladas juntos **não aparecem** (padrão 3, ajustável na tela).
+- pares com menos de `min_matchdays` peladas juntos **não aparecem** (padrão 3, ajustável na tela).
 
 Com 21 jogadores são 210 duplas possíveis e ~63 observações de dupla por pelada. Só depois de
 muitas peladas esses números param de ser ruído — o gate é o que impede um "100% em 1 pelada"
@@ -281,26 +281,26 @@ volta com as opções.
 | `pairs` | os dois | as duplas que mais e menos rendem juntas, e quem passa pra quem |
 | `rivalries` | os dois | os confrontos mais desiguais, mais jogados e mais equilibrados |
 | `combo` | os dois | a campanha de um conjunto de jogadores no mesmo time, opcionalmente contra outro |
-| `recent_days` | os dois | as últimas peladas, com times, jogos e artilheiros |
+| `recent_matchdays` | os dois | as últimas peladas, com times, jogos e artilheiros |
 | `my_groups` | `/mcp` | os grupos de que a conta é dona |
-| `preview_day` | `/mcp` | confere a anotação de uma pelada sem gravar |
-| `commit_day` | `/mcp` | grava a pelada, depois de a pessoa confirmar o preview |
+| `preview_matchday` | `/mcp` | confere a anotação de uma pelada sem gravar |
+| `commit_matchday` | `/mcp` | grava a pelada, depois de a pessoa confirmar o preview |
 | `set_player_positions` | `/mcp` | troca as posições preferidas de um jogador |
 
 Mais o prompt `team_of_period`, que pede ao assistente o time do período montado por posição.
 
-**O MCP não apaga nada.** Não há tool de apagar pelada, jogador, local ou grupo, e `commit_day`
+**O MCP não apaga nada.** Não há tool de apagar pelada, jogador, local ou grupo, e `commit_matchday`
 recusa uma data que já tem pelada, do mesmo jeito que a importação: para corrigir uma pelada lançada, o
 caminho é a tela. Só o dono escreve.
 
 As respostas são pequenas de propósito: cada tool devolve só o que a pergunta pede, nunca o
 histórico inteiro. As regras para ler os números (rei da mesa e jogo único não se misturam, o corte
-de `min_days` nas duplas, o placar como fonte da verdade) vão nas instruções do servidor, para
+de `min_matchdays` nas duplas, o placar como fonte da verdade) vão nas instruções do servidor, para
 o assistente não anunciar um "100% juntos" tirado de uma pelada só.
 
 O limite de uso **não é por IP**: as chamadas de um connector saem todas da nuvem do
 assistente. No `/mcp/public` cada grupo tem o seu limite e existe um teto para o servidor
-inteiro; no `/mcp` o limite é por conta, e `preview_day` e `commit_day` dividem o mesmo limite
+inteiro; no `/mcp` o limite é por conta, e `preview_matchday` e `commit_matchday` dividem o mesmo limite
 da importação de texto.
 
 ### OAuth

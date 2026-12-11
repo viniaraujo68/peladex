@@ -8,7 +8,7 @@ from . import lineup, models, players, schemas
 from .player_stats import (
     active_matchdays,
     aggregate,
-    is_single_game,
+    is_single_match,
     matchday_assists,
     matchday_goals,
     player_names,
@@ -177,7 +177,7 @@ def serialize_matchday(
         total_goals=count_goals(matchday.matches),
         total_assists=sum(assists.values()),
         goal_mismatch=_goal_mismatch(matchday, group),
-        single_game=is_single_game(matchday),
+        single_match=is_single_match(matchday),
     )
 
 

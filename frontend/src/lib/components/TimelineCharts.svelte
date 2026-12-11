@@ -1,5 +1,5 @@
 <script>
-	import { getDayTypeView } from '$lib/dayType.js';
+	import { getMatchdayTypeView } from '$lib/matchdayType.js';
 	import { SegmentedControl } from '@viniaraujo68/plinth/components';
 	import { onMount } from 'svelte';
 	import { getThemeContext } from '@viniaraujo68/plinth/theme';
@@ -11,7 +11,7 @@
 	let { timeline } = $props();
 
 	const theme = getThemeContext();
-	const dayView = getDayTypeView();
+	const dayView = getMatchdayTypeView();
 
 	let goalsCanvas = $state(/** @type {HTMLCanvasElement|undefined} */ (undefined));
 	/** @type {import('chart.js').Chart | null} */
@@ -57,7 +57,7 @@
 						{
 							label: perMatch ? t('chart.goalsPerMatch') : t('chart.goalsPerMatchday'),
 							data: points.map((p) => (perMatch ? p.goals_per_match : p.goals)),
-							backgroundColor: points.map((p) => (p.single_game ? singleBar : bar)),
+							backgroundColor: points.map((p) => (p.single_match ? singleBar : bar)),
 							borderRadius: 4,
 							borderSkipped: 'bottom',
 							borderWidth: 2,
@@ -77,7 +77,7 @@
 								label: (ctx) => {
 									const point = points[ctx.dataIndex];
 									const matches = t('common.matches', { count: point.matches });
-									const kind = point.single_game ? `, ${t('day.singleGame').toLocaleLowerCase()}` : '';
+									const kind = point.single_match ? `, ${t('day.singleMatch').toLocaleLowerCase()}` : '';
 									if (perMatch) {
 										return `${formatNumber(point.goals_per_match)}, ${matches}${kind}`;
 									}

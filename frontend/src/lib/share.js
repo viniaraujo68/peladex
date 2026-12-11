@@ -44,7 +44,7 @@ export function matchdayMessage(matchday, { groupName, link, trackScorers, track
 	const champion = team(matchday.champion_team_id);
 	lines.push(champion ? `🏆 ${t('day.champion')}: *${champion}*` : `🤝 ${t('day.noChampion')}`);
 
-	if (!matchday.single_game) {
+	if (!matchday.single_match) {
 		lines.push('', `*${t('share.table')}*`);
 		matchday.standings.forEach((s, index) => {
 			const points = t('share.points', { count: s.points });
@@ -52,7 +52,7 @@ export function matchdayMessage(matchday, { groupName, link, trackScorers, track
 		});
 	}
 
-	lines.push('', `*${t(matchday.single_game ? 'day.singleGame' : 'day.matches')}*`);
+	lines.push('', `*${t(matchday.single_match ? 'day.singleMatch' : 'day.matches')}*`);
 	for (const match of matchday.matches) {
 		const home = team(match.home_team_id);
 		const away = team(match.away_team_id);

@@ -6,7 +6,7 @@ import { t } from './i18n.svelte.js';
 /** @typedef {'total'|'match'|'day'} Unit */
 /**
  * @typedef {'win_rate'|'goals'|'assists'|'contributions'|'goal_share'|'assist_share'
- *   |'top_scorer_days'|'top_assister_days'|'top_contributor_days'
+ *   |'top_scorer_matchdays'|'top_assister_matchdays'|'top_contributor_matchdays'
  *   |'titles'|'title_rate'|'mvp_count'|'matchdays'|'matches_per_matchday'|'matches'
  *   |'goals_conceded'|'own_goals'|'best_clean_sheet_streak'} MetricId
  */
@@ -56,9 +56,9 @@ const METRICS = [
 	{ id: 'goals', kind: 'count', perUnit: true, needs: 'scorers' },
 	{ id: 'assists', kind: 'count', perUnit: true, needs: 'assists' },
 	{ id: 'contributions', kind: 'count', perUnit: true, needs: 'assists' },
-	{ id: 'top_scorer_days', kind: 'count', perUnit: false, needs: 'scorers' },
-	{ id: 'top_assister_days', kind: 'count', perUnit: false, needs: 'assists' },
-	{ id: 'top_contributor_days', kind: 'count', perUnit: false, needs: 'assists' },
+	{ id: 'top_scorer_matchdays', kind: 'count', perUnit: false, needs: 'scorers' },
+	{ id: 'top_assister_matchdays', kind: 'count', perUnit: false, needs: 'assists' },
+	{ id: 'top_contributor_matchdays', kind: 'count', perUnit: false, needs: 'assists' },
 	{ id: 'goal_share', kind: 'rate', perUnit: false, needs: 'scorers' },
 	{ id: 'assist_share', kind: 'rate', perUnit: false, needs: 'assists' },
 	{
@@ -184,9 +184,9 @@ export function metricDetail(row, metric) {
 		return t(`metric.detail.${metric.id}`, { count: total, matches: row.matches, days: row.matchdays });
 	}
 	if (
-		metric.id === 'top_scorer_days' ||
-		metric.id === 'top_assister_days' ||
-		metric.id === 'top_contributor_days'
+		metric.id === 'top_scorer_matchdays' ||
+		metric.id === 'top_assister_matchdays' ||
+		metric.id === 'top_contributor_matchdays'
 	) {
 		return t('metric.detailDayLeader', { count: row[metric.id], days: row.matchdays });
 	}

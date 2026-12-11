@@ -17,8 +17,8 @@ export function hasViewFilters(tab) {
 	return FILTERED_TABS.includes(tab);
 }
 
-/** @param {string} tab @returns {import('./types.js').DayType|null} */
-export function tabDefaultDayType(tab) {
+/** @param {string} tab @returns {import('./types.js').MatchdayType|null} */
+export function tabDefaultMatchdayType(tab) {
 	return tab === 'matchdays' ? 'all' : null;
 }
 

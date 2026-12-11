@@ -108,15 +108,15 @@ def test_the_pair_board_ranks_who_assists_whom(api):
 
 def test_the_pair_leaderboard_respects_the_minimum(api):
     group = seeded(api)
-    strict = api.get(f"/api/groups/{group}/pairs?min_days=4").json()
-    assert strict["min_days"] == 4
+    strict = api.get(f"/api/groups/{group}/pairs?min_matchdays=4").json()
+    assert strict["min_matchdays"] == 4
     assert [(r["player_a"], r["player_b"]) for r in strict["together"]] == [("ana", "bia")]
-    assert strict["together"][0]["days"] == 4
+    assert strict["together"][0]["matchdays"] == 4
 
     ana_bia = strict["together"][0]
     assert (ana_bia["assists_a_to_b"], ana_bia["assists_b_to_a"]) == (1, 5)
 
-    loose = api.get(f"/api/groups/{group}/pairs?min_days=1&limit=50").json()
+    loose = api.get(f"/api/groups/{group}/pairs?min_matchdays=1&limit=50").json()
     assert len(loose["together"]) > 1
     assert loose["together"][0]["delta"] >= loose["together"][-1]["delta"]
 
@@ -124,20 +124,20 @@ def test_the_pair_leaderboard_respects_the_minimum(api):
 def test_a_pair_shows_the_same_win_rate_as_its_combo(api):
     group = seeded(api)
     ids = players_of(api, group)
-    row = api.get(f"/api/groups/{group}/pairs?min_days=4").json()["together"][0]
+    row = api.get(f"/api/groups/{group}/pairs?min_matchdays=4").json()["together"][0]
     assert row["win_rate"] == combo(api, group, together=[ids["ana"], ids["bia"]])["win_rate"]
     assert abs(row["delta"] - (row["win_rate"] - row["expected"])) < 1e-9
 
 
 def test_rivalries_put_the_player_who_wins_more_first(api):
     group = seeded(api)
-    board = api.get(f"/api/groups/{group}/rivalries?min_days=3").json()
-    assert board["min_days"] == 3
+    board = api.get(f"/api/groups/{group}/rivalries?min_matchdays=3").json()
+    assert board["min_matchdays"] == 3
     rows = {frozenset((r["leader"], r["trailer"])): r for r in board["lopsided"]}
     ana_caio = rows[frozenset(("ana", "caio"))]
     assert (ana_caio["leader"], ana_caio["trailer"]) == ("ana", "caio")
     assert (ana_caio["wins"], ana_caio["draws"], ana_caio["losses"]) == (5, 0, 1)
-    assert (ana_caio["days"], ana_caio["matches"]) == (3, 6)
+    assert (ana_caio["matchdays"], ana_caio["matches"]) == (3, 6)
     assert ana_caio["win_rate"] == 15 / 18
     rates = [r["win_rate"] for r in board["lopsided"]]
     assert rates == sorted(rates, reverse=True)
@@ -145,17 +145,17 @@ def test_rivalries_put_the_player_who_wins_more_first(api):
 
 def test_rivalries_match_the_head_to_head_combo(api):
     group = seeded(api)
-    board = api.get(f"/api/groups/{group}/rivalries?min_days=1&limit=50").json()
+    board = api.get(f"/api/groups/{group}/rivalries?min_matchdays=1&limit=50").json()
     for row in board["lopsided"]:
         result = combo(api, group, together=[row["leader_id"]], against=[row["trailer_id"]])
         assert (result["wins"], result["draws"], result["losses"]) == (
             row["wins"], row["draws"], row["losses"])
-        assert result["days"] == row["days"]
+        assert result["matchdays"] == row["matchdays"]
 
 
 def test_classics_are_the_pairs_that_faced_each_other_most(api):
     group = seeded(api)
-    board = api.get(f"/api/groups/{group}/rivalries?min_days=1&limit=50").json()
+    board = api.get(f"/api/groups/{group}/rivalries?min_matchdays=1&limit=50").json()
     matches = [r["matches"] for r in board["classics"]]
     assert matches == sorted(matches, reverse=True)
     assert len(board["classics"]) == len(board["lopsided"])
@@ -163,7 +163,7 @@ def test_classics_are_the_pairs_that_faced_each_other_most(api):
 
 def test_the_closest_rivalries_have_the_smallest_gap_between_wins_and_losses(api):
     group = seeded(api)
-    board = api.get(f"/api/groups/{group}/rivalries?min_days=1&limit=50").json()
+    board = api.get(f"/api/groups/{group}/rivalries?min_matchdays=1&limit=50").json()
     gaps = [abs(r["wins"] - r["losses"]) / r["matches"] for r in board["balanced"]]
     assert gaps == sorted(gaps)
     assert len(board["balanced"]) == len(board["lopsided"])
@@ -173,7 +173,7 @@ def test_combo_measures_players_on_the_same_team(api):
     group = seeded(api)
     ids = players_of(api, group)
     result = combo(api, group, together=[ids["ana"], ids["bia"]])
-    assert result["days"] == 4
+    assert result["matchdays"] == 4
     assert result["matches"] == 8
     assert result["wins"] + result["draws"] + result["losses"] == 8
     assert result["dates"] == ["2026-09-03", "2026-09-10", "2026-09-17", "2026-09-24"]
@@ -183,7 +183,7 @@ def test_combo_skips_days_where_they_were_split(api):
     group = seeded(api)
     ids = players_of(api, group)
     result = combo(api, group, together=[ids["ana"], ids["caio"]])
-    assert result["days"] == 1
+    assert result["matchdays"] == 1
     assert result["dates"] == ["2026-09-03"]
 
 
@@ -191,7 +191,7 @@ def test_combo_can_pit_one_side_against_another(api):
     group = seeded(api)
     ids = players_of(api, group)
     result = combo(api, group, together=[ids["ana"], ids["bia"]], against=[ids["caio"]])
-    assert result["days"] == 3
+    assert result["matchdays"] == 3
     assert result["matches"] == 6
 
 
@@ -231,7 +231,7 @@ def test_combo_players_carry_the_day_level_numbers_of_those_days(api):
     overall = {r["name"]: r for r in api.get(f"/api/groups/{group}/stats").json()["ranking"]}
     result = combo(api, group, together=[ids["ana"], ids["bia"]])
     ana = next(p for p in result["players"] if p["name"] == "ana")
-    for key in ("titles", "top_scorer_days", "mvp_count", "matchdays", "win_rate"):
+    for key in ("titles", "top_scorer_matchdays", "mvp_count", "matchdays", "win_rate"):
         assert ana[key] == overall["ana"][key]
     assert len(ana["recent_form"]) == 4
     assert ana["presence"] == 1.0
@@ -254,7 +254,7 @@ def test_the_combo_follows_the_period(api):
     group = seeded(api)
     ids = players_of(api, group)
     result = combo(api, group, together=[ids["ana"], ids["bia"]], date_from="2026-09-17")
-    assert (result["days"], result["matches"]) == (2, 4)
+    assert (result["matchdays"], result["matches"]) == (2, 4)
 
 
 def test_the_public_surface_exposes_the_new_views(api, client):
@@ -263,13 +263,13 @@ def test_the_public_surface_exposes_the_new_views(api, client):
     api.import_text(group, SEASON)
     ids = players_of(api, group)
 
-    assert client.get(f"/api/public/{slug}/pairs?min_days=1").status_code == 200
-    assert client.get(f"/api/public/{slug}/rivalries?min_days=1").status_code == 200
+    assert client.get(f"/api/public/{slug}/pairs?min_matchdays=1").status_code == 200
+    assert client.get(f"/api/public/{slug}/rivalries?min_matchdays=1").status_code == 200
     url = f"/api/public/{slug}/combo"
     together = client.post(url, json={"together": [ids["ana"], ids["bia"]]})
     assert together.status_code == 200
-    assert together.json()["days"] == 4
-    assert client.post(url, json={"together": [ids["ana"]], "against": [ids["bia"]]}).json()["days"] == 0
+    assert together.json()["matchdays"] == 4
+    assert client.post(url, json={"together": [ids["ana"]], "against": [ids["bia"]]}).json()["matchdays"] == 0
 
     body = client.get(f"/api/public/{slug}?date_from=2026-09-17").json()
     assert body["stats"]["total_matchdays"] == 2
@@ -356,17 +356,17 @@ def test_pair_rates_in_the_profile_count_every_match(api):
     api.import_text(group, UNEVEN_DAYS)
     ids = players_of(api, group)
     detail = api.get(
-        f"/api/groups/{group}/players/{ids['ana']}/detail?min_days=1"
+        f"/api/groups/{group}/players/{ids['ana']}/detail?min_matchdays=1"
     ).json()
 
     bia = next(p for p in detail["partners"] if p["name"] == "bia")
-    assert (bia["days"], bia["days_without"]) == (2, 2)
+    assert (bia["matchdays"], bia["matchdays_without"]) == (2, 2)
     assert round(bia["win_rate"], 6) == round(9 / 15, 6)
     assert round(bia["win_rate_without"], 6) == round(6 / 15, 6)
     assert round(bia["delta"], 6) == round(9 / 15 - 6 / 15, 6)
 
     davi = next(p for p in detail["opponents"] if p["name"] == "davi")
-    assert (davi["days"], davi["days_without"]) == (3, 1)
+    assert (davi["matchdays"], davi["matchdays_without"]) == (3, 1)
     assert round(davi["win_rate"], 6) == round(12 / 21, 6)
     assert round(davi["win_rate_without"], 6) == round(3 / 9, 6)
 
@@ -376,9 +376,9 @@ def test_the_profile_and_the_pair_board_agree_on_a_pair(api):
     api.import_text(group, UNEVEN_DAYS)
     ids = players_of(api, group)
     detail = api.get(
-        f"/api/groups/{group}/players/{ids['ana']}/detail?min_days=1"
+        f"/api/groups/{group}/players/{ids['ana']}/detail?min_matchdays=1"
     ).json()
-    board = api.get(f"/api/groups/{group}/pairs?min_days=1&limit=50").json()
+    board = api.get(f"/api/groups/{group}/pairs?min_matchdays=1&limit=50").json()
 
     pair = next(
         row for row in board["together"]
@@ -386,7 +386,7 @@ def test_the_profile_and_the_pair_board_agree_on_a_pair(api):
     )
     bia = next(p for p in detail["partners"] if p["name"] == "bia")
     assert bia["win_rate"] == pair["win_rate"]
-    assert bia["days"] == pair["days"]
+    assert bia["matchdays"] == pair["matchdays"]
 
 
 def test_the_timeline_reports_goals_per_matchday_and_per_match(api):

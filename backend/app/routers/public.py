@@ -50,11 +50,11 @@ def get_public_group(request: Request, slug: str, t: str | None = None,
 @router.get("/{slug}/players/{player_id}", response_model=schemas.PlayerDetailOut)
 @limiter.limit(settings.rate_limit_public)
 def get_public_player(request: Request, slug: str, player_id: int, t: str | None = None,
-                      min_days: schemas.MinDays = pairs.MIN_PAIR_DAYS,
+                      min_matchdays: schemas.MinMatchdays = pairs.MIN_PAIR_MATCHDAYS,
                       period: schemas.Period = Depends(),
                       db: DBSession = Depends(get_session)):
     group = visible_group(db, slug, t)
-    detail = player_stats.compute_player_detail(db, group, player_id, min_days, period)
+    detail = player_stats.compute_player_detail(db, group, player_id, min_matchdays, period)
     if detail is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Jogador não encontrado")
     return detail
@@ -75,21 +75,21 @@ def get_public_photo(request: Request, slug: str, player_id: int, t: str | None 
 @router.get("/{slug}/pairs", response_model=schemas.PairLeaderboard)
 @limiter.limit(settings.rate_limit_public)
 def get_public_pairs(request: Request, slug: str, t: str | None = None,
-                     min_days: schemas.MinDays = pairs.MIN_PAIR_DAYS,
+                     min_matchdays: schemas.MinMatchdays = pairs.MIN_PAIR_MATCHDAYS,
                      limit: int = Query(10, ge=1, le=50), period: schemas.Period = Depends(),
                      db: DBSession = Depends(get_session)):
     group = visible_group(db, slug, t)
-    return pairs.compute_pair_leaderboard(db, group, min_days, limit, period)
+    return pairs.compute_pair_leaderboard(db, group, min_matchdays, limit, period)
 
 
 @router.get("/{slug}/rivalries", response_model=schemas.RivalryBoard)
 @limiter.limit(settings.rate_limit_public)
 def get_public_rivalries(request: Request, slug: str, t: str | None = None,
-                         min_days: schemas.MinDays = pairs.MIN_PAIR_DAYS,
+                         min_matchdays: schemas.MinMatchdays = pairs.MIN_PAIR_MATCHDAYS,
                          limit: int = Query(10, ge=1, le=50), period: schemas.Period = Depends(),
                          db: DBSession = Depends(get_session)):
     group = visible_group(db, slug, t)
-    return pairs.compute_rivalries(db, group, min_days, limit, period)
+    return pairs.compute_rivalries(db, group, min_matchdays, limit, period)
 
 
 @router.get("/{slug}/timeline", response_model=schemas.TimelineOut)

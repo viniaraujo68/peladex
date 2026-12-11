@@ -1,5 +1,5 @@
 <script>
-	import { getDayTypeView, visibleUnit } from '$lib/dayType.js';
+	import { getMatchdayTypeView, visibleUnit } from '$lib/matchdayType.js';
 	import { SegmentedControl } from '@viniaraujo68/plinth/components';
 	import { t } from '$lib/i18n.svelte.js';
 	import { getTracking } from '$lib/tracking.svelte.js';
@@ -8,11 +8,11 @@
 	/**
 	 * @type {{
 	 *   evolution: import('$lib/types.js').Evolution,
-	 *   minMatchdays: number,
+	 *   minQualifyingMatchdays: number,
 	 *   unit: import('$lib/metrics.js').Unit
 	 * }}
 	 */
-	let { evolution, minMatchdays, unit: requestedUnit } = $props();
+	let { evolution, minQualifyingMatchdays, unit: requestedUnit } = $props();
 
 	const tracking = getTracking();
 
@@ -30,7 +30,7 @@
 		].filter((option) => option.on)
 	);
 
-	const dayView = getDayTypeView();
+	const dayView = getMatchdayTypeView();
 	const unit = $derived(visibleUnit(requestedUnit, dayView.single));
 
 	const title = $derived.by(() => {
@@ -55,7 +55,7 @@
 				onchange={(id) => (metric = /** @type {any} */ (id))}
 			/>
 		</div>
-		<EvolutionChart {evolution} {metric} {unit} {minMatchdays} />
+		<EvolutionChart {evolution} {metric} {unit} {minQualifyingMatchdays} />
 	</div>
 </div>
 

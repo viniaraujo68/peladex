@@ -22,12 +22,12 @@
 		OWNER_TAB_IDS,
 		hasUnitFilter,
 		hasViewFilters,
-		tabDefaultDayType,
+		tabDefaultMatchdayType,
 		ownerTabs,
 		unitFilterTitle
 	} from '$lib/groupTabs.js';
 	import ViewFilters from '$lib/components/ViewFilters.svelte';
-	import { dayTypeParam, mixesDayTypes, setDayTypeContext } from '$lib/dayType.js';
+	import { matchdayTypeParam, mixesMatchdayTypes, setMatchdayTypeContext } from '$lib/matchdayType.js';
 	import { createGroupView, withQuery } from '$lib/groupView.svelte.js';
 	import { periodParam, viewFilterQuery } from '$lib/period.js';
 	import { groupShareLink } from '$lib/share.js';
@@ -36,7 +36,7 @@
 	const groupId = $derived(/** @type {string} */ (page.params.id));
 
 	setGroupTracking(() => group);
-	setDayTypeContext(() => stats?.days);
+	setMatchdayTypeContext(() => stats?.matchday_types);
 
 	let group = $state(/** @type {import('$lib/types.js').Group|null} */ (null));
 	let matchdays = $state(/** @type {import('$lib/types.js').Matchday[]} */ ([]));
@@ -47,14 +47,14 @@
 	let loading = $state(true);
 	let error = $state('');
 
-	const dayType = $derived(dayTypeParam(page.url.searchParams));
+	const matchdayType = $derived(matchdayTypeParam(page.url.searchParams));
 	const period = $derived(periodParam(page.url.searchParams));
 
 	const filterQuery = $derived(viewFilterQuery(page.url.searchParams));
 
 	const view = createGroupView({ tabIds: OWNER_TAB_IDS, defaultTab: DEFAULT_TAB });
 	const profileQuery = $derived(
-		viewFilterQuery(page.url.searchParams, tabDefaultDayType(view.tab))
+		viewFilterQuery(page.url.searchParams, tabDefaultMatchdayType(view.tab))
 	);
 
 	const tabs = $derived(ownerTabs());
@@ -204,10 +204,10 @@
 
 	{#if hasViewFilters(view.tab)}
 		<ViewFilters
-			days={stats.days}
-			mixedDays={mixesDayTypes(matchdays)}
+			days={stats.matchday_types}
+			mixedDays={mixesMatchdayTypes(matchdays)}
 			narrow={view.tab === 'matchdays'}
-			defaultDayType={tabDefaultDayType(view.tab) ?? undefined}
+			defaultMatchdayType={tabDefaultMatchdayType(view.tab) ?? undefined}
 			unit={hasUnitFilter(view.tab, group.track_scorers)}
 			unitTitle={unitFilterTitle(view.tab, group.track_scorers && group.track_assists)}
 		/>
@@ -243,7 +243,7 @@
 			<MatchdaysList
 				{matchdays}
 				{period}
-				dayType={dayType ?? 'all'}
+				matchdayType={matchdayType ?? 'all'}
 				editable
 				showMismatch={showMismatchBadge}
 				groupName={group.name}
@@ -266,7 +266,7 @@
 				comboRoot={`/groups/${groupId}`}
 				players={players.map((p) => ({ id: p.id, name: p.name }))}
 				{period}
-				{dayType}
+				{matchdayType}
 				{playerHref}
 			/>
 		{/if}

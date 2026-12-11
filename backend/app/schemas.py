@@ -230,21 +230,21 @@ class AssisterOut(BaseModel):
     assists: int
 
 
-DayType = Literal["rotation", "single", "all"]
-MinDays = Annotated[int, Query(ge=1, le=50)]
+MatchdayType = Literal["winner_stays_on", "single", "all"]
+MinMatchdays = Annotated[int, Query(ge=1, le=50)]
 
 
 @dataclass(frozen=True)
 class Period:
     date_from: date | None = None
     date_to: date | None = None
-    day_type: DayType | None = None
+    matchday_type: MatchdayType | None = None
 
 
-class DaysOut(BaseModel):
-    day_type: DayType
-    rotation_matchdays: int
-    single_game_matchdays: int
+class MatchdayTypesOut(BaseModel):
+    matchday_type: MatchdayType
+    winner_stays_on_matchdays: int
+    single_match_matchdays: int
 
 
 class MatchdayOut(BaseModel):
@@ -263,7 +263,7 @@ class MatchdayOut(BaseModel):
     total_goals: int
     total_assists: int
     goal_mismatch: bool
-    single_game: bool
+    single_match: bool
 
 
 class FormEntry(BaseModel):
@@ -303,9 +303,9 @@ class PlayerRow(BaseModel):
     assist_share: float | None
     contribution_share: float | None
     mvp_count: int
-    top_scorer_days: int
-    top_assister_days: int
-    top_contributor_days: int
+    top_scorer_matchdays: int
+    top_assister_matchdays: int
+    top_contributor_matchdays: int
     titles: int
     title_rate: float
     presence: float
@@ -325,11 +325,11 @@ class PlayerRow(BaseModel):
 
 
 class StatsOut(BaseModel):
-    days: DaysOut
+    matchday_types: MatchdayTypesOut
     ranking: list[PlayerRow]
     previous_ranking: list[PlayerRow]
     total_matchdays: int
-    min_matchdays: int
+    min_qualifying_matchdays: int
     total_matches: int
     total_goals: int
     total_assists: int
@@ -345,7 +345,7 @@ class TimelinePoint(BaseModel):
     assists: int
     goals_per_match: float
     players: int
-    single_game: bool
+    single_match: bool
 
 
 class ScorelineRow(BaseModel):
@@ -375,7 +375,7 @@ class PairLeaderRow(BaseModel):
     player_a: str
     player_b_id: int
     player_b: str
-    days: int
+    matchdays: int
     win_rate: float
     expected: float
     delta: float
@@ -387,7 +387,7 @@ class PairLeaderboard(BaseModel):
     together: list[PairLeaderRow]
     apart: list[PairLeaderRow]
     assists: list[AssistLink]
-    min_days: int
+    min_matchdays: int
 
 
 class RivalryRow(BaseModel):
@@ -395,7 +395,7 @@ class RivalryRow(BaseModel):
     leader: str
     trailer_id: int
     trailer: str
-    days: int
+    matchdays: int
     matches: int
     wins: int
     draws: int
@@ -407,7 +407,7 @@ class RivalryBoard(BaseModel):
     lopsided: list[RivalryRow]
     classics: list[RivalryRow]
     balanced: list[RivalryRow]
-    min_days: int
+    min_matchdays: int
 
 
 class ComboIn(BaseModel):
@@ -415,11 +415,11 @@ class ComboIn(BaseModel):
     against: list[int] = Field(default_factory=list, max_length=8)
     date_from: date | None = None
     date_to: date | None = None
-    day_type: DayType | None = None
+    matchday_type: MatchdayType | None = None
 
 
 class ComboOut(BaseModel):
-    days: int
+    matchdays: int
     matches: int
     wins: int
     draws: int
@@ -457,9 +457,9 @@ class EvolutionOut(BaseModel):
 class PairRow(BaseModel):
     player_id: int
     name: str
-    days: int
+    matchdays: int
     win_rate: float
-    days_without: int
+    matchdays_without: int
     win_rate_without: float | None
     delta: float | None
 
@@ -479,7 +479,7 @@ class PlayerMatchdayRow(BaseModel):
     assists: int
     champion: bool
     mvp: bool
-    single_game: bool
+    single_match: bool
 
 
 class PlayerDetailOut(BaseModel):
@@ -488,12 +488,12 @@ class PlayerDetailOut(BaseModel):
     age: int | None = None
     positions: list[str] = []
     photo_version: str | None = None
-    days: DaysOut
+    matchday_types: MatchdayTypesOut
     summary: PlayerRow
     history: list[PlayerMatchdayRow]
     partners: list[PairRow]
     opponents: list[PairRow]
-    min_days: int
+    min_matchdays: int
 
 
 class ImportIssueOut(BaseModel):

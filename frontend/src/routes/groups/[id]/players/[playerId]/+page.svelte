@@ -13,7 +13,7 @@
 	import PlayerTitle from '$lib/components/PlayerTitle.svelte';
 	import ViewFilters from '$lib/components/ViewFilters.svelte';
 	import { ownerTabs } from '$lib/groupTabs.js';
-	import { mixesDayTypes, setDayTypeContext } from '$lib/dayType.js';
+	import { mixesMatchdayTypes, setMatchdayTypeContext } from '$lib/matchdayType.js';
 	import { withQuery } from '$lib/groupView.svelte.js';
 	import { viewFilterQuery } from '$lib/period.js';
 	import { ownerPhotoUrl } from '$lib/photo.js';
@@ -24,7 +24,7 @@
 	let group = $state(/** @type {import('$lib/types.js').Group|null} */ (null));
 	let detail = $state(/** @type {import('$lib/types.js').PlayerDetail|null} */ (null));
 	let evolution = $state(/** @type {import('$lib/types.js').Evolution|null} */ (null));
-	let minDays = $state(3);
+	let minMatchdays = $state(3);
 	let mixedDays = $state(false);
 	let loading = $state(true);
 	let refreshing = $state(false);
@@ -32,7 +32,7 @@
 	let requests = 0;
 
 	setGroupTracking(() => group);
-	setDayTypeContext(() => detail?.days);
+	setMatchdayTypeContext(() => detail?.matchday_types);
 	let error = $state('');
 
 	const filterQuery = $derived(viewFilterQuery(page.url.searchParams));
@@ -50,12 +50,12 @@
 	$effect(() => {
 		if (!groupId || !auth.user) return;
 		get(`/groups/${groupId}/matchdays`)
-			.then((matchdays) => (mixedDays = mixesDayTypes(matchdays)))
+			.then((matchdays) => (mixedDays = mixesMatchdayTypes(matchdays)))
 			.catch(() => {});
 	});
 
 	$effect(() => {
-		const days = minDays;
+		const days = minMatchdays;
 		const query = filterQuery;
 		const group_ = groupId;
 		const player_ = playerId;
@@ -71,7 +71,7 @@
 		try {
 			const loaded = await Promise.all([
 				get(`/groups/${groupId}`),
-				get(`/groups/${groupId}/players/${playerId}/detail?${[`min_days=${days}`, query].filter(Boolean).join('&')}`),
+				get(`/groups/${groupId}/players/${playerId}/detail?${[`min_matchdays=${days}`, query].filter(Boolean).join('&')}`),
 				get(`/groups/${groupId}/evolution${query ? `?${query}` : ''}`)
 			]);
 			if (request !== requests) return;
@@ -108,7 +108,7 @@
 {/if}
 
 {#if detail}
-	<ViewFilters days={detail.days} {mixedDays} />
+	<ViewFilters days={detail.matchday_types} {mixedDays} />
 {/if}
 
 <div
@@ -141,8 +141,8 @@
 			<PlayerProfile
 				{detail}
 				{evolution}
-				{minDays}
-				onMinDays={(value) => (minDays = value)}
+				{minMatchdays}
+				onMinMatchdays={(value) => (minMatchdays = value)}
 				{playerHref}
 			/>
 		{/key}

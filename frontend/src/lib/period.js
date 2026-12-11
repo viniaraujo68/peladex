@@ -6,7 +6,7 @@ import {
 	lastMonths,
 	thisMonth
 } from '@viniaraujo68/plinth/components';
-import { dayTypeParam, dayTypeQuery } from './dayType.js';
+import { matchdayTypeParam, matchdayTypeQuery } from './matchdayType.js';
 import { formatNumericDate } from './format.svelte.js';
 import { t } from './i18n.svelte.js';
 
@@ -33,10 +33,10 @@ export function periodQuery(period) {
 
 /**
  * @param {URLSearchParams} params
- * @param {import('./types.js').DayType|null} [defaultDayType]
+ * @param {import('./types.js').MatchdayType|null} [defaultMatchdayType]
  */
-export function viewFilterQuery(params, defaultDayType = null) {
-	return [periodQuery(periodParam(params)), dayTypeQuery(dayTypeParam(params) ?? defaultDayType)]
+export function viewFilterQuery(params, defaultMatchdayType = null) {
+	return [periodQuery(periodParam(params)), matchdayTypeQuery(matchdayTypeParam(params) ?? defaultMatchdayType)]
 		.filter(Boolean)
 		.join('&');
 }

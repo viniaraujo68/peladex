@@ -92,7 +92,7 @@
 <script>
 	import { onMount, tick } from 'svelte';
 	import { Modal, SegmentedControl } from '@viniaraujo68/plinth/components';
-	import { dayTypeOptions, hasBothDayTypes } from '$lib/dayType.js';
+	import { matchdayTypeOptions, hasBothMatchdayTypes } from '$lib/matchdayType.js';
 	import { confirm } from '@viniaraujo68/plinth/confirm';
 	import { localeTag, t } from '$lib/i18n.svelte.js';
 	import { errorMessage, get } from '$lib/http.js';
@@ -148,10 +148,10 @@
 	let lineByCode = $state(/** @type {Map<string, string>} */ (new Map()));
 	let statsError = $state('');
 	let positionsError = $state('');
-	let minMatchdays = $state(0);
-	let days = $state(/** @type {import('$lib/types.js').Days|null} */ (null));
-	let chosenDayType = $state(/** @type {import('$lib/types.js').DayType|null} */ (null));
-	const dayType = $derived(chosenDayType ?? (teamCount === 2 ? 'single' : 'rotation'));
+	let minQualifyingMatchdays = $state(0);
+	let days = $state(/** @type {import('$lib/types.js').MatchdayTypes|null} */ (null));
+	let chosenMatchdayType = $state(/** @type {import('$lib/types.js').MatchdayType|null} */ (null));
+	const matchdayType = $derived(chosenMatchdayType ?? (teamCount === 2 ? 'single' : 'winner_stays_on'));
 	/** @typedef {'win_rate'|'goals'|'assists'|'goals_conceded'} SortKey */
 	/** @typedef {Exclude<SortKey, 'win_rate'>} PerMatchKey */
 	let sortBy = $state(/** @type {SortKey} */ ('win_rate'));
@@ -186,18 +186,18 @@
 	});
 
 	$effect(() => {
-		const wanted = dayType;
+		const wanted = matchdayType;
 		let stale = false;
 		(async () => {
 			try {
-				let stats = await get(`/groups/${groupId}/stats?day_type=${wanted}`);
+				let stats = await get(`/groups/${groupId}/stats?matchday_type=${wanted}`);
 				if (!stale && !stats.total_matchdays && wanted !== 'all') {
 					stats = await get(`/groups/${groupId}/stats`);
 				}
 				if (stale) return;
 				statsError = '';
-				days = stats.days;
-				minMatchdays = stats.min_matchdays;
+				days = stats.matchday_types;
+				minQualifyingMatchdays = stats.min_qualifying_matchdays;
 				rows = new Map(
 					stats.ranking.map((/** @type {import('$lib/types.js').PlayerRow} */ row) => [
 						row.player_id,
@@ -594,15 +594,15 @@
 							{/each}
 						</div>
 					</div>
-					{#if days && hasBothDayTypes(days)}
+					{#if days && hasBothMatchdayTypes(days)}
 						<SegmentedControl
-							options={dayTypeOptions()}
-							value={days.day_type}
-							label={t('dayType.label')}
-							caption={t('dayType.caption')}
+							options={matchdayTypeOptions()}
+							value={days.matchday_type}
+							label={t('matchdayType.label')}
+							caption={t('matchdayType.caption')}
 							size="sm"
 							onchange={(id) =>
-								(chosenDayType = /** @type {import('$lib/types.js').DayType} */ (id))}
+								(chosenMatchdayType = /** @type {import('$lib/types.js').MatchdayType} */ (id))}
 						/>
 					{/if}
 					{#if statsError || positionsError}
@@ -641,7 +641,7 @@
 										<span class="pdays" class:few={fewDays(id)}>
 											{#if fewDays(id)}
 												<Icon name="warning" class="size-3.5" />
-												<span class="sr-only">{t('picker.fewDays', { count: minMatchdays })}</span>
+												<span class="sr-only">{t('picker.fewDays', { count: minQualifyingMatchdays })}</span>
 											{/if}
 											{t('common.days', { count: row?.matchdays ?? 0 })}
 										</span>
@@ -735,7 +735,7 @@
 			{#if cardId !== null && fewDays(cardId)}
 				<p class="cfew">
 					<Icon name="warning" class="size-4" />
-					{t('picker.fewDays', { count: minMatchdays })}
+					{t('picker.fewDays', { count: minQualifyingMatchdays })}
 				</p>
 			{/if}
 		</div>

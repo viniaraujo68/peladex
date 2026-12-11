@@ -8,7 +8,7 @@
 	 * @type {{
 	 *   matchdays: import('$lib/types.js').Matchday[],
 	 *   period: import('$lib/period.js').Period,
-	 *   dayType: import('$lib/types.js').DayType,
+	 *   matchdayType: import('$lib/types.js').MatchdayType,
 	 *   editable?: boolean,
 	 *   showMismatch?: boolean,
 	 *   newHref?: string,
@@ -24,7 +24,7 @@
 	let {
 		matchdays,
 		period,
-		dayType,
+		matchdayType,
 		editable = false,
 		showMismatch = true,
 		newHref = '',
@@ -78,7 +78,7 @@
 			if (venueFilter && m.venue_id !== Number(venueFilter)) return false;
 			if (period.from && m.date < period.from) return false;
 			if (period.to && m.date > period.to) return false;
-			if (dayType !== 'all' && m.single_game !== (dayType === 'single')) return false;
+			if (matchdayType !== 'all' && m.single_match !== (matchdayType === 'single')) return false;
 			if (selectedPlayers.size) {
 				const present = new Set(
 					m.standings.flatMap((s) => s.members.map((member) => member.player_id))
@@ -107,7 +107,7 @@
 	$effect(() => {
 		venueFilter;
 		period;
-		dayType;
+		matchdayType;
 		selectedPlayers;
 		shown = PAGE;
 	});

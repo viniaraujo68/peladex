@@ -21,7 +21,7 @@
 		<PlayerLeaders
 			ranking={stats.ranking}
 			previousRanking={stats.previous_ranking}
-			minMatchdays={stats.min_matchdays}
+			minQualifyingMatchdays={stats.min_qualifying_matchdays}
 			{playerHref}
 			focus={view.focus}
 			unit={view.unit}
@@ -31,7 +31,7 @@
 	{#if !view.focus || streakFocused}
 		<PlayerStreaks
 			ranking={stats.ranking}
-			minMatchdays={stats.min_matchdays}
+			minQualifyingMatchdays={stats.min_qualifying_matchdays}
 			{playerHref}
 			focus={view.focus}
 			onFocus={view.setFocus}
@@ -39,7 +39,7 @@
 	{/if}
 	<PlayerComparisons
 		{evolution}
-		minMatchdays={stats.min_matchdays}
+		minQualifyingMatchdays={stats.min_qualifying_matchdays}
 		unit={view.unit}
 	/>
 </div>

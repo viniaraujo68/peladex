@@ -6,7 +6,7 @@
 </script>
 
 <label class="mindays">
-	<span>{t('player.minDays')}</span>
+	<span>{t('player.minMatchdays')}</span>
 	<input
 		class="input input-sm"
 		type="number"

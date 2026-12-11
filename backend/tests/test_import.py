@@ -209,7 +209,7 @@ def test_the_preview_card_is_the_day_as_it_will_be_saved(api, group):
                          m["away_team_name"], [g["player_name"] for g in m["goals"]])
                         for m in day["matches"]],
             "total_goals": day["total_goals"],
-            "single_game": day["single_game"],
+            "single_match": day["single_match"],
         }
 
     assert shape(card) == shape(saved)

@@ -1,7 +1,7 @@
 <script>
 	import { MultiSelect, SegmentedControl } from '@viniaraujo68/plinth/components';
 	import { duelLines, overallLines } from '$lib/compareLines.js';
-	import { getDayTypeView } from '$lib/dayType.js';
+	import { getMatchdayTypeView } from '$lib/matchdayType.js';
 	import { DEFAULT_SORT } from '$lib/groupView.svelte.js';
 	import { localeTag, t } from '$lib/i18n.svelte.js';
 	import { DEFAULT_UNIT, unitOptions } from '$lib/metrics.js';
@@ -31,7 +31,7 @@
 	const MAX_SIDE = 4;
 
 	const tracking = getTracking();
-	const dayView = getDayTypeView();
+	const dayView = getMatchdayTypeView();
 
 	const names = $derived(
 		new Map([
@@ -227,7 +227,7 @@
 						<p class="hint">
 							{t('compare.eachHintVersus', {
 								matches: t('common.matches', { count: focus.result.matches }),
-								days: t('common.days', { count: focus.result.days })
+								days: t('common.days', { count: focus.result.matchdays })
 							})}
 						</p>
 					{/if}

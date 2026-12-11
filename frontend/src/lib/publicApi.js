@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { dayTypeParam, dayTypeQuery } from './dayType.js';
+import { matchdayTypeParam, matchdayTypeQuery } from './matchdayType.js';
 import { t } from './i18n.svelte.js';
 import { periodParam, periodQuery } from './period.js';
 
@@ -23,7 +23,7 @@ export async function loadPublicGroup({ fetch, params, url }) {
 	const token = url.searchParams.get('t');
 	const filters = [
 		token ? `t=${encodeURIComponent(token)}` : '',
-		dayTypeQuery(dayTypeParam(url.searchParams)),
+		matchdayTypeQuery(matchdayTypeParam(url.searchParams)),
 		periodQuery(periodParam(url.searchParams))
 	]
 		.filter(Boolean)
