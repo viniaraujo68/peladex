@@ -49,6 +49,30 @@ def get_public_group(request: Request, slug: str, t: str | None = None,
     )
 
 
+@router.get("/{slug}/stats", response_model=schemas.PublicStatsOut)
+@limiter.limit(settings.rate_limit_public)
+def get_public_stats(
+    request: Request,
+    slug: str,
+    t: str | None = None,
+    period: schemas.Period = Depends(),
+    db: DBSession = Depends(get_session),
+):
+    group = visible_group(db, slug, t)
+    matchdays = player_stats.active_matchdays(db, group.id, period.date_from, period.date_to)
+    names = player_stats.player_names(db, group.id)
+    return schemas.PublicStatsOut(
+        stats=player_stats.compute_stats(db, group, period, matchdays=matchdays, names=names),
+        evolution=player_stats.compute_evolution(
+            db,
+            group,
+            period,
+            matchdays=matchdays,
+            names=names,
+        ),
+    )
+
+
 @router.get("/{slug}/players/{player_id}", response_model=schemas.PlayerDetailOut)
 @limiter.limit(settings.rate_limit_public)
 def get_public_player(request: Request, slug: str, player_id: schemas.PathId, t: str | None = None,
