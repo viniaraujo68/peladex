@@ -152,7 +152,7 @@
 	let days = $state(/** @type {import('$lib/types.js').MatchdayTypes|null} */ (null));
 	let chosenMatchdayType = $state(/** @type {import('$lib/types.js').MatchdayType|null} */ (null));
 	const matchdayType = $derived(chosenMatchdayType ?? (teamCount === 2 ? 'single' : 'winner_stays_on'));
-	/** @typedef {'win_rate'|'goals'|'assists'|'goals_conceded'} SortKey */
+	/** @typedef {'win_rate'|'goals'|'assists'|'team_goals'|'goals_conceded'|'goal_difference'} SortKey */
 	/** @typedef {Exclude<SortKey, 'win_rate'>} PerMatchKey */
 	let sortBy = $state(/** @type {SortKey} */ ('win_rate'));
 	const sortKeys = $derived(
@@ -160,7 +160,9 @@
 			'win_rate',
 			...(trackScorers ? ['goals'] : []),
 			...(trackScorers && trackAssists ? ['assists'] : []),
-			'goals_conceded'
+			'team_goals',
+			'goals_conceded',
+			'goal_difference'
 		])
 	);
 	const perMatchKeys = $derived(/** @type {PerMatchKey[]} */ (sortKeys.slice(1)));
