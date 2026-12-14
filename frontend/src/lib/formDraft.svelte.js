@@ -76,10 +76,10 @@ export function createFormDraft(key) {
 	if (pending) {
 		try {
 			localStorage.setItem(key, JSON.stringify(pending));
+			localStorage.removeItem(pendingKey);
 		} catch {
 			// storage blocked
 		}
-		remove(pendingKey);
 	}
 
 	/** @param {any} state @param {string} target */
