@@ -79,7 +79,9 @@ export default {
 
 
 	'public.badge': 'public page',
-	'public.errorPrivate': 'This group is private. You need a link with a valid token.',
+	'public.unavailable': 'Group not found or private.',
+	'public.offline': 'no connection',
+	'common.retry': 'Try again',
 	'public.metaCounts': '{matchdays}, {players}',
 	'public.metaTagline': 'Public page on Peladex',
 

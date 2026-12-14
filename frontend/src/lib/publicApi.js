@@ -1,7 +1,24 @@
-import { error } from '@sveltejs/kit';
-import { matchdayTypeParam, matchdayTypeQuery } from './matchdayType.js';
+import { browser } from '$app/environment';
+import { matchdayTypeParam, matchdayTypeQuery, mixesMatchdayTypes } from './matchdayType.js';
 import { t } from './i18n.svelte.js';
 import { periodParam, periodQuery } from './period.js';
+
+/**
+ * @typedef {{ stats: import('./types.js').Stats, evolution: import('./types.js').Evolution }} PublicStats
+ * @typedef {{
+ *   name: string,
+ *   description: string,
+ *   track_scorers: boolean,
+ *   track_assists: boolean,
+ *   mixed_days: boolean
+ * }} PublicGroupSummary
+ */
+
+/** @type {Map<string, PublicStats>} */
+const statsCache = new Map();
+/** @type {Map<string, PublicGroupSummary>} */
+const summaryCache = new Map();
+let statsRoute = true;
 
 /**
  * @param {typeof globalThis.fetch} fetch
@@ -18,28 +35,119 @@ export async function fetchPublic(fetch, path) {
 	}
 }
 
-/** @param {{ fetch: typeof globalThis.fetch, params: { slug?: string }, url: URL }} event */
-export async function loadPublicGroup({ fetch, params, url }) {
-	const token = url.searchParams.get('t');
-	const filters = [
-		token ? `t=${encodeURIComponent(token)}` : '',
-		matchdayTypeQuery(matchdayTypeParam(url.searchParams)),
-		periodQuery(periodParam(url.searchParams))
-	]
+/** @param {string|null} token */
+export const tokenQuery = (token) => (token ? `t=${encodeURIComponent(token)}` : '');
+
+/** @param {URLSearchParams} params */
+export function statsFilterQuery(params) {
+	return [matchdayTypeQuery(matchdayTypeParam(params)), periodQuery(periodParam(params))]
 		.filter(Boolean)
 		.join('&');
-	const { data, status } = await fetchPublic(
-		fetch,
-		`/public/${encodeURIComponent(params.slug ?? '')}${filters ? `?${filters}` : ''}`
-	);
-	if (status === 404) error(404, 'No public group with this slug.');
-	return { group: data, status };
+}
+
+/** @param {string} slug @param {string|null} token @param {string} [filters] */
+function publicPath(slug, token, filters = '') {
+	const query = [tokenQuery(token), filters].filter(Boolean).join('&');
+	return `/public/${encodeURIComponent(slug)}${query ? `?${query}` : ''}`;
+}
+
+/** @param {string} slug @param {string|null} token @param {string} [filters] */
+const cacheKey = (slug, token, filters = '') => `${slug}|${token ?? ''}|${filters}`;
+
+/** @param {import('./types.js').PublicGroup} group @returns {PublicGroupSummary} */
+function summaryOf(group) {
+	return {
+		name: group.name,
+		description: group.description,
+		track_scorers: group.track_scorers,
+		track_assists: group.track_assists,
+		mixed_days: mixesMatchdayTypes(group.matchdays)
+	};
+}
+
+/**
+ * Keeps what a full public response says for the rest of the visit, so a filter or a page that
+ * comes back to it does not download it again. Only in the browser: on the server these maps
+ * would be shared by every visitor.
+ *
+ * @param {string} slug @param {string|null} token @param {string} filters
+ * @param {import('./types.js').PublicGroup} group
+ */
+export function rememberGroup(slug, token, filters, group) {
+	if (!browser) return;
+	summaryCache.set(cacheKey(slug, token), summaryOf(group));
+	statsCache.set(cacheKey(slug, token, filters), { stats: group.stats, evolution: group.evolution });
+}
+
+/**
+ * The stats and evolution of `filters`, from the stats-only endpoint when the server has it and
+ * from the full group otherwise (an older server answers the stats path with 404 or 405).
+ *
+ * @param {typeof globalThis.fetch} fetch
+ * @param {string} slug @param {string|null} token @param {string} filters
+ * @returns {Promise<{ data: PublicStats|null, status: number }>}
+ */
+export async function fetchPublicStats(fetch, slug, token, filters) {
+	const key = cacheKey(slug, token, filters);
+	const cached = statsCache.get(key);
+	if (cached) return { data: cached, status: 200 };
+	if (statsRoute) {
+		const query = [tokenQuery(token), filters].filter(Boolean).join('&');
+		const path = `/public/${encodeURIComponent(slug)}/stats${query ? `?${query}` : ''}`;
+		const { data, status } = await fetchPublic(fetch, path);
+		if (data) {
+			const stats = { stats: data.stats, evolution: data.evolution };
+			if (browser) statsCache.set(key, stats);
+			return { data: stats, status };
+		}
+		if (status !== 404 && status !== 405) return { data: null, status };
+	}
+	const { data, status } = await fetchPublic(fetch, publicPath(slug, token, filters));
+	if (!data) return { data: null, status };
+	statsRoute = false;
+	rememberGroup(slug, token, filters, data);
+	return { data: { stats: data.stats, evolution: data.evolution }, status };
+}
+
+/**
+ * What the player page needs from the group: its summary once per visit, and the evolution of the
+ * current filters. A visitor arriving from the group page already has both.
+ *
+ * @param {typeof globalThis.fetch} fetch
+ * @param {string} slug @param {string|null} token @param {string} filters
+ * @returns {Promise<{ group: PublicGroupSummary|null, evolution: import('./types.js').Evolution|null, status: number }>}
+ */
+export async function loadGroupContext(fetch, slug, token, filters) {
+	const summary = summaryCache.get(cacheKey(slug, token));
+	if (summary) {
+		const { data, status } = await fetchPublicStats(fetch, slug, token, filters);
+		return { group: data ? summary : null, evolution: data?.evolution ?? null, status };
+	}
+	const { data, status } = await fetchPublic(fetch, publicPath(slug, token, filters));
+	if (!data) return { group: null, evolution: null, status };
+	rememberGroup(slug, token, filters, data);
+	return { group: summaryOf(data), evolution: data.evolution, status };
+}
+
+/**
+ * The full group, read once per page visit: a filter change afterwards only fetches the stats, so
+ * the filters are read untracked and changing them does not run this again.
+ *
+ * @param {import('@sveltejs/kit').LoadEvent<{ slug?: string }>} event
+ */
+export async function loadPublicGroup({ fetch, params, url, untrack }) {
+	const slug = params.slug ?? '';
+	const token = url.searchParams.get('t');
+	const filters = untrack(() => statsFilterQuery(url.searchParams));
+	const { data, status } = await fetchPublic(fetch, publicPath(slug, token, filters));
+	if (data) rememberGroup(slug, token, filters, data);
+	return { group: /** @type {import('./types.js').PublicGroup|null} */ (data), status, filters };
 }
 
 /** @param {number} status */
 export function publicErrorMessage(status) {
 	if (status === 200) return '';
-	if (status === 403) return t('public.errorPrivate');
+	if (status === 403 || status === 404) return t('public.unavailable');
 	if (status === 0) return t('error.body');
 	return t('error.http', { status });
 }
