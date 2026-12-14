@@ -1,7 +1,7 @@
 <script>
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { loginUrl } from '@viniaraujo68/plinth/routing';
+	import { loginUrl } from '$lib/user.js';
 	import { auth } from '$lib/stores/auth.svelte.js';
 	import { get, post, errorMessage } from '$lib/http.js';
 	import { t } from '$lib/i18n.svelte.js';

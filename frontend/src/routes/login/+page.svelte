@@ -40,7 +40,11 @@
 		<p class="mt-1 text-sm text-base-content/80">{t('auth.loginSubtitle')}</p>
 	</div>
 
-	{#if error}<div class="alert alert-soft alert-error">{error}</div>{/if}
+	{#if error}
+		<div class="alert alert-soft alert-error">{error}</div>
+	{:else if auth.sessionEnded}
+		<div class="alert alert-soft alert-warning">{t('auth.sessionEnded')}</div>
+	{/if}
 
 	<form class="flex flex-col gap-3" onsubmit={submit}>
 		<div class="flex flex-col gap-1.5">

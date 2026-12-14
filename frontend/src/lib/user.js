@@ -1,4 +1,5 @@
 import { goto } from '$app/navigation';
+import { withNext } from '@viniaraujo68/plinth/routing';
 import { auth, logout } from '$lib/stores/auth.svelte.js';
 
 /**
@@ -22,3 +23,21 @@ export const user = {
 		await goto('/');
 	}
 };
+
+const SHARE_TOKEN_PARAM = 't';
+const AUTH_PAGES = ['/', '/login', '/register'];
+
+/**
+ * Where the sign-in page sends the visitor back to: the current page with its query, so the same
+ * tab, filter or edit form opens again. A share token never travels in it.
+ * @param {URL} url
+ */
+export function returnPath(url) {
+	if (AUTH_PAGES.includes(url.pathname)) return null;
+	const params = new URLSearchParams(url.search);
+	params.delete(SHARE_TOKEN_PARAM);
+	return params.size ? `${url.pathname}?${params}` : url.pathname;
+}
+
+/** @param {URL} url */
+export const loginUrl = (url) => withNext('/login', returnPath(url));
