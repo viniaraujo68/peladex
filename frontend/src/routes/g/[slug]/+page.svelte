@@ -223,7 +223,7 @@
 			controls="public-panel"
 			idPrefix="ptab"
 			center
-			class="mb-6"
+			class="mb-4 sm:mb-6"
 		/>
 	</div>
 

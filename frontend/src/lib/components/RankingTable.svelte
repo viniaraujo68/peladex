@@ -13,7 +13,9 @@
 	import { filterLabels } from '$lib/filterLabels.js';
 	import { formatNumber, formatRate } from '$lib/format.svelte.js';
 	import { localeTag, t } from '$lib/i18n.svelte.js';
+	import { rowLinks } from '$lib/rowLinks.js';
 	import {
+		comparableValue,
 		formScore,
 		formatMetric,
 		isAverage,
@@ -419,7 +421,24 @@
 		return new Map(ordered.map((r, i) => [r.player_id, positions[i]]));
 	}
 
-	const rows = $derived(only ? ranking.filter((r) => only.includes(r.player_id)) : ranking);
+	/**
+	 * What the active column compares before a too-short history blanks it out, so the players
+	 * below the qualifying line keep the chosen order among themselves instead of the API's.
+	 *
+	 * @param {string} key @param {Row} r
+	 */
+	function ungatedValue(key, r) {
+		if (key === 'title_rate') return r.title_rate;
+		const metric = asMetric(key);
+		return metric ? comparableValue(r, metric, unit) : null;
+	}
+
+	const rows = $derived.by(() => {
+		const shown = only ? ranking.filter((r) => only.includes(r.player_id)) : ranking;
+		const key = sort.key;
+		if (!asMetric(key) && key !== 'title_rate') return shown;
+		return sortRows(shown, { key, label: key, sortBy: (r) => ungatedValue(key, r) }, sort.direction);
+	});
 	const overallRanks = $derived(positionsOf(ranking));
 	const filteredRanking = $derived(filterRows(ranking, columns, filters));
 	const ranks = $derived(
@@ -594,7 +613,7 @@
 {#if rows.length === 0}
 	<div class="px-5 py-12 text-center text-base-content/65">{t('ranking.empty')}</div>
 {:else}
-	<div class="ranking">
+	<div class="ranking" {@attach rowLinks}>
 		<DataTable
 			{rows}
 			{columns}
@@ -633,6 +652,36 @@
 	}
 	.ranking :global(.plinth-table-filters) {
 		flex-basis: 0;
+	}
+	.ranking :global(tbody tr) {
+		cursor: pointer;
+	}
+	@media (max-width: 714px) {
+		.ranking {
+			gap: 4px;
+		}
+		.ranking :global(.plinth-table-columns) {
+			display: none;
+		}
+	}
+	@media (min-width: 715px) {
+		.ranking :global(.plinth-table-wrap) {
+			max-height: calc(100dvh - var(--sticky-offset) - 1rem);
+			overflow: auto;
+		}
+		.ranking :global(.plinth-table) {
+			overflow: clip;
+		}
+		.ranking :global(.plinth-table thead th.plinth-head) {
+			position: sticky;
+			top: 0;
+			z-index: 2;
+			background: var(--color-base-100);
+		}
+		.ranking :global(.plinth-table th),
+		.ranking :global(.plinth-table td) {
+			padding-inline: 0.5rem;
+		}
 	}
 	.rank {
 		display: inline-grid;

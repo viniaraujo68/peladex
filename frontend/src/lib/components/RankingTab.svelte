@@ -11,7 +11,7 @@
 	let { stats, view, playerHref } = $props();
 </script>
 
-<div class="card bg-base-100 p-5">
+<div class="card bg-base-100 p-3 sm:p-5">
 	<RankingTable
 		ranking={stats.ranking}
 		previousRanking={stats.previous_ranking}
