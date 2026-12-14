@@ -75,7 +75,9 @@
 		'assists',
 		'contributions',
 		'own_goals',
+		'team_goals',
 		'goals_conceded',
+		'goal_difference',
 		'goal_share',
 		'top_scorer_matchdays',
 		'top_assister_matchdays',
@@ -313,6 +315,14 @@
 				]
 			: []),
 		{
+			key: 'team_goals',
+			label: perUnitLabel('team_goals'),
+			numeric: true,
+			sortBy: byMetric('team_goals'),
+			cell: teamGoalsCell,
+			filter: metricFilter('team_goals')
+		},
+		{
 			key: 'goals_conceded',
 			label: perUnitLabel('goals_conceded'),
 			numeric: true,
@@ -320,6 +330,14 @@
 			sortBy: byMetric('goals_conceded'),
 			cell: concededCell,
 			filter: metricFilter('goals_conceded')
+		},
+		{
+			key: 'goal_difference',
+			label: perUnitLabel('goal_difference'),
+			numeric: true,
+			sortBy: byMetric('goal_difference'),
+			cell: goalDifferenceCell,
+			filter: metricFilter('goal_difference')
 		},
 		...(showGoals
 			? [
@@ -493,8 +511,16 @@
 	{@render valueCell('goal_share', r)}
 {/snippet}
 
+{#snippet teamGoalsCell(/** @type {Row} */ r)}
+	{@render valueCell('team_goals', r)}
+{/snippet}
+
 {#snippet concededCell(/** @type {Row} */ r)}
 	{@render valueCell('goals_conceded', r)}
+{/snippet}
+
+{#snippet goalDifferenceCell(/** @type {Row} */ r)}
+	{@render valueCell('goal_difference', r)}
 {/snippet}
 
 {#snippet ownGoalsCell(/** @type {Row} */ r)}
