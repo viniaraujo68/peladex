@@ -35,6 +35,7 @@ def create_matchday(group_id: schemas.PathId, body: schemas.MatchdayCreate,
                     db: DBSession = Depends(get_session)):
     group = load_group(db, group_id)
     writes.validate_payload(db, group_id, body)
+    writes.ensure_date_free(db, group_id, body.date)
     matchday = models.Matchday(group_id=group_id, date=body.date)
     writes.apply_payload(db, matchday, body)
     db.commit()
@@ -56,6 +57,7 @@ def update_matchday(group_id: schemas.PathId, matchday_id: schemas.PathId, body:
     group = load_group(db, group_id)
     matchday = get_matchday(db, group_id, matchday_id)
     writes.validate_payload(db, group_id, body)
+    writes.ensure_date_free(db, group_id, body.date, matchday.id)
     writes.clear_children(db, matchday.id)
     db.expire(matchday)
     writes.apply_payload(db, matchday, body)

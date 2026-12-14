@@ -186,6 +186,6 @@ def test_deleting_a_group_that_has_a_default_venue(api):
     a, b = api.player(group), api.player(group)
     api.matchday(group, "2026-09-16",
                  [{"name": "BRANCO", "player_ids": [a]}, {"name": "AZUL", "player_ids": [b]}],
-                 [], venue_id=venue)
+                 [{"home_team_index": 0, "away_team_index": 1}], venue_id=venue)
     assert api.delete(f"/api/groups/{group}").status_code == 204
     assert api.get(f"/api/groups/{group}").status_code in (403, 404)

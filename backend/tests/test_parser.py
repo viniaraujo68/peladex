@@ -99,7 +99,7 @@ def test_an_own_goal_by_a_player_outside_the_match_is_an_error(score, scorers, k
     assert [g.player for g in result.matchdays[0].matches[0].goals] == kept
 
 
-def test_a_regular_goal_by_a_player_outside_the_match_is_only_a_warning():
+def test_a_regular_goal_by_a_player_outside_the_match_is_an_error():
     text = (
         "2026-09-16\n"
         "BRANCO: tico\n"
@@ -108,12 +108,10 @@ def test_a_regular_goal_by_a_player_outside_the_match_is_only_a_warning():
         "BRANCO 1x0 AZUL: cris\n"
     )
     result = parser.parse(text)
-    assert result.ok
+    assert not result.ok
     issue = next(i for i in result.issues if i.code == "scorer_off_match")
-    assert issue.severity == parser.SEVERITY_WARNING
-    assert not any(i.code == "own_goal_off_match" for i in result.issues)
-    goals = result.matchdays[0].matches[0].goals
-    assert [(g.player, g.team, g.own_goal) for g in goals] == [("cris", "verde", False)]
+    assert issue.severity == parser.SEVERITY_ERROR
+    assert result.matchdays[0].matches[0].goals == []
 
 
 def test_multiplier_expands_into_separate_goals():
@@ -199,7 +197,7 @@ def test_case_does_not_matter_and_names_come_out_lowercase():
 
 
 def test_an_existing_player_matches_regardless_of_case():
-    text = "2026-09-16\nAZUL: TICO\nBRANCO: lelo\n"
+    text = "2026-09-16\nAZUL: TICO\nBRANCO: lelo\nAZUL 0x0 BRANCO\n"
     result = parser.parse(text, known_players=["tico"])
     assert result.ok
     assert result.matchdays[0].teams[0].players == ["tico"]
@@ -333,3 +331,61 @@ def test_a_200k_single_line_parses_fast(name):
     result = parser.parse(text, known_players=known)
     assert time.perf_counter() - start < SINGLE_LINE_BUDGET_SECONDS
     assert len(result.issues) <= parser.MAX_ISSUES + 1
+
+
+TODAY = date(2026, 12, 14)
+LINEUP = "BRANCO: rick, tt\nVERMELHO: jeyv, pipi\n"
+
+
+def _issue_codes(result):
+    return {(i.code, i.severity) for i in result.issues}
+
+
+def test_a_colon_score_is_a_score_not_a_new_team():
+    result = parser.parse(
+        "22/07/2026\n" + LINEUP + "BRANCO 2:1 VERMELHO: rick, tt, jeyv\nBRANCO 0:0 VERMELHO\n",
+        today=TODAY,
+    )
+    assert result.ok, result.issues
+    day = result.matchdays[0]
+    assert [t.name for t in day.teams] == ["branco", "vermelho"]
+    assert [(m.home_score, m.away_score, len(m.goals)) for m in day.matches] == [(2, 1, 3), (0, 0, 0)]
+
+
+def test_a_time_on_the_date_line_and_an_mvp_without_colon_are_understood():
+    result = parser.parse(
+        "29/07/2026 19:30 @ Campo\n" + LINEUP + "BRANCO 1x0 VERMELHO\nrick\nMVP tt\n",
+        today=TODAY,
+    )
+    assert result.ok, result.issues
+    day = result.matchdays[0]
+    assert (day.date, day.venue, day.mvp) == (date(2026, 7, 29), "Campo", "tt")
+    assert [g.player for g in day.matches[0].goals] == ["rick"]
+
+
+def test_a_new_name_close_to_an_existing_player_is_flagged():
+    result = parser.parse(
+        "22/07/2026\nBRANCO: rikc, tt, palmaa, math\nAZUL: jp\nBRANCO 0x0 AZUL\n",
+        ["rick", "palma", "tt", "jp"],
+        today=TODAY,
+    )
+    similar = [(i.params["player"], i.params["existing"]) for i in result.issues
+               if i.code == "similar_player"]
+    assert similar == [("rikc", "rick"), ("palmaa", "palma")]
+    assert result.ok
+
+
+def test_a_future_date_warns_and_a_date_without_year_stays_in_the_past():
+    future = parser.parse("18/12/2026\n" + LINEUP + "BRANCO 0x0 VERMELHO\n", today=TODAY)
+    yearless = parser.parse("30/12\n" + LINEUP + "BRANCO 0x0 VERMELHO\n", today=TODAY)
+    assert ("future_date", parser.SEVERITY_WARNING) in _issue_codes(future)
+    assert yearless.matchdays[0].date == date(2025, 12, 30)
+
+
+@pytest.mark.parametrize("text,code", [
+    ("22/07/2026\n" + LINEUP, "no_matches"),
+    ("31/12/1999\n" + LINEUP + "BRANCO 0x0 VERMELHO\n", "date_out_of_range"),
+    ("22/07/2026\n" + LINEUP + "BRANCO 0x0 VERMELHO\nMVP: ana\n", "mvp_not_playing"),
+])
+def test_a_day_the_api_would_refuse_is_an_error(text, code):
+    assert (code, parser.SEVERITY_ERROR) in _issue_codes(parser.parse(text, today=TODAY))
