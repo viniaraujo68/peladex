@@ -1,6 +1,7 @@
 <script>
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { confirm } from '@viniaraujo68/plinth/confirm';
 	import { toast } from '@viniaraujo68/plinth/toast';
 	import { auth, changePassword, logoutEverywhere } from '$lib/stores/auth.svelte.js';
 	import { del, get, errorMessage } from '$lib/http.js';
@@ -44,11 +45,18 @@
 		return `${moment.getFullYear()}-${pad(moment.getMonth() + 1)}-${pad(moment.getDate())}`;
 	}
 
-	/** @param {number} id */
-	async function disconnect(id) {
+	/** @param {{ id: number, client_name: string }} grant */
+	async function disconnect(grant) {
+		const confirmed = await confirm({
+			title: t('account.disconnectTitle', { client: grant.client_name }),
+			description: t('account.disconnectBody', { client: grant.client_name }),
+			confirmLabel: t('account.disconnect'),
+			danger: true
+		});
+		if (!confirmed) return;
 		try {
-			await del(`/oauth/grants/${id}`);
-			grants = grants.filter((grant) => grant.id !== id);
+			await del(`/oauth/grants/${grant.id}`);
+			grants = grants.filter((g) => g.id !== grant.id);
 		} catch (e) {
 			toast.error(errorMessage(e));
 		}
@@ -75,7 +83,19 @@
 	}
 
 	async function signOutEverywhere() {
-		await logoutEverywhere();
+		const confirmed = await confirm({
+			title: t('account.logoutAllTitle'),
+			description: t('account.logoutAllHint'),
+			confirmLabel: t('account.logoutAll'),
+			danger: true
+		});
+		if (!confirmed) return;
+		try {
+			await logoutEverywhere();
+		} catch (e) {
+			toast.error(errorMessage(e));
+			return;
+		}
 		await goto('/');
 	}
 </script>
@@ -156,14 +176,14 @@
 					{#each grants as grant (grant.id)}
 						<li class="flex items-center justify-between gap-3">
 							<span class="min-w-0">
-								<span class="block truncate font-medium">{grant.client_name}</span>
+								<span class="block font-medium [overflow-wrap:anywhere]">{grant.client_name}</span>
 								<span class="text-xs text-base-content/65">
 									{t('account.connectedSince', {
 										date: formatNumericDate(localDay(grant.created_at), true)
 									})}
 								</span>
 							</span>
-							<button class="btn btn-soft btn-error btn-sm" onclick={() => disconnect(grant.id)}>
+							<button class="btn btn-soft btn-error btn-sm" onclick={() => disconnect(grant)}>
 								{t('account.disconnect')}
 							</button>
 						</li>
