@@ -1,6 +1,6 @@
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from sqlmodel import Session as DBSession
 from sqlmodel import select
 
@@ -43,8 +43,11 @@ def create_player(group_id: int, body: schemas.PlayerCreate,
         )
     ).first()
     if exists:
-        raise api_error(status.HTTP_409_CONFLICT, "player_exists",
-                        "Já existe um jogador com esse nome nesta pelada")
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            "player_exists",
+            "This group already has a player with that name.",
+        )
     player = models.Player(group_id=group_id, name=body.name)
     db.add(player)
     db.commit()
@@ -67,8 +70,11 @@ def update_player(group_id: int, player_id: int, body: schemas.PlayerUpdate,
             )
         ).first()
         if taken:
-            raise api_error(status.HTTP_409_CONFLICT, "player_exists",
-                            "Já existe um jogador com esse nome nesta pelada")
+            raise api_error(
+                status.HTTP_409_CONFLICT,
+                "player_exists",
+                "This group already has a player with that name.",
+            )
         player.name = data["name"]
     if "active" in data:
         player.active = data["active"]
@@ -91,7 +97,7 @@ def _player_out(db: DBSession, player: models.Player) -> schemas.PlayerOut:
 def _group_player(db: DBSession, group_id: int, player_id: int) -> models.Player:
     player = db.get(models.Player, player_id)
     if not player or player.group_id != group_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Jogador não encontrado")
+        raise players.player_not_found()
     return player
 
 
@@ -124,7 +130,7 @@ def get_photo(group_id: int, player_id: int, _: models.User = Depends(require_ow
     _group_player(db, group_id, player_id)
     photo = db.get(models.PlayerPhoto, player_id)
     if not photo:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Foto não encontrada")
+        raise players.photo_not_found()
     return players.photo_response(photo, shared=False)
 
 
@@ -171,7 +177,11 @@ def create_venue(group_id: int, body: schemas.NamedCreate,
         )
     ).first()
     if exists:
-        raise api_error(status.HTTP_409_CONFLICT, "venue_exists", "Local já existe")
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            "venue_exists",
+            "This group already has a venue with that name.",
+        )
     venue = models.Venue(group_id=group_id, name=body.name)
     db.add(venue)
     db.commit()
@@ -184,10 +194,13 @@ def delete_venue(group_id: int, venue_id: int, _: models.User = Depends(require_
                  db: DBSession = Depends(get_session)):
     venue = db.get(models.Venue, venue_id)
     if not venue or venue.group_id != group_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Local não encontrado")
+        raise api_error(status.HTTP_404_NOT_FOUND, "venue_not_found", "Venue not found.")
     if _venue_in_use(db, venue_id):
-        raise api_error(status.HTTP_409_CONFLICT, "venue_in_use",
-                        "Este local é usado por dias registrados e não pode ser excluído")
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            "venue_in_use",
+            "Recorded matchdays use this venue, so it cannot be deleted.",
+        )
     group = db.get(models.Group, group_id)
     if group and group.default_venue_id == venue_id:
         group.default_venue_id = None

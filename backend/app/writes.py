@@ -11,8 +11,11 @@ def validate_payload(db: DBSession, group_id: int, body: schemas.MatchdayCreate)
     if body.venue_id is not None:
         venue = db.get(models.Venue, body.venue_id)
         if not venue or venue.group_id != group_id:
-            raise api_error(status.HTTP_400_BAD_REQUEST, "venue_in_other_group",
-                            "Local não pertence a esta pelada")
+            raise api_error(
+                status.HTTP_400_BAD_REQUEST,
+                "venue_in_other_group",
+                "The venue belongs to another group.",
+            )
 
     referenced: set[int] = set()
     for team in body.teams:
@@ -32,54 +35,90 @@ def validate_payload(db: DBSession, group_id: int, body: schemas.MatchdayCreate)
             )
         ).all())
         if owned != referenced:
-            raise api_error(status.HTTP_400_BAD_REQUEST, "player_in_other_group",
-                            "Jogador não pertence a esta pelada")
+            raise api_error(
+                status.HTTP_400_BAD_REQUEST,
+                "player_in_other_group",
+                "A player belongs to another group.",
+            )
 
     seen: dict[int, int] = {}
     for index, team in enumerate(body.teams):
         if len(set(team.player_ids)) != len(team.player_ids):
-            raise api_error(status.HTTP_400_BAD_REQUEST, "duplicate_player",
-                            f"Jogador repetido no time {team.name}")
+            raise api_error(
+                status.HTTP_400_BAD_REQUEST,
+                "duplicate_player",
+                f"A player appears twice in team {team.name}.",
+            )
         for player_id in team.player_ids:
             if player_id in seen:
-                raise api_error(status.HTTP_400_BAD_REQUEST, "player_in_two_teams",
-                                "O mesmo jogador está em dois times no mesmo dia")
+                raise api_error(
+                    status.HTTP_400_BAD_REQUEST,
+                    "player_in_two_teams",
+                    "The same player is on two teams of the matchday.",
+                )
             seen[player_id] = index
 
     names = [team.name.strip().lower() for team in body.teams]
     if len(set(names)) != len(names):
-        raise api_error(status.HTTP_400_BAD_REQUEST, "duplicate_team",
-                        "Dois times com o mesmo nome no mesmo dia")
+        raise api_error(
+            status.HTTP_400_BAD_REQUEST,
+            "duplicate_team",
+            "Two teams of the matchday have the same name.",
+        )
 
     for match in body.matches:
         if match.home_team_index >= len(body.teams) or match.away_team_index >= len(body.teams):
-            raise api_error(status.HTTP_400_BAD_REQUEST, "unknown_team",
-                            "Partida aponta para um time que não existe neste dia")
+            raise api_error(
+                status.HTTP_400_BAD_REQUEST,
+                "unknown_team",
+                "A match points to a team the matchday does not have.",
+            )
         if match.home_team_index == match.away_team_index:
-            raise api_error(status.HTTP_400_BAD_REQUEST, "same_team_twice",
-                            "Um time não pode jogar contra ele mesmo")
+            raise api_error(
+                status.HTTP_400_BAD_REQUEST,
+                "same_team_twice",
+                "A team cannot play against itself.",
+            )
         if len(match.goals) > match.home_score + match.away_score:
-            raise api_error(status.HTTP_400_BAD_REQUEST, "too_many_goals",
-                            "The match lists more goals than its score")
+            raise api_error(
+                status.HTTP_400_BAD_REQUEST,
+                "too_many_goals",
+                "A match lists more goals than its score.",
+            )
         for goal in match.goals:
             if goal.player_id not in seen:
-                raise api_error(status.HTTP_400_BAD_REQUEST, "scorer_not_playing",
-                                "Um artilheiro não está escalado neste dia")
+                raise api_error(
+                    status.HTTP_400_BAD_REQUEST,
+                    "scorer_not_playing",
+                    "A scorer is not on any team of the matchday.",
+                )
             if goal.own_goal and seen[goal.player_id] not in (match.home_team_index,
                                                               match.away_team_index):
-                raise api_error(status.HTTP_400_BAD_REQUEST, "own_goal_off_match",
-                                "Um gol contra é de alguém que não joga essa partida")
+                raise api_error(
+                    status.HTTP_400_BAD_REQUEST,
+                    "own_goal_off_match",
+                    "An own goal is by someone who does not play that match.",
+                )
             if goal.assist_player_id is None:
                 continue
             if goal.own_goal:
-                raise api_error(status.HTTP_400_BAD_REQUEST, "own_goal_assist",
-                                "Gol contra não pode ter assistência")
+                raise api_error(
+                    status.HTTP_400_BAD_REQUEST,
+                    "own_goal_assist",
+                    "An own goal cannot have an assist.",
+                )
             if goal.assist_player_id == goal.player_id:
-                raise api_error(status.HTTP_400_BAD_REQUEST, "self_assist",
-                                "Um jogador não pode dar assistência para si mesmo")
+                raise api_error(
+                    status.HTTP_400_BAD_REQUEST,
+                    "self_assist",
+                    "A player cannot assist their own goal.",
+                )
             if seen.get(goal.assist_player_id) != seen[goal.player_id]:
-                raise api_error(status.HTTP_400_BAD_REQUEST, "assist_other_team",
-                                "A assistência tem que ser de alguém do mesmo time")
+                raise api_error(
+                    status.HTTP_400_BAD_REQUEST,
+                    "assist_other_team",
+                    "The assist must come from the scorer's team.",
+                )
 
 
 def clear_children(db: DBSession, matchday_id: int) -> None:

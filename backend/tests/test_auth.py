@@ -31,6 +31,22 @@ def test_an_unknown_username_reports_the_same_error(client):
     assert r.json()["detail"]["code"] == "invalid_credentials"
 
 
+def test_a_short_password_at_login_is_just_a_wrong_password(api, client):
+    r = client.post("/api/auth/login", json={"username": api.username, "password": "abc"})
+    assert r.status_code == 401
+    assert r.json()["detail"]["code"] == "invalid_credentials"
+
+
+def test_a_validation_error_names_the_fields_without_echoing_the_input(client):
+    r = client.post("/api/auth/register", json={"username": "ab", "password": "segredo-vazado"})
+    assert r.status_code == 422
+    assert r.json() == {"detail": {
+        "code": "validation_error",
+        "message": "The request has invalid fields.",
+        "fields": ["body.username"],
+    }}
+
+
 def test_logout_drops_the_session(api):
     assert api.post("/api/auth/logout").status_code == 204
     assert api.get("/api/auth/me").status_code == 401

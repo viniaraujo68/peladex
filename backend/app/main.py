@@ -1,9 +1,11 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from slowapi.errors import RateLimitExceeded
 from sqlalchemy.exc import IntegrityError
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.routing import Route
 
 from .config import settings
@@ -15,6 +17,11 @@ from .mcp_server.mount import McpApp
 from .ratelimit import limiter, rate_limit_handler
 from .routers import auth, catalog, groups, imports, matchdays, oauth, public, stats
 
+
+HTTP_ERROR_CODES = {
+    status.HTTP_404_NOT_FOUND: "not_found",
+    status.HTTP_405_METHOD_NOT_ALLOWED: "method_not_allowed",
+}
 
 public_mcp = McpApp(mcp_public.build_app)
 account_mcp = McpApp(mcp_account.build_app)
@@ -37,7 +44,32 @@ app.add_exception_handler(RateLimitExceeded, rate_limit_handler)
 async def integrity_error_handler(request: Request, exc: IntegrityError):
     return JSONResponse(
         status_code=status.HTTP_409_CONFLICT,
-        content=error_body("integrity_conflict", "Operação conflita com dados existentes."),
+        content=error_body("integrity_conflict", "The operation conflicts with existing data."),
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(request: Request, exc: RequestValidationError):
+    locations = (".".join(str(part) for part in error["loc"]) for error in exc.errors())
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        content=error_body(
+            "validation_error",
+            "The request has invalid fields.",
+            fields=list(dict.fromkeys(locations)),
+        ),
+    )
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_error_handler(request: Request, exc: StarletteHTTPException):
+    detail = exc.detail
+    if not isinstance(detail, dict):
+        detail = {"code": HTTP_ERROR_CODES.get(exc.status_code, "http_error"), "message": detail}
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": detail},
+        headers=exc.headers,
     )
 
 

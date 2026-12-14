@@ -17,9 +17,9 @@ REFUSAL_STATUS = {
     "matchday_exists": status.HTTP_409_CONFLICT,
 }
 REFUSAL_MESSAGE = {
-    "import_invalid": "O texto tem erros que precisam ser corrigidos antes de importar.",
-    "unknown_players": "O texto tem jogadores que ainda não existem nesta pelada.",
-    "matchday_exists": "Já existe dia registrado em: {details}.",
+    "import_invalid": "The text has errors to fix before importing.",
+    "unknown_players": "The text names players this group does not have yet: {details}.",
+    "matchday_exists": "The group already has a matchday on {details}.",
 }
 
 

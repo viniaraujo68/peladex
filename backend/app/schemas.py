@@ -31,6 +31,11 @@ class Credentials(BaseModel):
     password: str = Field(min_length=6, max_length=MAX_PASSWORD_LENGTH)
 
 
+class LoginIn(BaseModel):
+    username: str = Field(min_length=1, max_length=200)
+    password: str = Field(min_length=1, max_length=MAX_PASSWORD_LENGTH)
+
+
 class UserOut(BaseModel):
     id: int
     username: str

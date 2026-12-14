@@ -1,7 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Query
 from sqlmodel import Session as DBSession
 
-from .. import models, pairs, player_stats, schemas
+from .. import models, pairs, player_stats, players, schemas
 from ..auth import require_owner
 from ..db import get_session
 from .groups import load_group
@@ -33,7 +33,7 @@ def get_player_detail(group_id: int, player_id: int,
         db, load_group(db, group_id), player_id, min_matchdays, period
     )
     if detail is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Jogador não encontrado")
+        raise players.player_not_found()
     return detail
 
 

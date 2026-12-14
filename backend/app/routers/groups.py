@@ -1,7 +1,7 @@
 import re
 from collections.abc import Iterable
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from sqlalchemy import delete as sa_delete
 from sqlmodel import Session as DBSession
 from sqlmodel import func, select
@@ -82,7 +82,7 @@ def _to_out(db: DBSession, g: models.Group) -> schemas.GroupOut:
 def load_group(db: DBSession, group_id: int) -> models.Group:
     group = db.get(models.Group, group_id)
     if not group:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Pelada não encontrada")
+        raise api_error(status.HTTP_404_NOT_FOUND, "group_not_found", "Group not found.")
     return group
 
 
@@ -126,8 +126,11 @@ def update_group(group_id: int, body: schemas.GroupUpdate,
     if "default_venue_id" in data and data["default_venue_id"] is not None:
         venue = db.get(models.Venue, data["default_venue_id"])
         if not venue or venue.group_id != group_id:
-            raise api_error(status.HTTP_400_BAD_REQUEST, "venue_in_other_group",
-                            "Local não pertence a esta pelada")
+            raise api_error(
+                status.HTTP_400_BAD_REQUEST,
+                "venue_in_other_group",
+                "The venue belongs to another group.",
+            )
     for key in [k for k, v in data.items() if v is None and k != "default_venue_id"]:
         data.pop(key)
     for key, value in data.items():
