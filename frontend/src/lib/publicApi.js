@@ -75,7 +75,9 @@ function summaryOf(group) {
  */
 export function rememberGroup(slug, token, filters, group) {
 	if (!browser) return;
-	summaryCache.set(cacheKey(slug, token), summaryOf(group));
+	const prefix = cacheKey(slug, token);
+	for (const key of statsCache.keys()) if (key.startsWith(prefix)) statsCache.delete(key);
+	summaryCache.set(prefix, summaryOf(group));
 	statsCache.set(cacheKey(slug, token, filters), { stats: group.stats, evolution: group.evolution });
 }
 
