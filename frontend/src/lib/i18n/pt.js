@@ -137,6 +137,7 @@ export default {
 	'day.firstMatch': 'Primeira:',
 	'day.nextMatch': 'Próxima:',
 	'day.nextMatchChoice': 'Próximo jogo',
+	'day.goal': 'Gol',
 	'day.ownGoal': 'contra',
 	'day.mvp': 'MVP do dia',
 	'day.noMvp': 'sem MVP',
