@@ -38,12 +38,12 @@ def test_a_short_password_at_login_is_just_a_wrong_password(api, client):
 
 
 def test_a_validation_error_names_the_fields_without_echoing_the_input(client):
-    r = client.post("/api/auth/register", json={"username": "ab", "password": "segredo-vazado"})
+    r = client.post("/api/auth/register", json={"username": unique("user"), "password": "vaza"})
     assert r.status_code == 422
     assert r.json() == {"detail": {
         "code": "validation_error",
         "message": "The request has invalid fields.",
-        "fields": ["body.username"],
+        "fields": ["body.password"],
     }}
 
 
@@ -79,6 +79,19 @@ def test_login_is_rate_limited(client, rate_limits):
     assert 429 in statuses
 
 
+@pytest.mark.ratelimit
+def test_guessing_the_current_password_is_rate_limited(api, rate_limits):
+    statuses = [
+        api.post("/api/auth/change-password", json={
+            "current_password": "errada",
+            "new_password": "novasenha1",
+        }).status_code
+        for _ in range(8)
+    ]
+    assert statuses[0] == 401
+    assert 429 in statuses
+
+
 def test_registration_can_be_closed(client, monkeypatch):
     from app.config import settings
 
@@ -95,3 +108,29 @@ def test_login_still_works_with_registration_closed(api, client, monkeypatch):
     monkeypatch.setattr(settings, "allow_registration", False)
     r = client.post("/api/auth/login", json={"username": api.username, "password": PASSWORD})
     assert r.status_code == 200
+
+
+
+def test_a_username_taken_in_another_case_or_with_spaces_is_refused(api, client):
+    r = client.post("/api/auth/register", json={
+        "username": f"  {api.username.upper()} ",
+        "password": PASSWORD,
+    })
+    assert r.status_code == 409
+    assert r.json()["detail"]["code"] == "username_taken"
+
+
+@pytest.mark.parametrize("username", ["teste\u200b", "t\u0435ste", "   ", "ab"])
+def test_a_username_with_invisible_or_lookalike_characters_is_refused(client, username):
+    r = client.post("/api/auth/register", json={"username": username, "password": PASSWORD})
+    assert r.status_code == 422
+    assert r.json()["detail"]["code"] == "username_invalid"
+
+
+def test_login_ignores_the_case_of_the_username(api, client):
+    r = client.post("/api/auth/login", json={
+        "username": api.username.capitalize(),
+        "password": PASSWORD,
+    })
+    assert r.status_code == 200
+    assert r.json()["username"] == api.username

@@ -16,6 +16,8 @@ limiter = Limiter(
     key_style="endpoint",
 )
 
+RATE_LIMITED_MESSAGE = "Too many requests. Wait a moment and try again."
+
 _keyed_storage = MemoryStorage()
 _keyed = MovingWindowRateLimiter(_keyed_storage)
 
@@ -27,7 +29,7 @@ def allow(limit: str, *key: str) -> bool:
 async def rate_limit_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
     return JSONResponse(
         status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-        content=error_body("rate_limited", "Too many requests. Wait a moment and try again."),
+        content=error_body("rate_limited", RATE_LIMITED_MESSAGE),
         headers={"Retry-After": "60"},
     )
 
