@@ -1,8 +1,10 @@
 from datetime import timedelta
 
 import pytest
+from sqlmodel import Session as DBSession
 
-from app import oauth
+from app import models, oauth
+from app.db import engine
 from tests.conftest import CLAUDE_CALLBACK, PASSWORD, PELADA_TEXT, OAuthFlow, mcp_as
 
 NEXT_DAY_TEXT = "2026-09-23\nBRANCO: tico, bento\nAZUL: tuca, novato\nBRANCO 1x0 AZUL: tico\n"
@@ -212,7 +214,10 @@ def test_positions_are_replaced_and_show_up_in_the_ranking(api, mcp_account):
 def test_a_name_shared_by_two_own_groups_asks_for_the_slug(api, mcp_account):
     api.group(name="Quinta")
     first = api.last_group["slug"]
-    api.group(name="quinta")
+    second = api.group(name="Quinta antiga")
+    with DBSession(engine) as db:
+        db.get(models.Group, second).name = "quinta"
+        db.commit()
     message = mcp_account.error("preview_matchday", group="Quinta", text=NEXT_DAY_TEXT)
     assert first in message and api.last_group["slug"] in message
     assert mcp_account.ok("group_summary", group=first)["slug"] == first

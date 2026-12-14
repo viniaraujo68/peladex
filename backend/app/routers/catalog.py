@@ -171,12 +171,8 @@ def list_venues(group_id: schemas.PathId, _: models.User = Depends(require_owner
 def create_venue(group_id: schemas.PathId, body: schemas.NamedCreate,
                  _: models.User = Depends(require_owner),
                  db: DBSession = Depends(get_session)):
-    exists = db.exec(
-        select(models.Venue).where(
-            models.Venue.group_id == group_id, models.Venue.name == body.name
-        )
-    ).first()
-    if exists:
+    venues = db.exec(select(models.Venue).where(models.Venue.group_id == group_id)).all()
+    if any(venue.name.casefold() == body.name.casefold() for venue in venues):
         raise api_error(
             status.HTTP_409_CONFLICT,
             "venue_exists",

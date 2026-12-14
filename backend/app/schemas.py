@@ -3,7 +3,8 @@ from datetime import date, datetime
 from typing import Annotated, Literal
 
 from fastapi import Path, Query
-from pydantic import BaseModel, Field, field_validator
+from pydantic import AfterValidator, BaseModel, Field, field_validator
+from pydantic_core import PydanticCustomError
 
 from .parser import (
     MAX_MATCHDAY_TEAMS,
@@ -11,7 +12,7 @@ from .parser import (
     MAX_NOTES_LENGTH,
     MAX_TEAM_NAME_LENGTH,
     MAX_TEAM_PLAYERS,
-    display_name,
+    clean_text,
 )
 
 MAX_ID = 2**31 - 1
@@ -23,6 +24,31 @@ MAX_PASSWORD_LENGTH = 200
 MAX_DESCRIPTION_LENGTH = 500
 TEAM_COLOR_PATTERN = r"^(#[0-9a-fA-F]{6})?$"
 
+BLANK_NAME = "blank_name"
+
+
+def required_name(value: str) -> str:
+    cleaned = clean_text(value)
+    if not cleaned:
+        raise PydanticCustomError(BLANK_NAME, "The name is empty.")
+    return cleaned
+
+
+def required_display_name(value: str) -> str:
+    return required_name(value).lower()
+
+
+Name = Annotated[str, Field(max_length=MAX_NAME_LENGTH), AfterValidator(required_name)]
+PlayerName = Annotated[
+    str,
+    Field(max_length=MAX_NAME_LENGTH),
+    AfterValidator(required_display_name),
+]
+TeamName = Annotated[
+    str,
+    Field(max_length=MAX_TEAM_NAME_LENGTH),
+    AfterValidator(required_display_name),
+]
 Id = Annotated[int, Field(ge=1, le=MAX_ID)]
 PathId = Annotated[int, Path(ge=1, le=MAX_ID)]
 StandingsOrder = Literal["points", "win_rate"]
@@ -50,13 +76,13 @@ class PasswordChange(BaseModel):
 
 
 class GroupCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=MAX_NAME_LENGTH)
+    name: Name
     description: str = Field(default="", max_length=MAX_DESCRIPTION_LENGTH)
     visibility: str = "private"
 
 
 class GroupUpdate(BaseModel):
-    name: str | None = Field(default=None, min_length=1, max_length=MAX_NAME_LENGTH)
+    name: Name | None = None
     description: str | None = Field(default=None, max_length=MAX_DESCRIPTION_LENGTH)
     visibility: str | None = None
     win_points: int | None = Field(default=None, ge=0, le=10)
@@ -90,14 +116,11 @@ class GroupOut(BaseModel):
 
 
 class NamedCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=MAX_NAME_LENGTH)
+    name: Name
 
 
-class PlayerCreate(NamedCreate):
-    @field_validator("name")
-    @classmethod
-    def normalize_name(cls, value: str) -> str:
-        return display_name(value)
+class PlayerCreate(BaseModel):
+    name: PlayerName
 
 
 class NamedOut(BaseModel):
@@ -121,15 +144,10 @@ class PositionOut(BaseModel):
 
 
 class PlayerUpdate(BaseModel):
-    name: str | None = Field(default=None, min_length=1, max_length=MAX_NAME_LENGTH)
+    name: PlayerName | None = None
     active: bool | None = None
     birth_date: date | None = None
     positions: list[str] | None = Field(default=None, max_length=MAX_PLAYER_POSITIONS)
-
-    @field_validator("name")
-    @classmethod
-    def normalize_name(cls, value: str | None) -> str | None:
-        return display_name(value) if value is not None else None
 
     @field_validator("birth_date")
     @classmethod
@@ -161,14 +179,9 @@ class MatchIn(BaseModel):
 
 
 class TeamIn(BaseModel):
-    name: str = Field(min_length=1, max_length=MAX_TEAM_NAME_LENGTH)
+    name: TeamName
     color: str = Field(default="", pattern=TEAM_COLOR_PATTERN)
     player_ids: list[Id] = Field(default=[], max_length=MAX_TEAM_PLAYERS)
-
-    @field_validator("name")
-    @classmethod
-    def normalize_name(cls, value: str) -> str:
-        return display_name(value)
 
 
 class MatchdayCreate(BaseModel):
