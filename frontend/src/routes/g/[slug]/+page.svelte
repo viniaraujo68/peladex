@@ -107,6 +107,7 @@
 		});
 		return () => {
 			current = false;
+			refreshing = false;
 		};
 	});
 
