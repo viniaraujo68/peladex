@@ -576,7 +576,7 @@ export default {
 	'apiError.not_authenticated': 'Your session has ended. Sign in again to continue.',
 	'apiError.wrong_current_password': 'The current password is wrong.',
 	'apiError.group_not_found': 'Group not found, or you have no access to it.',
-	'apiError.group_unavailable': 'Group not found, or private.',
+	'apiError.group_unavailable': 'Group not found or private.',
 	'apiError.player_not_found': 'Player not found.',
 	'apiError.matchday_not_found': 'Matchday not found.',
 	'apiError.venue_not_found': 'Venue not found.',

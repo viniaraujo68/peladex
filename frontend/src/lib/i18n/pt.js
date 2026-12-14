@@ -571,7 +571,7 @@ export default {
 	'apiError.not_authenticated': 'Sua sessão terminou. Entre de novo para continuar.',
 	'apiError.wrong_current_password': 'Senha atual incorreta.',
 	'apiError.group_not_found': 'Grupo não encontrado ou sem acesso.',
-	'apiError.group_unavailable': 'Grupo não encontrado ou privado.',
+	'apiError.group_unavailable': 'Pelada não encontrada ou privada.',
 	'apiError.player_not_found': 'Jogador não encontrado.',
 	'apiError.matchday_not_found': 'Pelada não encontrada.',
 	'apiError.venue_not_found': 'Local não encontrado.',
