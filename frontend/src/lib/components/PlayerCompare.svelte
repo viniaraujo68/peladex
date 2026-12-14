@@ -1,3 +1,7 @@
+<script module>
+	export const MAX_SIDE = 4;
+</script>
+
 <script>
 	import { MultiSelect, SegmentedControl } from '@viniaraujo68/plinth/components';
 	import { duelLines, overallLines } from '$lib/compareLines.js';
@@ -28,7 +32,6 @@
 	 */
 	let { ranking, players, a, b, period, onPick, runCombo, playerHref } = $props();
 
-	const MAX_SIDE = 4;
 
 	const tracking = getTracking();
 	const dayView = getMatchdayTypeView();
@@ -176,7 +179,7 @@
 		<div class="titlerow">
 			<h2 class="font-semibold">{t('compare.title')}</h2>
 			{#if everyone.length}
-				<button type="button" class="btn btn-ghost btn-xs" onclick={() => onPick({ a: [], b: [] })}>
+				<button type="button" class="btn btn-ghost btn-xs max-sm:btn-sm" onclick={() => onPick({ a: [], b: [] })}>
 					{t('compare.clear')}
 				</button>
 			{/if}
@@ -238,6 +241,7 @@
 						value={inCombo ? 'combo' : 'all'}
 						label={t('compare.scopeLabel')}
 						size="sm"
+						class="touch"
 						onchange={(id) => (scope = /** @type {'all'|'combo'} */ (id))}
 					/>
 				{/if}
@@ -249,6 +253,7 @@
 						value={duelUnit}
 						label={t('compare.unitLabel')}
 						size="sm"
+						class="touch"
 						onchange={(id) => (duelUnit = /** @type {'match'|'day'} */ (id))}
 					/>
 				{/if}

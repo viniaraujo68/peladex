@@ -197,7 +197,7 @@
 						{t('filters.count', { shown: filtered.length, total: matchdays.length })}
 					</span>
 					{#if activeFilterCount > 0}
-						<button type="button" class="btn btn-ghost btn-xs" onclick={clearFilters}>
+						<button type="button" class="btn btn-ghost btn-xs max-sm:btn-sm" onclick={clearFilters}>
 							{t('import.clear')}
 						</button>
 					{/if}

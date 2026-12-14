@@ -20,7 +20,7 @@
 		<h3 class="font-semibold">{title}</h3>
 		<div class="tools">
 			{@render controls?.()}
-			<SegmentedControl {options} {value} label={title} size="sm" {onchange} />
+			<SegmentedControl {options} {value} label={title} size="sm" class="touch" {onchange} />
 		</div>
 	</div>
 	{#if empty}

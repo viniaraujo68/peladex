@@ -106,7 +106,7 @@
 							<td colspan="6">
 								<button
 									type="button"
-									class="btn btn-ghost btn-xs"
+									class="btn btn-ghost btn-xs max-sm:btn-sm"
 									aria-label={`${t('common.all')} (${rows.length})`}
 									onclick={() => (expanded = true)}>⋯ +{hiddenMiddle}</button
 								>
@@ -122,7 +122,7 @@
 		{#if rows.length > shownCount || expanded}
 			<button
 				type="button"
-				class="btn btn-ghost btn-xs self-start"
+				class="btn btn-ghost btn-xs max-sm:btn-sm self-start"
 				onclick={() => (expanded = !expanded)}
 			>
 				{expanded ? t('common.close') : t('common.all')} ({rows.length})
