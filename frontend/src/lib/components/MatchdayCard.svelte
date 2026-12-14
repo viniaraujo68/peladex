@@ -304,7 +304,7 @@
 					/>
 				{/each}
 				{#if matchday.matches.length === 0}
-					<p class="empty">{t('day.noMatches')}</p>
+					<p class="empty">{t('day.noMatchesInDay')}</p>
 				{/if}
 			</div>
 
