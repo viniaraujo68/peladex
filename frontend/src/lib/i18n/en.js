@@ -369,6 +369,8 @@ export default {
 	'importIssue.too_many_issues': 'And {count} more problem(s) from here on.',
 	'import.matchdayCount': { one: '{count} matchday found', other: '{count} matchdays found' },
 	'import.nothing': 'Paste something to check.',
+	'import.tooLong': 'The text is over the {max}-character limit. Import it in parts.',
+	'import.existingCount': { one: '{count} matchday already exists', other: '{count} matchdays already exist' },
 	'import.formatTitle': 'How to write it',
 	'import.formatIntro': 'One line per thing, in the order you already use:',
 	'import.ruleTeam': 'TEAM: player, player, … lines up a team.',
