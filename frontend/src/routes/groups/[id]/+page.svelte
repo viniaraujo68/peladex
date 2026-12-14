@@ -92,7 +92,7 @@
 					fetchPeriod(filterQuery)
 				]);
 		} catch (e) {
-			error = errorStatus(e) === 403 ? t('group.accessDenied') : errorMessage(e);
+			error = [403, 404, 422].includes(errorStatus(e)) ? t('group.accessDenied') : errorMessage(e);
 		} finally {
 			loading = false;
 		}
@@ -206,7 +206,7 @@
 		/>
 	</div>
 
-	{#if hasViewFilters(view.tab)}
+	{#if hasViewFilters(view.tab) && !(view.tab === 'matchdays' && matchdays.length === 0)}
 		<ViewFilters
 			days={stats.matchday_types}
 			mixedDays={mixesMatchdayTypes(matchdays)}
@@ -243,7 +243,11 @@
 		aria-labelledby={`tab-${view.tab}`}
 		bind:this={view.panel}
 	>
-		{#if view.tab === 'matchdays'}
+		{#if view.tab === 'matchdays' && matchdays.length === 0}
+			<div class="card mx-auto max-w-(--form-width) bg-base-100 px-5 py-12 text-center">
+				<p class="text-base-content/65">{t('group.noMatchdays')}</p>
+			</div>
+		{:else if view.tab === 'matchdays'}
 			<MatchdaysList
 				{matchdays}
 				{period}
@@ -252,8 +256,6 @@
 				showMismatch={showMismatchBadge}
 				groupName={group.name}
 				shareLink={groupShareLink(page.url.origin, group)}
-				newHref={`/groups/${groupId}/matchdays/new`}
-				importHref={`/groups/${groupId}/matchdays/import`}
 				{playerHref}
 				photoUrl={(playerId, version) => ownerPhotoUrl(groupId, playerId, version)}
 				onEdit={(m) => goto(`/groups/${groupId}/matchdays/new?edit=${m.id}`)}
