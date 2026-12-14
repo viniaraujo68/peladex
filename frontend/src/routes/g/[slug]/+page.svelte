@@ -1,6 +1,6 @@
 <script>
 	import { untrack } from 'svelte';
-	import { periodParam, viewFilterQuery } from '$lib/period.js';
+	import { periodParam, viewFilterQuery, viewLinkQuery } from '$lib/period.js';
 	import {
 		fetchPublicStats,
 		publicErrorMessage,
@@ -141,7 +141,7 @@
 		[tokenQuery, viewFilterQuery(page.url.searchParams)].filter(Boolean).join('&')
 	);
 	const profileQuery = $derived(
-		[tokenQuery, viewFilterQuery(page.url.searchParams, tabDefaultMatchdayType(view.tab))]
+		[tokenQuery, viewLinkQuery(page.url.searchParams, tabDefaultMatchdayType(view.tab))]
 			.filter(Boolean)
 			.join('&')
 	);

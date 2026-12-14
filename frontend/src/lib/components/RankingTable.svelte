@@ -140,7 +140,10 @@
 
 	/** @param {Row} r */
 	function cardSub(r) {
-		const attendance = t('ranking.cardSub', { count: r.matchdays, matches: r.matches });
+		const attendance = t('ranking.cardSub', {
+			days: t('common.days', { count: r.matchdays }),
+			matches: t('common.matches', { count: r.matches })
+		});
 		if (!showGoals) return attendance;
 		const goals = showAssists
 			? t('short.goalsAssists', { goals: r.goals, assists: r.assists })
