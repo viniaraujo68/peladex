@@ -18,6 +18,7 @@ from .mcp_server import public as mcp_public
 from .mcp_server.mount import McpApp
 from .ratelimit import limiter, rate_limit_handler
 from .routers import auth, catalog, groups, imports, matchdays, oauth, public, stats
+from .schemas import BLANK_NAME
 
 
 HTTP_ERROR_CODES = {
@@ -53,14 +54,14 @@ async def integrity_error_handler(request: Request, exc: IntegrityError):
 
 @app.exception_handler(RequestValidationError)
 async def validation_error_handler(request: Request, exc: RequestValidationError):
-    locations = (".".join(str(part) for part in error["loc"]) for error in exc.errors())
+    errors = exc.errors()
+    locations = (".".join(str(part) for part in error["loc"]) for error in errors)
+    blank = next((error for error in errors if error["type"] == BLANK_NAME), None)
+    code = BLANK_NAME if blank else "validation_error"
+    message = blank["msg"] if blank else "The request has invalid fields."
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-        content=error_body(
-            "validation_error",
-            "The request has invalid fields.",
-            fields=list(dict.fromkeys(locations)),
-        ),
+        content=error_body(code, message, fields=list(dict.fromkeys(locations))),
     )
 
 

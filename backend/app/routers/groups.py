@@ -79,6 +79,34 @@ def _to_out(db: DBSession, g: models.Group) -> schemas.GroupOut:
     return _out(g, counts[0], counts[1], matchday_view.venue_names(db, g.id))
 
 
+def _check_name_free(db: DBSession, owner_id: int, name: str, group_id: int | None = None) -> None:
+    owned = db.exec(select(models.Group).where(models.Group.owner_id == owner_id)).all()
+    if any(g.name.casefold() == name.casefold() and g.id != group_id for g in owned):
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            "name_taken",
+            "You already have a group with that name.",
+        )
+
+
+def _check_points(win: int, draw: int, loss: int) -> None:
+    if not (win > 0 and win > loss and win >= draw >= loss):
+        raise api_error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "invalid_points",
+            "Points need win > 0, win > loss and win >= draw >= loss.",
+        )
+
+
+def _default_venue_names(db: DBSession, groups: Iterable[models.Group]) -> dict[int, str]:
+    ids = [g.default_venue_id for g in groups if g.default_venue_id is not None]
+    if not ids:
+        return {}
+    return dict(db.exec(
+        select(models.Venue.id, models.Venue.name).where(models.Venue.id.in_(ids))
+    ).all())
+
+
 def load_group(db: DBSession, group_id: int) -> models.Group:
     group = db.get(models.Group, group_id)
     if not group:
@@ -91,12 +119,14 @@ def list_my_groups(user: models.User = Depends(get_current_user),
                    db: DBSession = Depends(get_session)):
     groups = db.exec(select(models.Group).where(models.Group.owner_id == user.id)).all()
     matchday_counts, player_counts = group_counts(db, [g.id for g in groups])
-    return [_out(g, matchday_counts, player_counts) for g in groups]
+    venue_names = _default_venue_names(db, groups)
+    return [_out(g, matchday_counts, player_counts, venue_names) for g in groups]
 
 
 @router.post("", response_model=schemas.GroupOut, status_code=201)
 def create_group(body: schemas.GroupCreate, user: models.User = Depends(get_current_user),
                  db: DBSession = Depends(get_session)):
+    _check_name_free(db, user.id, body.name)
     group = models.Group(
         owner_id=user.id,
         name=body.name, slug=unique_slug(db, body.name),
@@ -133,6 +163,13 @@ def update_group(group_id: schemas.PathId, body: schemas.GroupUpdate,
             )
     for key in [k for k, v in data.items() if v is None and k != "default_venue_id"]:
         data.pop(key)
+    if "name" in data:
+        _check_name_free(db, user.id, data["name"], group_id)
+    _check_points(
+        data.get("win_points", group.win_points),
+        data.get("draw_points", group.draw_points),
+        data.get("loss_points", group.loss_points),
+    )
     for key, value in data.items():
         setattr(group, key, value)
     if "name" in data:

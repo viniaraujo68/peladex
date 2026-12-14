@@ -54,8 +54,18 @@ def matchday_date_allowed(value: date, today: date) -> bool:
     return MIN_MATCHDAY_DATE <= value <= today + MAX_DAYS_AHEAD
 
 
+def clean_text(value: str) -> str:
+    if not value.isprintable():
+        value = "".join(
+            " " if char.isspace() else char
+            for char in value
+            if char.isspace() or unicodedata.category(char) not in ("Cc", "Cf")
+        )
+    return WHITESPACE_RE.sub(" ", value).strip()
+
+
 def display_name(value: str) -> str:
-    return re.sub(r"\s+", " ", value.strip()).lower()
+    return clean_text(value).lower()
 
 
 def normalize(value: str) -> str:

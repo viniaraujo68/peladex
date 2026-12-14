@@ -96,9 +96,9 @@ def test_a_rename_that_keeps_the_slug_keeps_it(api):
     assert renamed.json()["slug"] == slug
 
 
-def test_a_rename_into_a_taken_slug_gets_a_suffix(api):
-    api.group()
-    taken = api.last_group
+def test_a_rename_into_a_taken_slug_gets_a_suffix(api, other_api):
+    other_api.group()
+    taken = other_api.last_group
     gid = api.group()
     renamed = api.patch(f"/api/groups/{gid}", json={"name": taken["name"]}).json()
     assert renamed["slug"] == f"{taken['slug']}-2"
