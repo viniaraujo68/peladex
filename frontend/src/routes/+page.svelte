@@ -8,6 +8,7 @@
 	import GroupCard from '$lib/components/GroupCard.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import { t } from '$lib/i18n.svelte.js';
+	import { fold } from '$lib/fold.js';
 
 	const title = $derived(auth.ready && auth.user ? t('title.myGroups') : t('title.home'));
 
@@ -17,9 +18,7 @@
 	let query = $state('');
 
 	const filteredGroups = $derived(
-		query.trim()
-			? groups.filter((g) => g.name.toLowerCase().includes(query.trim().toLowerCase()))
-			: groups
+		fold(query) ? groups.filter((g) => fold(g.name).includes(fold(query))) : groups
 	);
 
 	let createModal = $state(
@@ -61,10 +60,11 @@
 	/** @param {SubmitEvent} ev */
 	async function createGroup(ev) {
 		ev.preventDefault();
+		if (!name.trim()) return;
 		creating = true;
 		createError = '';
 		try {
-			const g = await post('/groups', { name, description, visibility });
+			const g = await post('/groups', { name: name.trim(), description, visibility });
 			goto(`/groups/${g.id}`);
 		} catch (e) {
 			createError = errorMessage(e);
@@ -191,7 +191,7 @@
 			<button type="button" class="btn" onclick={() => createModal?.close()}>
 				{t('common.cancel')}
 			</button>
-			<button class="btn btn-primary" form="create-group" disabled={creating || !name}>
+			<button class="btn btn-primary" form="create-group" disabled={creating || !name.trim()}>
 				{creating ? t('group.creating') : t('group.create')}
 			</button>
 		{/snippet}
