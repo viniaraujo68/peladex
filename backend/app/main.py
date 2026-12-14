@@ -6,11 +6,13 @@ from fastapi.responses import JSONResponse
 from slowapi.errors import RateLimitExceeded
 from sqlalchemy.exc import IntegrityError
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.cors import CORSMiddleware
 from starlette.routing import Route
 
 from .config import settings
 from .db import init_db
 from .errors import error_body
+from .hardening import HardeningMiddleware
 from .mcp_server import account as mcp_account
 from .mcp_server import public as mcp_public
 from .mcp_server.mount import McpApp
@@ -36,6 +38,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Peladex API", lifespan=lifespan)
 
+app.add_middleware(HardeningMiddleware)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, rate_limit_handler)
 
@@ -81,8 +84,21 @@ app.include_router(imports.router)
 app.include_router(stats.router)
 app.include_router(public.router)
 app.include_router(oauth.router)
-app.router.routes.append(Route(mcp_public.PATH, endpoint=public_mcp))
-for path in (mcp_account.PATH, mcp_account.PATH + "/{rest:path}", "/.well-known/{rest:path}"):
+
+
+def browser_reachable(mcp: McpApp) -> CORSMiddleware:
+    return CORSMiddleware(
+        app=mcp,
+        allow_origins=["*"],
+        allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+        allow_headers=["*"],
+        expose_headers=["Mcp-Session-Id", "WWW-Authenticate"],
+    )
+
+
+app.router.routes.append(Route(mcp_public.PATH, endpoint=browser_reachable(public_mcp)))
+app.router.routes.append(Route(mcp_account.PATH, endpoint=browser_reachable(account_mcp)))
+for path in (mcp_account.PATH + "/{rest:path}", "/.well-known/{rest:path}"):
     app.router.routes.append(Route(path, endpoint=account_mcp))
 
 
