@@ -26,7 +26,7 @@ USERNAME_RE = re.compile(r"[A-Za-z0-9._-]{3,40}")
 
 
 def _same_username(username: str):
-    return func.lower(User.username) == username.lower()
+    return func.lower(func.trim(User.username)) == username.lower()
 
 
 def _login_user(db: DBSession, username: str) -> User | None:

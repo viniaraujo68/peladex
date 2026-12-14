@@ -163,6 +163,21 @@ def test_a_legacy_username_stored_with_spaces_still_logs_in(client):
     assert r.json()["username"] == f"{name} "
 
 
+def test_registering_the_name_of_a_legacy_spaced_username_is_refused(client):
+    name = unique("carol")
+    _stored_user(f"{name} ")
+    r = client.post(
+        "/api/auth/register",
+        json={
+            "username": name.capitalize(),
+            "password": PASSWORD,
+        },
+    )
+    assert r.status_code == 409
+    login = client.post("/api/auth/login", json={"username": name, "password": PASSWORD})
+    assert login.status_code == 200
+
+
 def test_an_ambiguous_login_is_refused_and_an_exact_match_wins(client):
     name = unique("twin")
     _stored_user(name)
