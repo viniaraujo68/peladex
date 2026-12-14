@@ -25,7 +25,9 @@ import { unitValue } from './metrics.js';
  * @returns {CompareLine}
  */
 function compareLine(label, left, right, format, lowerWins = false) {
-	const max = Math.max(left ?? 0, right ?? 0) || 1;
+	const leftBar = Math.max(left ?? 0, 0);
+	const rightBar = Math.max(right ?? 0, 0);
+	const max = Math.max(leftBar, rightBar) || 1;
 	const leftText = format(left);
 	const rightText = format(right);
 	const tied = left === null || right === null || leftText === rightText;
@@ -34,11 +36,19 @@ function compareLine(label, left, right, format, lowerWins = false) {
 		label,
 		left: leftText,
 		right: rightText,
-		leftWidth: ((left ?? 0) / max) * 100,
-		rightWidth: ((right ?? 0) / max) * 100,
+		leftWidth: (leftBar / max) * 100,
+		rightWidth: (rightBar / max) * 100,
 		winner: tied ? null : leftAhead ? 'a' : 'b'
 	};
 }
+
+/** @typedef {'goals'|'assists'|'contributions'|'team_goals'|'goals_conceded'|'goal_difference'} LineKey */
+
+/** @param {Format} format @returns {Format} */
+const signed = (format) => (value) => (value !== null && value > 0 ? '+' : '') + format(value);
+
+/** @param {LineKey} key @param {Format} format */
+const formatFor = (key, format) => (key === 'goal_difference' ? signed(format) : format);
 
 /**
  * @param {PlayerRow} left
@@ -50,13 +60,13 @@ function compareLine(label, left, right, format, lowerWins = false) {
 export function overallLines(left, right, unit, tracking) {
 	const scorers = tracking.trackScorers;
 	const assists = scorers && tracking.trackAssists;
-	/** @param {'goals'|'assists'|'contributions'|'goals_conceded'} key @param {boolean} [lowerWins] */
+	/** @param {LineKey} key @param {boolean} [lowerWins] */
 	const perUnit = (key, lowerWins = false) =>
 		compareLine(
 			t(`compare.perUnit.${key}.${unit}`),
 			unitValue(left, key, unit),
 			unitValue(right, key, unit),
-			formatAverage,
+			formatFor(key, formatAverage),
 			lowerWins
 		);
 	/** @param {string} label @param {(row: PlayerRow) => number} count */
@@ -78,7 +88,9 @@ export function overallLines(left, right, unit, tracking) {
 		),
 		...(scorers ? [perUnit('goals')] : []),
 		...(assists ? [perUnit('assists'), perUnit('contributions')] : []),
+		perUnit('team_goals'),
 		perUnit('goals_conceded', true),
+		perUnit('goal_difference'),
 		...(scorers
 			? [compareLine(t('compare.metric.goal_share'), left.goal_share, right.goal_share, formatRate)]
 			: []),
@@ -98,17 +110,23 @@ export function overallLines(left, right, unit, tracking) {
 export function duelLines(left, right, tracking) {
 	const count = (/** @type {number|null} */ value) => String(value ?? 0);
 	/**
-	 * @param {'goals'|'assists'|'contributions'|'goals_conceded'} key
+	 * @param {LineKey} key
 	 * @param {string} total
 	 * @param {boolean} [lowerWins]
 	 */
 	const withPerMatch = (key, total, lowerWins = false) => [
-		compareLine(total, unitValue(left, key, 'total'), unitValue(right, key, 'total'), count, lowerWins),
+		compareLine(
+			total,
+			unitValue(left, key, 'total'),
+			unitValue(right, key, 'total'),
+			formatFor(key, count),
+			lowerWins
+		),
 		compareLine(
 			t(`compare.perUnit.${key}.match`),
 			unitValue(left, key, 'match'),
 			unitValue(right, key, 'match'),
-			formatAverage,
+			formatFor(key, formatAverage),
 			lowerWins
 		)
 	];
@@ -122,6 +140,8 @@ export function duelLines(left, right, tracking) {
 					...withPerMatch('contributions', t('compare.duel.contributions'))
 				]
 			: []),
-		...withPerMatch('goals_conceded', t('compare.duel.conceded'), true)
+		...withPerMatch('team_goals', t('compare.duel.teamGoals')),
+		...withPerMatch('goals_conceded', t('compare.duel.conceded'), true),
+		...withPerMatch('goal_difference', t('compare.duel.goalDifference'))
 	];
 }
