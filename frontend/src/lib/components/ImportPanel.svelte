@@ -117,7 +117,10 @@
 	/** @param {import('$lib/types.js').ImportIssue} issue */
 	function issueMessage(issue) {
 		const key = `importIssue.${issue.code}`;
-		const message = t(key, issue.params);
+		const params = issue.params?.date
+			? { ...issue.params, date: formatMatchdayDate(String(issue.params.date)) }
+			: issue.params;
+		const message = t(key, params);
 		return message === key ? issue.message : message;
 	}
 
@@ -125,6 +128,9 @@
 	const warnings = $derived(preview ? preview.issues.filter((i) => i.severity === 'warning') : []);
 	const existingCount = $derived(
 		preview ? preview.matchdays.filter((m) => m.already_exists).length : 0
+	);
+	const existingUnlisted = $derived(
+		existingCount - errors.filter((i) => i.code === 'matchday_exists').length
 	);
 	const canCommit = $derived(
 		!!preview && preview.ok && preview.matchdays.length > 0 && existingCount === 0
@@ -247,9 +253,9 @@
 						{t('import.errorCount', { count: errors.length })}
 					</span>
 				{/if}
-				{#if existingCount}
+				{#if existingUnlisted > 0}
 					<span class="badge badge-soft badge-error">
-						{t('import.existingCount', { count: existingCount })}
+						{t('import.existingCount', { count: existingUnlisted })}
 					</span>
 				{/if}
 				{#if warnings.length}
@@ -301,7 +307,7 @@
 				{/if}
 			</div>
 
-			{#if existingCount > 0}
+			{#if existingUnlisted > 0}
 				<p class="text-sm text-error">{t('import.blockedByExisting')}</p>
 			{/if}
 			<button class="btn btn-primary" disabled={!canCommit || committing} onclick={commit}>
