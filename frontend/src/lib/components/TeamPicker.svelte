@@ -602,7 +602,6 @@
 							value={days.matchday_type}
 							label={t('matchdayType.label')}
 							caption={t('matchdayType.caption')}
-							size="sm"
 							onchange={(id) =>
 								(chosenMatchdayType = /** @type {import('$lib/types.js').MatchdayType} */ (id))}
 						/>
@@ -809,6 +808,17 @@
 		font-size: 1.25rem;
 		font-weight: 700;
 	}
+	@media (max-width: 899px) {
+		.turn {
+			position: sticky;
+			top: calc(4rem + 1px);
+			z-index: 5;
+			margin: -8px 0;
+			padding: 8px 0;
+			background: var(--color-base-100);
+			border-bottom: 1px solid color-mix(in oklch, var(--color-base-content) 10%, transparent);
+		}
+	}
 	.board {
 		display: flex;
 		flex-direction: column;
@@ -864,6 +874,23 @@
 		background: color-mix(in oklch, var(--color-primary) 16%, transparent);
 		color: var(--ink-primary);
 		font-weight: 600;
+	}
+	@media (max-width: 640px) {
+		.sorts {
+			flex-wrap: wrap;
+			gap: 5px;
+			border: 0;
+			overflow: visible;
+		}
+		.sort,
+		.sort + .sort {
+			min-height: 40px;
+			border: 1px solid color-mix(in oklch, var(--color-base-content) 15%, transparent);
+			border-radius: var(--radius-field);
+		}
+		.sort.on {
+			border-color: var(--color-primary);
+		}
 	}
 	.plist {
 		display: flex;
