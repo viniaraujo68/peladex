@@ -387,6 +387,14 @@ def test_a_date_without_year_one_day_ahead_of_the_server_stays_in_this_year():
     assert result.matchdays[0].date == date(2026, 12, 15)
 
 
+def test_a_29_february_without_year_goes_to_the_last_leap_year():
+    result = parser.parse(
+        "29/02\n" + LINEUP + "BRANCO 0x0 VERMELHO\n",
+        today=date(2025, 6, 1),
+    )
+    assert result.matchdays[0].date == date(2024, 2, 29)
+
+
 def test_a_date_without_year_one_day_ahead_across_new_year_goes_to_next_year():
     result = parser.parse(
         "01/01\n" + LINEUP + "BRANCO 0x0 VERMELHO\n",
