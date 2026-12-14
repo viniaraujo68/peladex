@@ -7,7 +7,7 @@ from .. import models, ratelimit
 from ..config import settings
 from . import reads
 from .mount import http_app
-from .tools import INSTRUCTIONS, register_reads
+from .tools import INSTRUCTIONS, SERVER_VERSION, register_reads
 
 PATH = "/mcp/public"
 RATE_LIMITED = "Too many requests. Wait a minute and try again."
@@ -24,6 +24,11 @@ def open_group(db: DBSession, ref: str) -> models.Group:
 
 
 def build_app() -> Starlette:
-    server = MCPServer("peladex-public", title="Peladex", instructions=INSTRUCTIONS)
+    server = MCPServer(
+        "peladex-public",
+        title="Peladex",
+        version=SERVER_VERSION,
+        instructions=INSTRUCTIONS,
+    )
     register_reads(server, open_group, GROUP_DOC)
     return http_app(server, PATH)

@@ -1,9 +1,11 @@
+import time
 from datetime import timedelta
 
 import pytest
 from sqlmodel import Session as DBSession
 
 from app import models, oauth
+from app.mcp_server import account
 from app.db import engine
 from tests.conftest import CLAUDE_CALLBACK, PASSWORD, PELADA_TEXT, OAuthFlow, mcp_as
 
@@ -170,15 +172,15 @@ def test_a_day_is_previewed_then_committed_and_never_replaced(api, mcp_account):
         "name": "branco", "points": 3, "played": 1, "wins": 1, "draws": 0, "losses": 0}
     assert len(api.get(f"/api/groups/{group['id']}/matchdays").json()) == 1
 
-    refused = mcp_account.error("commit_matchday", group=group["slug"], text=NEXT_DAY_TEXT)
+    commit = {"group": group["slug"], "text": NEXT_DAY_TEXT, "preview_token": preview["preview_token"]}
+    refused = mcp_account.error("commit_matchday", **commit)
     assert "novato" in refused
 
-    saved = mcp_account.ok("commit_matchday", group=group["slug"], text=NEXT_DAY_TEXT,
-                           create_missing_players=True)
+    saved = mcp_account.ok("commit_matchday", **commit, create_missing_players=True)
     assert saved["saved_days"] == ["2026-09-23"]
     assert saved["created_players"] == ["novato"]
 
-    again = mcp_account.error("commit_matchday", group=group["slug"], text=NEXT_DAY_TEXT)
+    again = mcp_account.error("commit_matchday", **commit)
     assert "2026-09-23" in again
     assert len(api.get(f"/api/groups/{group['id']}/matchdays").json()) == 2
 
@@ -188,7 +190,7 @@ def test_writes_are_refused_on_a_group_the_account_does_not_own(other_api, mcp_a
     theirs = other_api.last_group
     for tool, arguments in [
         ("preview_matchday", {"text": NEXT_DAY_TEXT}),
-        ("commit_matchday", {"text": NEXT_DAY_TEXT, "create_missing_players": True}),
+        ("commit_matchday", {"text": NEXT_DAY_TEXT, "preview_token": "1.x"}),
         ("set_player_positions", {"name": "tico", "positions": ["forward"]}),
     ]:
         assert "does not own" in mcp_account.error(tool, group=theirs["slug"], **arguments)
@@ -203,12 +205,43 @@ def test_positions_are_replaced_and_show_up_in_the_ranking(api, mcp_account):
                    positions=["forward", "left_winger"])
     mcp_account.ok("set_player_positions", group=group["slug"], name="tico",
                    positions=["goalkeeper"])
-    assert "goalkeeper, left_back" in mcp_account.error(
+    assert "'goalkeeper', 'left_back'" in mcp_account.error(
         "set_player_positions", group=group["slug"], name="tico", positions=["striker"])
     assert "tonho" in mcp_account.error(
         "set_player_positions", group=group["slug"], name="ton", positions=["forward"])
     rows = mcp_account.ok("ranking", group=group["slug"], limit=50)["players"]
     assert next(row for row in rows if row["name"] == "tico")["positions"] == ["goalkeeper"]
+
+
+def test_a_commit_needs_a_recent_preview_of_the_same_text_and_group(api, mcp_account):
+    first = api.group()
+    api.import_text(first, PELADA_TEXT)
+    slug = api.last_group["slug"]
+    api.group()
+    api.import_text(api.last_group["id"], PELADA_TEXT)
+    other_slug = api.last_group["slug"]
+    token = mcp_account.ok("preview_matchday", group=slug, text=NEXT_DAY_TEXT)["preview_token"]
+    commit = {"preview_token": token, "create_missing_players": True}
+
+    edited = NEXT_DAY_TEXT.replace("1x0", "2x0")
+    assert "preview_token" in mcp_account.error("commit_matchday", group=slug, text=edited, **commit)
+    assert "preview_token" in mcp_account.error(
+        "commit_matchday",
+        group=other_slug,
+        text=NEXT_DAY_TEXT,
+        **commit,
+    )
+    issued = int(time.time()) - account.PREVIEW_TTL_SECONDS - 1
+    with DBSession(engine) as db:
+        user = db.get(models.User, api.user_id)
+        expired = account.issue_preview_token(user, first, NEXT_DAY_TEXT, issued)
+    assert "preview_token" in mcp_account.error(
+        "commit_matchday",
+        group=slug,
+        text=NEXT_DAY_TEXT,
+        **{**commit, "preview_token": expired},
+    )
+    assert len(api.get(f"/api/groups/{first}/matchdays").json()) == 1
 
 
 def test_a_name_shared_by_two_own_groups_asks_for_the_slug(api, mcp_account):
@@ -221,6 +254,22 @@ def test_a_name_shared_by_two_own_groups_asks_for_the_slug(api, mcp_account):
     message = mcp_account.error("preview_matchday", group="Quinta", text=NEXT_DAY_TEXT)
     assert first in message and api.last_group["slug"] in message
     assert mcp_account.ok("group_summary", group=first)["slug"] == first
+
+
+def test_an_own_group_name_that_is_the_slug_of_another_public_group_asks_which(
+    api,
+    other_api,
+    mcp_account,
+):
+    other_api.group(visibility="public")
+    theirs = other_api.last_group["slug"]
+    api.group(name=theirs)
+    ours = api.last_group["slug"]
+    message = mcp_account.error("group_summary", group=theirs)
+    assert ours in message and theirs in message
+    assert mcp_account.ok("group_summary", group=ours)["slug"] == ours
+    link = f"https://peladex.example/g/{theirs}"
+    assert mcp_account.ok("group_summary", group=link)["slug"] == theirs
 
 
 @pytest.mark.ratelimit

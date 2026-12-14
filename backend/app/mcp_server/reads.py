@@ -51,16 +51,38 @@ def _months_ago(today: date, months: int) -> date:
 def date_range(date_from: date | None, date_to: date | None,
                last_months: int | None) -> tuple[date | None, date | None]:
     if last_months is None:
+        if date_from is not None and date_to is not None and date_from > date_to:
+            raise ToolError(f"date_from {date_from} comes after date_to {date_to}. Swap them.")
         return date_from, date_to
     if date_from is not None or date_to is not None:
         raise ToolError("Use either last_months or date_from/date_to, not both.")
     return _months_ago(date.today(), last_months), None
 
 
+def ensure_period_has_matchdays(
+    db: DBSession,
+    group: models.Group,
+    date_from: date | None,
+    date_to: date | None,
+) -> None:
+    if date_from is None and date_to is None:
+        return
+    first, last = db.exec(
+        select(func.min(models.Matchday.date), func.max(models.Matchday.date))
+        .where(models.Matchday.group_id == group.id)
+    ).one()
+    if first is None:
+        raise ToolError("This group has no matchdays yet.")
+    if (date_from is not None and date_from > last) or (date_to is not None and date_to < first):
+        raise ToolError(f"No matchday in that period. This group has matchdays from {first} "
+                        f"to {last}.")
+
+
 def resolve_period(db: DBSession, group: models.Group, matchday_type: schemas.MatchdayType | None,
                    date_from: date | None, date_to: date | None,
                    last_months: int | None) -> schemas.Period:
     date_from, date_to = date_range(date_from, date_to, last_months)
+    ensure_period_has_matchdays(db, group, date_from, date_to)
     if matchday_type is None:
         has_winner_stays_on = _has_winner_stays_on_matchday(db, group.id, date_from, date_to)
         matchday_type = "winner_stays_on" if has_winner_stays_on else "all"
@@ -104,6 +126,14 @@ def _rate(value: float | None) -> float | None:
     return None if value is None else round(value, 3)
 
 
+def _played_rate(value: float, matches: int) -> float | None:
+    return _rate(value) if matches else None
+
+
+def _when(condition: bool, **fields: Any) -> dict[str, Any]:
+    return fields if condition else {}
+
+
 def _period_out(period: schemas.Period) -> dict[str, Any]:
     return {"matchday_type": period.matchday_type, "date_from": period.date_from,
             "date_to": period.date_to}
@@ -119,20 +149,23 @@ def _player_line(row: schemas.PlayerRow, group: models.Group) -> dict[str, Any]:
         "draws": row.draws,
         "losses": row.losses,
         "points": row.points,
-        "win_rate": _rate(row.win_rate),
-        "recent_win_rate": _rate(row.recent_win_rate),
+        "win_rate": _played_rate(row.win_rate, row.matches),
+        **_when(row.recent_win_rate is not None, recent_win_rate=_rate(row.recent_win_rate)),
         "presence": _rate(row.presence),
         "qualified": row.qualified,
-        "titles": row.titles,
-        "mvp_count": row.mvp_count,
-        "team_goals_per_match": _rate(row.team_goals_per_match),
-        "goals_conceded_per_match": _rate(row.goals_conceded_per_match),
-        "goal_difference_per_match": _rate(row.goal_difference_per_match),
+        **_when(row.titles > 0, titles=row.titles),
+        **_when(row.mvp_count > 0, mvp_count=row.mvp_count),
+        **_when(
+            row.matches > 0,
+            team_goals_per_match=_rate(row.team_goals_per_match),
+            goals_conceded_per_match=_rate(row.goals_conceded_per_match),
+            goal_difference_per_match=_rate(row.goal_difference_per_match),
+        ),
     }
     if group.track_scorers:
         line["goals"] = row.goals
-        line["goals_per_match"] = _rate(row.goals_per_match)
-        line["own_goals"] = row.own_goals
+        line["goals_per_match"] = _played_rate(row.goals_per_match, row.matches)
+        line.update(_when(row.own_goals > 0, own_goals=row.own_goals))
     if group.track_assists:
         line["assists"] = row.assists
     return line
@@ -163,10 +196,16 @@ def group_summary(db: DBSession, group: models.Group) -> dict[str, Any]:
     }
 
 
-def ranking(db: DBSession, group: models.Group, period: schemas.Period,
-            limit: int) -> dict[str, Any]:
+def ranking(
+    db: DBSession,
+    group: models.Group,
+    period: schemas.Period,
+    limit: int,
+    qualified_only: bool = False,
+) -> dict[str, Any]:
     stats = player_stats.compute_stats(db, group, period)
-    positions = players.positions_by_player(db, [row.player_id for row in stats.ranking])
+    rows = [row for row in stats.ranking if row.qualified or not qualified_only]
+    positions = players.positions_by_player(db, [row.player_id for row in rows])
     return {
         **_period_out(period),
         "matchdays": stats.total_matchdays,
@@ -174,10 +213,13 @@ def ranking(db: DBSession, group: models.Group, period: schemas.Period,
         "first_date": stats.first_date,
         "last_date": stats.last_date,
         "min_matchdays_to_qualify": stats.min_qualifying_matchdays,
-        "players_total": len(stats.ranking),
+        "players_total": len(rows),
         "players": [
-            {**_player_line(row, group), "positions": positions.get(row.player_id, [])}
-            for row in stats.ranking[:limit]
+            {
+                **_player_line(row, group),
+                **_when(row.player_id in positions, positions=positions.get(row.player_id)),
+            }
+            for row in rows[:limit]
         ],
     }
 
@@ -195,10 +237,13 @@ def _pair_line(row: schemas.PairRow) -> dict[str, Any]:
 
 def _ends(rows: list[schemas.PairRow]) -> dict[str, Any]:
     compared = [row for row in rows if row.delta is not None]
+    better = [row for row in compared if row.delta > 0]
+    worse = [row for row in reversed(compared) if row.delta < 0]
     return {
-        "total": len(rows),
-        "best": [_pair_line(row) for row in compared[:PAIR_ENDS]],
-        "worst": [_pair_line(row) for row in reversed(compared[PAIR_ENDS:][-PAIR_ENDS:])],
+        "total": len(compared),
+        "without_comparison": len(rows) - len(compared),
+        "best": [_pair_line(row) for row in better[:PAIR_ENDS]],
+        "worst": [_pair_line(row) for row in worse[:PAIR_ENDS]],
     }
 
 
@@ -316,20 +361,28 @@ def combo(db: DBSession, group: models.Group, together: list[str], against: list
         "losses": result.losses,
         "goals_for": result.goals_for,
         "goals_against": result.goals_against,
-        "win_rate": _rate(result.win_rate),
+        "win_rate": _played_rate(result.win_rate, result.matches),
         "latest_dates": result.dates[-COMBO_DATES:],
         "players": [
             {
                 "name": row.name,
                 "side": sides[row.player_id],
                 "matches": row.matches,
-                "win_rate": _rate(row.win_rate),
+                "win_rate": _played_rate(row.win_rate, row.matches),
                 **({"goals": row.goals} if group.track_scorers else {}),
                 **({"assists": row.assists} if group.track_assists else {}),
             }
             for row in result.players
         ],
     }
+
+
+def _goal_note(goal: schemas.GoalOut) -> str:
+    if goal.own_goal:
+        return f"{goal.player_name} (own goal)"
+    if goal.assist_name:
+        return f"{goal.player_name} (assist {goal.assist_name})"
+    return goal.player_name
 
 
 def _day_out(day: schemas.MatchdayOut, group: models.Group) -> dict[str, Any]:
@@ -345,31 +398,18 @@ def _day_out(day: schemas.MatchdayOut, group: models.Group) -> dict[str, Any]:
             {
                 "name": row.name,
                 "players": [member.name for member in row.members],
-                "played": row.played,
+                "points": row.points,
                 "wins": row.wins,
                 "draws": row.draws,
                 "losses": row.losses,
-                "goals_for": row.goals_for,
-                "goals_against": row.goals_against,
-                "points": row.points,
-                "win_rate": _rate(row.win_rate),
             }
             for row in day.standings
         ],
         "matches": [
             {
-                "home": match.home_team_name,
-                "home_score": match.home_score,
-                "away_score": match.away_score,
-                "away": match.away_team_name,
-                **({"goals": [
-                    {
-                        "player": goal.player_name,
-                        **({"assist": goal.assist_name} if goal.assist_name else {}),
-                        **({"own_goal": True} if goal.own_goal else {}),
-                    }
-                    for goal in match.goals
-                ]} if group.track_scorers else {}),
+                "score": f"{match.home_team_name} {match.home_score}x{match.away_score} "
+                         f"{match.away_team_name}",
+                **_when(group.track_scorers, goals=[_goal_note(goal) for goal in match.goals]),
             }
             for match in day.matches
         ],

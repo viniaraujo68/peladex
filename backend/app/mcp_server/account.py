@@ -1,4 +1,7 @@
-from typing import Annotated, Any
+import hashlib
+import hmac
+import time
+from typing import Annotated, Any, Literal
 
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.auth.settings import AuthSettings
@@ -16,10 +19,29 @@ from ..db import engine
 from ..routers.groups import group_counts
 from . import reads
 from .mount import http_app
-from .tools import INSTRUCTIONS, READ_ONLY, dumps, register_reads
+from .tools import INSTRUCTIONS, READ_ONLY, SERVER_VERSION, dumps, register_reads
 
 PATH = oauth.MCP_PATH
+PREVIEW_TTL_SECONDS = 15 * 60
+PREVIEW_REQUIRED = (
+    "Call preview_matchday with this exact text first, show the user the result and pass its "
+    "preview_token here. A preview_token is good for 15 minutes and only for the text and group "
+    "it was issued for."
+)
 RATE_LIMITED = "Too many requests. Wait a minute and try again."
+PositionCode = Literal[
+    "goalkeeper",
+    "left_back",
+    "center_back",
+    "right_back",
+    "left_midfielder",
+    "midfielder",
+    "right_midfielder",
+    "defensive_midfielder",
+    "left_winger",
+    "forward",
+    "right_winger",
+]
 GROUP_DOC = ("The group: the name or slug of one of this account's groups (see my_groups), "
              "or the share link of any group (https://…/g/<slug>, with ?t=… when private).")
 ACCOUNT_INSTRUCTIONS = INSTRUCTIONS + """
@@ -27,7 +49,9 @@ This connection is signed in to a Peladex account. It reads any group the public
 reads, plus the account's own groups by name, and it records new matchdays on the groups the \
 account owns. It never deletes anything and never replaces a day that already exists: fixing a \
 recorded day is done in the app. Always show the user the preview_matchday result and wait for a \
-clear yes before calling commit_matchday.
+clear yes before calling commit_matchday. commit_matchday only takes the preview_token of a \
+preview of the same text and group, issued in the last 15 minutes: any change to the text needs a \
+new preview, shown to the user again.
 """
 NOTES_FORMAT = """\
 Notes format, one thing per line:
@@ -37,8 +61,8 @@ BRANCO 2x1 AZUL: tico, tico (bento), lelo   <- a match, scorers after the colon
 MVP: tico
 ---                         <- separates one day from the next
 In the scorers, "tico (bento)" is a goal by tico assisted by bento, "tico (gc)" is an own goal \
-by tico (it counts for the other team) and "tico x2" is two goals. Scores use "2x1" or "2-1", \
-never "2:1". Scorers may be missing: the score is what counts."""
+by tico (it counts for the other team) and "tico x2" is two goals. Scores use "2x1", "2-1" or \
+"2:1", and "MVP tico" works without the colon. Scorers may be missing: the score is what counts."""
 WRITE = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False,
                         open_world_hint=False)
 COMMIT_REFUSALS = {
@@ -50,6 +74,38 @@ COMMIT_REFUSALS = {
     "matchday_exists": ("A matchday already exists on {details}. Days are never replaced "
                         "here: the user has to edit that day in the app."),
 }
+
+
+def _preview_signature(user: models.User, group_id: int, text: str, issued_at: int) -> str:
+    digest = hashlib.sha256(text.encode()).hexdigest()
+    message = f"{user.id}:{group_id}:{digest}:{issued_at}".encode()
+    return hmac.new(user.password_hash.encode(), message, hashlib.sha256).hexdigest()
+
+
+def issue_preview_token(user: models.User, group_id: int, text: str, now: int) -> str:
+    return f"{now}.{_preview_signature(user, group_id, text, now)}"
+
+
+def check_preview_token(
+    user: models.User,
+    group_id: int,
+    text: str,
+    token: str,
+    now: int,
+) -> None:
+    issued, _, signature = token.partition(".")
+    if not issued.isdigit() or not 0 <= now - int(issued) <= PREVIEW_TTL_SECONDS:
+        raise ToolError(PREVIEW_REQUIRED)
+    expected = _preview_signature(user, group_id, text, int(issued))
+    if not hmac.compare_digest(signature, expected):
+        raise ToolError(PREVIEW_REQUIRED)
+
+
+def current_user(db: DBSession) -> models.User:
+    user = db.get(models.User, current_user_id())
+    if user is None:
+        raise ToolError("Not signed in.")
+    return user
 
 
 def current_user_id() -> int:
@@ -76,12 +132,26 @@ def _owned(db: DBSession, user_id: int, ref: str) -> models.Group | None:
     return named[0] if named else None
 
 
+def _refuse_slug_of_another_group(db: DBSession, ref: str, owned: models.Group) -> None:
+    slug = ref.strip().lower()
+    if owned.slug == slug:
+        return
+    other = db.exec(select(models.Group).where(models.Group.slug == slug)).first()
+    if other and other.readable_with(None):
+        raise ToolError(
+            f"“{ref}” is the name of this account's group {owned.slug} and the slug of another "
+            f"public group, {other.slug}. Pass {owned.slug} for this account's group, or the "
+            f"share link …/g/{other.slug} for the other one."
+        )
+
+
 def open_group(db: DBSession, ref: str) -> models.Group:
     user_id = current_user_id()
     if not ratelimit.allow(settings.rate_limit_mcp_account, "mcp-account", str(user_id)):
         raise ToolError(RATE_LIMITED)
     group = _owned(db, user_id, ref)
     if group:
+        _refuse_slug_of_another_group(db, ref, group)
         return group
     if reads.parse_group_ref(ref) is None:
         raise ToolError(f"This account has no group named “{ref}”. Call my_groups to list "
@@ -100,7 +170,7 @@ def open_owned_group(db: DBSession, ref: str) -> models.Group:
     return group
 
 
-def my_groups(db: DBSession, user_id: int) -> dict[str, Any]:
+def list_owned_groups(db: DBSession, user_id: int) -> dict[str, Any]:
     if not ratelimit.allow(settings.rate_limit_mcp_account, "mcp-account", str(user_id)):
         raise ToolError(RATE_LIMITED)
     groups = db.exec(
@@ -127,10 +197,12 @@ def _issue_lines(issues: list[schemas.ImportIssueOut]) -> list[dict[str, Any]]:
     ]
 
 
-def preview_matchday(db: DBSession, group: models.Group, text: str) -> dict[str, Any]:
+def preview_text(db: DBSession, group: models.Group, text: str) -> dict[str, Any]:
     out = importer.preview(db, group, importer.parse(db, group, text))
+    token = issue_preview_token(current_user(db), group.id, text, int(time.time()))
     return {
         "ok": out.ok,
+        **({"preview_token": token} if out.ok else {}),
         "issues": _issue_lines(out.issues),
         "new_players": out.new_players,
         "matchdays": [
@@ -166,8 +238,14 @@ def preview_matchday(db: DBSession, group: models.Group, text: str) -> dict[str,
     }
 
 
-def commit_matchday(db: DBSession, group: models.Group, text: str,
-               create_missing_players: bool) -> dict[str, Any]:
+def commit_text(
+    db: DBSession,
+    group: models.Group,
+    text: str,
+    preview_token: str,
+    create_missing_players: bool,
+) -> dict[str, Any]:
+    check_preview_token(current_user(db), group.id, text, preview_token, int(time.time()))
     result = importer.parse(db, group, text)
     refused = importer.refusal(db, group, result, create_missing_players)
     if refused:
@@ -182,8 +260,12 @@ def commit_matchday(db: DBSession, group: models.Group, text: str,
     }
 
 
-def set_player_positions(db: DBSession, group: models.Group, name: str,
-                         positions: list[str]) -> dict[str, Any]:
+def save_positions(
+    db: DBSession,
+    group: models.Group,
+    name: str,
+    positions: list[str],
+) -> dict[str, Any]:
     names = player_stats.player_names(db, group.id)
     player_id = reads.resolve_player(names, name, exact=True)
     known = [position.code for position in players.positions(db)]
@@ -199,43 +281,50 @@ def register_account_tools(server: MCPServer) -> None:
         description="A group this account owns: its name or slug, as listed by my_groups.")]
     TextArg = Annotated[str, Field(max_length=200_000, description="The day's notes.")]
 
-    @server.tool(name="my_groups", structured_output=False, annotations=READ_ONLY, description=(
+    @server.tool(structured_output=False, annotations=READ_ONLY, description=(
         "The groups this account owns, with how many matchdays and players each has."))
-    def my_groups_tool() -> str:
+    def my_groups() -> str:
         with DBSession(engine) as db:
-            return dumps(my_groups(db, current_user_id()))
+            return dumps(list_owned_groups(db, current_user_id()))
 
-    @server.tool(name="preview_matchday", structured_output=False, annotations=READ_ONLY, description=(
+    @server.tool(structured_output=False, annotations=READ_ONLY, description=(
         "Check a matchday's notes without saving anything. Returns the matchdays as they were "
         "understood, each day's table, the players that would be created and every error or "
-        "warning with its line. Errors block saving; warnings do not. Call it before "
+        "warning with its line. Errors block saving; warnings do not. When there are no errors "
+        "it returns a preview_token, which commit_matchday requires. Call it before "
         "commit_matchday, rewriting the user's raw notes into the format below first.\n\n"
         + NOTES_FORMAT))
-    def preview_matchday_tool(group: GroupArg, text: TextArg) -> str:
+    def preview_matchday(group: GroupArg, text: TextArg) -> str:
         with DBSession(engine) as db:
-            return dumps(preview_matchday(db, open_owned_group(db, group), text))
+            return dumps(preview_text(db, open_owned_group(db, group), text))
 
-    @server.tool(name="commit_matchday", structured_output=False, annotations=WRITE, description=(
+    @server.tool(structured_output=False, annotations=WRITE, description=(
         "Save the matchdays of a text already checked with preview_matchday. Call it only after the "
-        "user has seen the preview and confirmed. It refuses a text with errors, a date that "
+        "user has seen the preview and confirmed, with the preview_token of that preview. It "
+        "refuses a missing, expired or mismatched preview_token, a text with errors, a date that "
         "already has a day, and players that do not exist yet unless create_missing_players "
         "is true."))
-    def commit_matchday_tool(
+    def commit_matchday(
         group: GroupArg,
         text: TextArg,
+        preview_token: Annotated[str, Field(
+            max_length=200,
+            description="The preview_token from preview_matchday for this text, under 15 minutes old.",
+        )],
         create_missing_players: Annotated[bool, Field(description=(
             "Create the players preview_matchday listed in new_players. Only after "
             "the user confirmed they are new people."))] = False,
     ) -> str:
         with DBSession(engine) as db:
-            return dumps(commit_matchday(
+            return dumps(commit_text(
                 db,
                 open_owned_group(db, group),
                 text,
+                preview_token,
                 create_missing_players,
             ))
 
-    @server.tool(name="set_player_positions", structured_output=False, annotations=ToolAnnotations(
+    @server.tool(structured_output=False, annotations=ToolAnnotations(
         read_only_hint=False, destructive_hint=True, idempotent_hint=True,
         open_world_hint=False,
     ), description=(
@@ -243,18 +332,20 @@ def register_account_tools(server: MCPServer) -> None:
         "the player had. Codes: goalkeeper, left_back, center_back, right_back, "
         "left_midfielder, midfielder, right_midfielder, defensive_midfielder, left_winger, "
         "forward, right_winger."))
-    def set_player_positions_tool(
+    def set_player_positions(
             group: GroupArg,
             name: Annotated[str, Field(description="The player's full name, as in the roster.")],
-            positions: Annotated[list[str], Field(
-                max_length=schemas.MAX_PLAYER_POSITIONS)]) -> str:
+            positions: Annotated[list[PositionCode], Field(
+                max_length=schemas.MAX_PLAYER_POSITIONS,
+                description="Position codes, most preferred first, without repeating any.",
+            )]) -> str:
         with DBSession(engine) as db:
-            return dumps(set_player_positions(db, open_owned_group(db, group), name, positions))
+            return dumps(save_positions(db, open_owned_group(db, group), name, positions))
 
 
 def build_app() -> Starlette:
     server = MCPServer(
-        "peladex", title="Peladex", instructions=ACCOUNT_INSTRUCTIONS,
+        "peladex", title="Peladex", version=SERVER_VERSION, instructions=ACCOUNT_INSTRUCTIONS,
         token_verifier=oauth.Provider(),
         auth=AuthSettings(issuer_url=oauth.issuer_url(), resource_server_url=oauth.resource_url(),
                           validate_token_resource=True),
