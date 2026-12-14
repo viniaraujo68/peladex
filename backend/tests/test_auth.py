@@ -1,5 +1,9 @@
 import pytest
+from sqlmodel import Session as DBSession
 
+from app.db import engine
+from app.models import User
+from app.security import hash_password
 from tests.conftest import PASSWORD, unique
 
 
@@ -143,3 +147,33 @@ def test_login_ignores_the_case_of_the_username(api, client):
     )
     assert r.status_code == 200
     assert r.json()["username"] == api.username
+
+
+def _stored_user(username: str) -> None:
+    with DBSession(engine) as db:
+        db.add(User(username=username, password_hash=hash_password(PASSWORD)))
+        db.commit()
+
+
+def test_a_legacy_username_stored_with_spaces_still_logs_in(client):
+    name = unique("legacy")
+    _stored_user(f"{name} ")
+    r = client.post("/api/auth/login", json={"username": name, "password": PASSWORD})
+    assert r.status_code == 200
+    assert r.json()["username"] == f"{name} "
+
+
+def test_an_ambiguous_login_is_refused_and_an_exact_match_wins(client):
+    name = unique("twin")
+    _stored_user(name)
+    _stored_user(f"{name.upper()} ")
+    ambiguous = client.post(
+        "/api/auth/login",
+        json={
+            "username": name.capitalize(),
+            "password": PASSWORD,
+        },
+    )
+    assert ambiguous.status_code == 401
+    exact = client.post("/api/auth/login", json={"username": name, "password": PASSWORD})
+    assert exact.json()["username"] == name

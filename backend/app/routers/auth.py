@@ -33,7 +33,8 @@ def _login_user(db: DBSession, username: str) -> User | None:
     exact = db.exec(select(User).where(User.username == username)).first()
     if exact:
         return exact
-    matches = db.exec(select(User).where(_same_username(username.strip()))).all()
+    same = func.lower(func.trim(User.username)) == username.strip().lower()
+    matches = db.exec(select(User).where(same)).all()
     return matches[0] if len(matches) == 1 else None
 
 
