@@ -211,6 +211,9 @@ Além da tabela do dia, ranking e artilharia:
   gols, assistências, MVPs, títulos e peladas; empatados aparecem juntos. Abre com os dez
   primeiros e a busca só aparece ao expandir, para não empurrar os gráficos para longe.
   Embaixo vêm a evolução, as duplas e quem passa pra quem.
+- **Mínimo de presença** — médias, aproveitamento e "menos sofridos" só ranqueiam quem
+  jogou pelo menos 40% das peladas do período (arredondado para cima). Quem fica abaixo
+  aparece à parte, em cinza: com poucas peladas, a média é de um ou dois dias.
 - **Filtro de período** (tudo / 3 / 6 / 12 meses / intervalo) que vale para o ranking e
   os gráficos.
 - **Últimos 5** — aproveitamento nas cinco últimas peladas jogadas, e **presença** sobre as
