@@ -1,6 +1,7 @@
 <script>
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { Skeleton } from '@viniaraujo68/plinth/components';
 	import { loginUrl } from '$lib/user.js';
 	import { auth } from '$lib/stores/auth.svelte.js';
 	import { get, post, errorMessage } from '$lib/http.js';
@@ -69,6 +70,18 @@
 			<button class="btn btn-ghost" disabled={busy} onclick={() => decide('deny')}>
 				{t('common.cancel')}
 			</button>
+		</div>
+	{:else if !error}
+		<div class="flex flex-col gap-3" role="status">
+			<span class="sr-only">{t('common.loading')}</span>
+			<Skeleton class="h-7 w-3/4" />
+			<Skeleton class="h-3 w-full" />
+			<Skeleton class="h-3 w-5/6" />
+			<Skeleton class="h-3 w-1/2" />
+		</div>
+		<div class="flex flex-wrap gap-2">
+			<button class="btn btn-primary" disabled>{t('oauth.approve')}</button>
+			<button class="btn btn-ghost" disabled>{t('common.cancel')}</button>
 		</div>
 	{/if}
 </div>
