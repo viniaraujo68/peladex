@@ -53,6 +53,16 @@ def test_the_matchday_type_defaults_to_winner_stays_on_and_to_all_without_such_m
     assert (only_single["matchday_type"], only_single["matchdays"]) == ("all", 1)
 
 
+def test_the_ranking_carries_the_goals_of_each_players_teams(api, public_group, mcp_public):
+    publish(api, public_group)
+    stats = api.get(f"/api/groups/{public_group['id']}/stats").json()["ranking"][0]
+    row = mcp_public.ok("ranking", group=public_group["slug"], limit=1)["players"][0]
+    assert row["name"] == stats["name"]
+    assert row["team_goals_per_match"] == round(stats["team_goals_per_match"], 3)
+    assert row["goals_conceded_per_match"] == round(stats["goals_conceded_per_match"], 3)
+    assert row["goal_difference_per_match"] == round(stats["goal_difference_per_match"], 3)
+
+
 def test_scorers_stay_out_when_the_group_does_not_track_them(api, public_group, mcp_public):
     publish(api, public_group)
     api.patch(f"/api/groups/{public_group['id']}", json={"track_scorers": False})

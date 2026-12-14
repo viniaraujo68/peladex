@@ -66,7 +66,9 @@ def register_reads(server: MCPServer, open_group: OpenGroup, group_doc: str) -> 
     @server.tool(structured_output=False, annotations=READ_ONLY, description=(
         "Player ranking by win rate for a period, best first, with each player's preferred "
         "positions (most preferred first). players_total counts every ranked player, including "
-        "the ones listed."))
+        "the ones listed. team_goals_per_match, goals_conceded_per_match and "
+        "goal_difference_per_match are the scores of the player's teams, shared with every "
+        "teammate of the day."))
     def ranking(group: GroupArg, matchday_type: MatchdayTypeArg = None, date_from: DateFromArg = None,
                 date_to: DateToArg = None, last_months: LastMonthsArg = None,
                 limit: Annotated[int, Field(ge=1, le=50)] = 20) -> str:
