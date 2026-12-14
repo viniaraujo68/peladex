@@ -96,15 +96,18 @@
 
 	const matchesMetric = $derived(metricById(unit === 'day' ? 'matches_per_matchday' : 'matches'));
 
+	/** @type {Map<string, import('$lib/metrics.js').Metric>} */
+	const TABLE_METRICS = new Map(
+		METRIC_COLUMNS.map((id) => [id, { ...metricById(id), fixedUnit: undefined }])
+	);
+
 	/** @param {MetricId} id @returns {import('$lib/metrics.js').Metric} */
-	const tableMetric = (id) => ({ ...metricById(id), fixedUnit: undefined });
+	const tableMetric = (id) => TABLE_METRICS.get(id) ?? { ...metricById(id), fixedUnit: undefined };
 
 	/** @param {string} key */
 	function asMetric(key) {
 		if (key === 'matches') return matchesMetric;
-		return METRIC_COLUMNS.includes(/** @type {MetricId} */ (key))
-			? tableMetric(/** @type {MetricId} */ (key))
-			: null;
+		return TABLE_METRICS.get(key) ?? null;
 	}
 
 	/** @param {Row} r @param {number|null} value */
@@ -418,7 +421,10 @@
 
 	const rows = $derived(only ? ranking.filter((r) => only.includes(r.player_id)) : ranking);
 	const overallRanks = $derived(positionsOf(ranking));
-	const ranks = $derived(positionsOf(filterRows(ranking, columns, filters)));
+	const filteredRanking = $derived(filterRows(ranking, columns, filters));
+	const ranks = $derived(
+		filteredRanking.length === ranking.length ? overallRanks : positionsOf(filteredRanking)
+	);
 	const previousRanks = $derived(positionsOf(previousRanking));
 	const showMovement = $derived(previousRanking.length > 0);
 

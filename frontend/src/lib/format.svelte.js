@@ -1,7 +1,15 @@
 import { createFormatters } from '@viniaraujo68/plinth/formatters';
 import { localeTag } from './i18n.svelte.js';
 
-/** @typedef {import('@viniaraujo68/plinth/formatters').Formatters & { average: Intl.NumberFormat }} LocaleFormatters */
+/**
+ * @typedef {import('@viniaraujo68/plinth/formatters').Formatters & {
+ *   average: Intl.NumberFormat,
+ *   matchdayDate: Intl.DateTimeFormat,
+ *   shortDate: Intl.DateTimeFormat,
+ *   numericDate: Intl.DateTimeFormat,
+ *   numericDateWithYear: Intl.DateTimeFormat
+ * }} LocaleFormatters
+ */
 
 /** @type {Map<string, LocaleFormatters>} */
 const cache = new Map();
@@ -15,7 +23,15 @@ function formattersFor(tag) {
 			percent: { maximumFractionDigits: 1 },
 			number: { maximumFractionDigits: 2 }
 		}),
-		average: new Intl.NumberFormat(tag, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+		average: new Intl.NumberFormat(tag, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+		matchdayDate: new Intl.DateTimeFormat(tag, { day: '2-digit', month: 'long', year: 'numeric' }),
+		shortDate: new Intl.DateTimeFormat(tag, { day: '2-digit', month: 'short' }),
+		numericDate: new Intl.DateTimeFormat(tag, { day: '2-digit', month: '2-digit' }),
+		numericDateWithYear: new Intl.DateTimeFormat(tag, {
+			day: '2-digit',
+			month: '2-digit',
+			year: '2-digit'
+		})
 	};
 	cache.set(tag, built);
 	return built;
@@ -50,33 +66,25 @@ export function rateClass(value) {
 	return '';
 }
 
+/** @param {string} date */
+const localDay = (date) => new Date(date + 'T00:00:00');
+
 /** @param {string|null|undefined} date */
 export function formatMatchdayDate(date) {
 	if (!date) return '';
-	return new Date(date + 'T00:00:00').toLocaleDateString(localeTag(), {
-		day: '2-digit',
-		month: 'long',
-		year: 'numeric'
-	});
+	return active.matchdayDate.format(localDay(date));
 }
 
 /** @param {string|null|undefined} date */
 export function formatShortDate(date) {
 	if (!date) return '';
-	return new Date(date + 'T00:00:00').toLocaleDateString(localeTag(), {
-		day: '2-digit',
-		month: 'short'
-	});
+	return active.shortDate.format(localDay(date));
 }
 
 /** @param {string|null|undefined} date @param {boolean} withYear */
 export function formatNumericDate(date, withYear) {
 	if (!date) return '';
-	return new Date(date + 'T00:00:00').toLocaleDateString(localeTag(), {
-		day: '2-digit',
-		month: '2-digit',
-		...(withYear ? { year: '2-digit' } : {})
-	});
+	return (withYear ? active.numericDateWithYear : active.numericDate).format(localDay(date));
 }
 
 /** @param {number|null|undefined} value */
