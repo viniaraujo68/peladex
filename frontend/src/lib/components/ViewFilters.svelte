@@ -56,7 +56,7 @@
 
 	const showMatchdayType = $derived(mixedDays || matchdayTypeParam(params) !== null);
 	const matchdayType = $derived(
-		defaultMatchdayType ? (matchdayTypeParam(params) ?? defaultMatchdayType) : days.matchday_type
+		matchdayTypeParam(params) ?? defaultMatchdayType ?? days.matchday_type
 	);
 
 	/** @type {Record<import('$lib/types.js').MatchdayType, number>} */

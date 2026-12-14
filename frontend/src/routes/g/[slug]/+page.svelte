@@ -1,6 +1,12 @@
 <script>
+	import { untrack } from 'svelte';
 	import { periodParam, viewFilterQuery } from '$lib/period.js';
-	import { publicErrorMessage } from '$lib/publicApi.js';
+	import {
+		fetchPublicStats,
+		publicErrorMessage,
+		rememberGroup,
+		statsFilterQuery
+	} from '$lib/publicApi.js';
 	import { publicPhotoUrl } from '$lib/photo.js';
 	import { page } from '$app/state';
 	import { get } from '$lib/http.js';
@@ -22,20 +28,93 @@
 	} from '$lib/groupTabs.js';
 	import ViewFilters from '$lib/components/ViewFilters.svelte';
 	import { matchdayTypeParam, mixesMatchdayTypes, setMatchdayTypeContext } from '$lib/matchdayType.js';
-	import { createGroupView, withQuery } from '$lib/groupView.svelte.js';
+	import { createGroupView, replaceParams, withQuery } from '$lib/groupView.svelte.js';
 
-	/** @type {{ data: { group: import('$lib/types.js').PublicGroup|null, status: number } }} */
+	/**
+	 * @type {{ data: {
+	 *   group: import('$lib/types.js').PublicGroup|null,
+	 *   status: number,
+	 *   filters: string
+	 * } }}
+	 */
 	let { data } = $props();
 
-	const group = $derived(data.group);
-	const hasGroup = $derived(!!group);
+	/** @typedef {import('$lib/publicApi.js').PublicStats & { filters: string }} LoadedStats */
+
+	const STATS_PARAMS = ['matchday_type', 'date_from', 'date_to'];
+
 	const token = $derived(page.url.searchParams.get('t'));
+	const slug = $derived(/** @type {string} */ (page.params.slug));
+
+	const initialStats = $derived(
+		data.group
+			? { filters: data.filters, stats: data.group.stats, evolution: data.group.evolution }
+			: null
+	);
+	let fetchedStats = $state.raw(/** @type {LoadedStats & { source: unknown }|null} */ (null));
+	const loadedStats = $derived(
+		fetchedStats?.source === data.group && fetchedStats.filters !== initialStats?.filters
+			? fetchedStats
+			: initialStats
+	);
+	let refreshing = $state(false);
+	let failedRefresh = $state(/** @type {{ message: string, updates: Record<string, string|null> }|null} */ (null));
+
+	const group = $derived(
+		data.group && loadedStats
+			? { ...data.group, stats: loadedStats.stats, evolution: loadedStats.evolution }
+			: null
+	);
+	const hasGroup = $derived(!!group);
 
 	setGroupTracking(() => group);
 	setMatchdayTypeContext(() => group?.stats.matchday_types);
-	const slug = $derived(/** @type {string} */ (page.params.slug));
 
 	const error = $derived(publicErrorMessage(data.status));
+
+	$effect(() => {
+		const loaded = data.group;
+		if (loaded) untrack(() => rememberGroup(slug, token, data.filters, loaded));
+	});
+
+	const statsFilters = $derived(statsFilterQuery(page.url.searchParams));
+
+	/** @param {string} filters */
+	function filterUpdates(filters) {
+		const params = new URLSearchParams(filters);
+		return Object.fromEntries(STATS_PARAMS.map((key) => [key, params.get(key)]));
+	}
+
+	$effect(() => {
+		const filters = statsFilters;
+		const [loaded, source] = untrack(() => [loadedStats, data.group]);
+		if (!loaded || filters === loaded.filters) return;
+		let current = true;
+		refreshing = true;
+		fetchPublicStats(fetch, slug, token, filters).then(({ data: fresh, status }) => {
+			if (!current) return;
+			refreshing = false;
+			if (fresh) {
+				failedRefresh = null;
+				fetchedStats = { filters, source, ...fresh };
+				return;
+			}
+			failedRefresh = {
+				message: status === 0 ? t('public.offline') : t('error.http', { status }),
+				updates: filterUpdates(filters)
+			};
+			replaceParams(filterUpdates(loaded.filters));
+		});
+		return () => {
+			current = false;
+		};
+	});
+
+	function retryRefresh() {
+		const updates = failedRefresh?.updates;
+		failedRefresh = null;
+		if (updates) replaceParams(updates);
+	}
 
 	const view = createGroupView({ tabIds: PUBLIC_TAB_IDS, defaultTab: DEFAULT_TAB });
 
@@ -52,7 +131,7 @@
 
 	const players = $derived([
 		...new Map(
-			(group?.matchdays ?? [])
+			(data.group?.matchdays ?? [])
 				.flatMap((matchday) => matchday.standings.flatMap((standing) => standing.members))
 				.map((member) => [member.player_id, { id: member.player_id, name: member.name }])
 		).values()
@@ -68,17 +147,24 @@
 	);
 
 	let timeline = $state(/** @type {import('$lib/types.js').Timeline|null} */ (null));
+	/** @type {Map<string, import('$lib/types.js').Timeline>} */
+	const timelines = new Map();
 
 	const base = $derived(`/public/${encodeURIComponent(slug)}`);
 	const filterSuffix = $derived(filterQuery ? `?${filterQuery}` : '');
 
 	$effect(() => {
-		const root = base;
-		const suffix = filterSuffix;
-		if (!hasGroup) return;
+		const path = `${base}/timeline${filterSuffix}`;
+		if (!hasGroup || view.tab !== 'stats') return;
+		const cached = timelines.get(path);
+		if (cached) {
+			timeline = cached;
+			return;
+		}
 		let current = true;
-		get(`${root}/timeline${suffix}`)
+		get(path)
 			.then((tl) => {
+				timelines.set(path, tl);
 				if (current) timeline = tl;
 			})
 			.catch(() => {
@@ -94,7 +180,7 @@
 		if (!group) return '';
 		const counts = t('public.metaCounts', {
 			matchdays: t('group.matchdayCount', { count: group.matchdays.length }),
-			players: t('group.playerCount', { count: group.stats.ranking.length })
+			players: t('group.playerCount', { count: players.length })
 		});
 		return [group.description.replace(/\.+$/, ''), counts, t('public.metaTagline')]
 			.filter(Boolean)
@@ -112,14 +198,21 @@
 		<meta property="og:title" content={title} />
 		<meta property="og:description" content={metaDescription} />
 		<meta property="og:url" content={shareUrl} />
+		<meta property="og:image" content={`${page.url.origin}/og.png`} />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta name="twitter:card" content="summary_large_image" />
 	{/if}
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
 {#if error}
-	<div class="card bg-base-100 px-5 py-12 text-center text-base-content/65">{error}</div>
+	<div class="card mx-auto max-w-(--form-width) items-center gap-4 bg-base-100 px-5 py-12 text-center">
+		<p class="text-base-content/65">{error}</p>
+		<a href="/" class="btn">{t('error.home')}</a>
+	</div>
 {:else if group}
-	<PublicGroupHeader name={group.name} description={group.description} />
+	<PublicGroupHeader name={group.name} description={group.description} publicPage={!token} />
 
 	<div {@attach revealActiveTab(view.tab)}>
 		<Tabs
@@ -145,10 +238,21 @@
 		/>
 	{/if}
 
+	{#if failedRefresh}
+		<div class="alert alert-soft alert-error mb-4 flex flex-wrap justify-between" role="alert">
+			<span>{t('group.refreshFailed', { message: failedRefresh.message })}</span>
+			<button type="button" class="btn btn-sm whitespace-nowrap" onclick={retryRefresh}>
+				{t('common.retry')}
+			</button>
+		</div>
+	{/if}
+
 	<div
 		id="public-panel"
 		role="tabpanel"
 		aria-labelledby={`ptab-${view.tab}`}
+		aria-busy={refreshing}
+		class:refreshing={refreshing && view.tab !== 'matchdays'}
 		bind:this={view.panel}
 	>
 		{#if view.tab === 'matchdays'}
@@ -178,3 +282,10 @@
 		{/if}
 	</div>
 {/if}
+
+<style>
+	.refreshing {
+		opacity: 0.6;
+		transition: opacity 150ms 150ms;
+	}
+</style>

@@ -10,14 +10,15 @@
 	import PlayerTitle from '$lib/components/PlayerTitle.svelte';
 	import { Tabs } from '@viniaraujo68/plinth/components';
 	import { publicTabs } from '$lib/groupTabs.js';
-	import { mixesMatchdayTypes, setMatchdayTypeContext } from '$lib/matchdayType.js';
+	import { setMatchdayTypeContext } from '$lib/matchdayType.js';
 	import { viewFilterQuery } from '$lib/period.js';
 	import { publicPhotoUrl } from '$lib/photo.js';
 
 	/**
 	 * @type {{ data: {
 	 *   detail: import('$lib/types.js').PlayerDetail|null,
-	 *   group: import('$lib/types.js').PublicGroup|null,
+	 *   group: import('$lib/publicApi.js').PublicGroupSummary|null,
+	 *   evolution: import('$lib/types.js').Evolution|null,
 	 *   status: number,
 	 *   minMatchdays: number
 	 * } }}
@@ -71,8 +72,11 @@
 </svelte:head>
 
 {#if error}
-	<div class="card bg-base-100 px-5 py-12 text-center text-base-content/65">{error}</div>
-{:else if detail && group}
+	<div class="card mx-auto max-w-(--form-width) items-center gap-4 bg-base-100 px-5 py-12 text-center">
+		<p class="text-base-content/65">{error}</p>
+		<a href="/" class="btn">{t('error.home')}</a>
+	</div>
+{:else if detail && group && data.evolution}
 	<a href={tabHref('players')} class="mb-2 inline-block text-sm text-base-content/80 hover:text-base-content">
 		← {group.name}
 	</a>
@@ -88,7 +92,7 @@
 			class="mb-6"
 		/>
 	</div>
-	<ViewFilters days={detail.matchday_types} mixedDays={mixesMatchdayTypes(group.matchdays)} />
+	<ViewFilters days={detail.matchday_types} mixedDays={group.mixed_days} />
 	<div id="public-panel" role="tabpanel" aria-labelledby="ptab-players">
 		<PlayerTitle
 			name={detail.name}
@@ -100,7 +104,7 @@
 		{#key viewQuery}
 			<PlayerProfile
 				{detail}
-				evolution={group.evolution}
+				evolution={data.evolution}
 				minMatchdays={data.minMatchdays}
 				onMinMatchdays={setMinMatchdays}
 				{playerHref}
