@@ -13,6 +13,8 @@ import { unitValue } from './metrics.js';
  * @property {string} right
  * @property {number} leftWidth
  * @property {number} rightWidth
+ * @property {boolean} leftNegative
+ * @property {boolean} rightNegative
  * @property {'a'|'b'|null} winner
  */
 
@@ -25,8 +27,8 @@ import { unitValue } from './metrics.js';
  * @returns {CompareLine}
  */
 function compareLine(label, left, right, format, lowerWins = false) {
-	const leftBar = Math.max(left ?? 0, 0);
-	const rightBar = Math.max(right ?? 0, 0);
+	const leftBar = Math.abs(left ?? 0);
+	const rightBar = Math.abs(right ?? 0);
 	const max = Math.max(leftBar, rightBar) || 1;
 	const leftText = format(left);
 	const rightText = format(right);
@@ -38,6 +40,8 @@ function compareLine(label, left, right, format, lowerWins = false) {
 		right: rightText,
 		leftWidth: (leftBar / max) * 100,
 		rightWidth: (rightBar / max) * 100,
+		leftNegative: (left ?? 0) < 0,
+		rightNegative: (right ?? 0) < 0,
 		winner: tied ? null : leftAhead ? 'a' : 'b'
 	};
 }
