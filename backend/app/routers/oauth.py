@@ -37,7 +37,7 @@ def list_grants(user: models.User = Depends(get_current_user),
 
 
 @router.delete("/grants/{grant_id}", status_code=204)
-def revoke_grant(grant_id: int, user: models.User = Depends(get_current_user),
+def revoke_grant(grant_id: schemas.PathId, user: models.User = Depends(get_current_user),
                  db: DBSession = Depends(get_session)):
     oauth.revoke_grant(db, user.id, grant_id)
     db.commit()

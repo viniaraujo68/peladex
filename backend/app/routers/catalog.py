@@ -13,7 +13,7 @@ router = APIRouter(prefix="/api/groups/{group_id}", tags=["catalog"])
 
 
 @router.get("/players", response_model=list[schemas.PlayerOut])
-def list_players(group_id: int, _: models.User = Depends(require_owner),
+def list_players(group_id: schemas.PathId, _: models.User = Depends(require_owner),
                  db: DBSession = Depends(get_session)):
     rows = db.exec(
         select(models.Player)
@@ -28,13 +28,13 @@ def list_players(group_id: int, _: models.User = Depends(require_owner),
 
 
 @router.get("/positions", response_model=list[schemas.PositionOut])
-def list_positions(group_id: int, _: models.User = Depends(require_owner),
+def list_positions(group_id: schemas.PathId, _: models.User = Depends(require_owner),
                    db: DBSession = Depends(get_session)):
     return players.positions(db)
 
 
 @router.post("/players", response_model=schemas.PlayerOut, status_code=201)
-def create_player(group_id: int, body: schemas.PlayerCreate,
+def create_player(group_id: schemas.PathId, body: schemas.PlayerCreate,
                   _: models.User = Depends(require_owner),
                   db: DBSession = Depends(get_session)):
     exists = db.exec(
@@ -56,7 +56,7 @@ def create_player(group_id: int, body: schemas.PlayerCreate,
 
 
 @router.patch("/players/{player_id}", response_model=schemas.PlayerOut)
-def update_player(group_id: int, player_id: int, body: schemas.PlayerUpdate,
+def update_player(group_id: schemas.PathId, player_id: schemas.PathId, body: schemas.PlayerUpdate,
                   _: models.User = Depends(require_owner),
                   db: DBSession = Depends(get_session)):
     player = _group_player(db, group_id, player_id)
@@ -102,7 +102,7 @@ def _group_player(db: DBSession, group_id: int, player_id: int) -> models.Player
 
 
 @router.put("/players/{player_id}/photo", response_model=schemas.PlayerOut)
-def upload_photo(group_id: int, player_id: int,
+def upload_photo(group_id: schemas.PathId, player_id: schemas.PathId,
                  _: models.User = Depends(require_owner),
                  db: DBSession = Depends(get_session),
                  photo: tuple[bytes, str] = Depends(players.read_photo)):
@@ -114,7 +114,7 @@ def upload_photo(group_id: int, player_id: int,
 
 
 @router.delete("/players/{player_id}/photo", response_model=schemas.PlayerOut)
-def delete_photo(group_id: int, player_id: int, _: models.User = Depends(require_owner),
+def delete_photo(group_id: schemas.PathId, player_id: schemas.PathId, _: models.User = Depends(require_owner),
                  db: DBSession = Depends(get_session)):
     player = _group_player(db, group_id, player_id)
     photo = db.get(models.PlayerPhoto, player_id)
@@ -125,7 +125,7 @@ def delete_photo(group_id: int, player_id: int, _: models.User = Depends(require
 
 
 @router.get("/players/{player_id}/photo")
-def get_photo(group_id: int, player_id: int, _: models.User = Depends(require_owner),
+def get_photo(group_id: schemas.PathId, player_id: schemas.PathId, _: models.User = Depends(require_owner),
               db: DBSession = Depends(get_session)):
     _group_player(db, group_id, player_id)
     photo = db.get(models.PlayerPhoto, player_id)
@@ -135,7 +135,7 @@ def get_photo(group_id: int, player_id: int, _: models.User = Depends(require_ow
 
 
 @router.delete("/players/{player_id}", status_code=204)
-def delete_player(group_id: int, player_id: int, _: models.User = Depends(require_owner),
+def delete_player(group_id: schemas.PathId, player_id: schemas.PathId, _: models.User = Depends(require_owner),
                   db: DBSession = Depends(get_session)):
     player = _group_player(db, group_id, player_id)
     has_history = db.exec(
@@ -157,7 +157,7 @@ def _venue_in_use(db: DBSession, venue_id: int) -> bool:
 
 
 @router.get("/venues", response_model=list[schemas.NamedOut])
-def list_venues(group_id: int, _: models.User = Depends(require_owner),
+def list_venues(group_id: schemas.PathId, _: models.User = Depends(require_owner),
                 db: DBSession = Depends(get_session)):
     rows = db.exec(
         select(models.Venue)
@@ -168,7 +168,7 @@ def list_venues(group_id: int, _: models.User = Depends(require_owner),
 
 
 @router.post("/venues", response_model=schemas.NamedOut, status_code=201)
-def create_venue(group_id: int, body: schemas.NamedCreate,
+def create_venue(group_id: schemas.PathId, body: schemas.NamedCreate,
                  _: models.User = Depends(require_owner),
                  db: DBSession = Depends(get_session)):
     exists = db.exec(
@@ -190,7 +190,7 @@ def create_venue(group_id: int, body: schemas.NamedCreate,
 
 
 @router.delete("/venues/{venue_id}", status_code=204)
-def delete_venue(group_id: int, venue_id: int, _: models.User = Depends(require_owner),
+def delete_venue(group_id: schemas.PathId, venue_id: schemas.PathId, _: models.User = Depends(require_owner),
                  db: DBSession = Depends(get_session)):
     venue = db.get(models.Venue, venue_id)
     if not venue or venue.group_id != group_id:

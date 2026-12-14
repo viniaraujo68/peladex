@@ -110,13 +110,13 @@ def create_group(body: schemas.GroupCreate, user: models.User = Depends(get_curr
 
 
 @router.get("/{group_id}", response_model=schemas.GroupOut)
-def get_group(group_id: int, user: models.User = Depends(require_owner),
+def get_group(group_id: schemas.PathId, user: models.User = Depends(require_owner),
               db: DBSession = Depends(get_session)):
     return _to_out(db, load_group(db, group_id))
 
 
 @router.patch("/{group_id}", response_model=schemas.GroupOut)
-def update_group(group_id: int, body: schemas.GroupUpdate,
+def update_group(group_id: schemas.PathId, body: schemas.GroupUpdate,
                  user: models.User = Depends(require_owner),
                  db: DBSession = Depends(get_session)):
     group = load_group(db, group_id)
@@ -144,7 +144,7 @@ def update_group(group_id: int, body: schemas.GroupUpdate,
 
 
 @router.delete("/{group_id}", status_code=204)
-def delete_group(group_id: int, user: models.User = Depends(require_owner),
+def delete_group(group_id: schemas.PathId, user: models.User = Depends(require_owner),
                  db: DBSession = Depends(get_session)):
     group = load_group(db, group_id)
     if group.default_venue_id is not None:
@@ -178,7 +178,7 @@ def delete_group(group_id: int, user: models.User = Depends(require_owner),
 
 
 @router.post("/{group_id}/rotate-share-token", response_model=schemas.GroupOut)
-def rotate_token(group_id: int, user: models.User = Depends(require_owner),
+def rotate_token(group_id: schemas.PathId, user: models.User = Depends(require_owner),
                  db: DBSession = Depends(get_session)):
     group = load_group(db, group_id)
     rotate_share_token(db, group)

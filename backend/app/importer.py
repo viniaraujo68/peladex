@@ -104,7 +104,7 @@ def _with_placeholders(model: type[models.Player] | type[models.Venue], group_id
     for name in names:
         key = parser.normalize(name)
         if key not in rows:
-            rows[key] = model(id=-(len(rows) + 1), group_id=group_id, name=name)
+            rows[key] = model(id=schemas.MAX_ID - len(rows), group_id=group_id, name=name)
     return rows
 
 

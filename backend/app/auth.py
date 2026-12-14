@@ -8,6 +8,7 @@ from .config import settings
 from .db import get_session
 from .errors import api_error
 from .models import Group, User, UserSession, utcnow
+from .schemas import PathId
 from .security import hash_token, new_token
 
 
@@ -81,7 +82,7 @@ def get_current_user(
 
 
 def require_owner(
-    group_id: int,
+    group_id: PathId,
     user: User = Depends(get_current_user),
     db: DBSession = Depends(get_session),
 ) -> User:
