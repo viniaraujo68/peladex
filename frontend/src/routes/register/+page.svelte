@@ -6,6 +6,9 @@
 	import { safeNext, withNext } from '@viniaraujo68/plinth/routing';
 	import { t } from '$lib/i18n.svelte.js';
 
+	const USERNAME_MIN = 3;
+	const USERNAME_MAX = 40;
+
 	let username = $state('');
 	let password = $state('');
 	let busy = $state(false);
@@ -13,6 +16,10 @@
 
 	const next = $derived(safeNext(page.url.searchParams.get('next')));
 	const tooShort = $derived(password.length > 0 && password.length < 6);
+	const usernameLength = $derived(username.trim().length);
+	const badUsername = $derived(
+		usernameLength > 0 && (usernameLength < USERNAME_MIN || usernameLength > USERNAME_MAX)
+	);
 
 	$effect(() => {
 		if (auth.ready && auth.user) goto(next ?? '/');
@@ -21,11 +28,11 @@
 	/** @param {SubmitEvent} ev */
 	async function submit(ev) {
 		ev.preventDefault();
-		if (tooShort) return;
+		if (tooShort || badUsername) return;
 		busy = true;
 		error = '';
 		try {
-			await register(username, password);
+			await register(username.trim(), password);
 			await goto(next ?? '/');
 		} catch (e) {
 			error = errorMessage(e);
@@ -47,7 +54,21 @@
 	<form class="flex flex-col gap-3" onsubmit={submit}>
 		<div class="flex flex-col gap-1.5">
 			<label class="text-xs font-medium text-base-content/80" for="u">{t('auth.username')}</label>
-			<input id="u" class="input w-full" bind:value={username} autocomplete="username" required />
+			<input
+				id="u"
+				class="input w-full"
+				bind:value={username}
+				autocomplete="username"
+				autocapitalize="none"
+				autocorrect="off"
+				spellcheck="false"
+				required
+			/>
+			{#if badUsername}
+				<span class="text-xs text-error">
+					{t('auth.usernameLength', { min: USERNAME_MIN, max: USERNAME_MAX })}
+				</span>
+			{/if}
 		</div>
 		<div class="flex flex-col gap-1.5">
 			<label class="text-xs font-medium text-base-content/80" for="p">{t('auth.password')}</label>
@@ -63,7 +84,7 @@
 				<span class="text-xs text-error">{t('auth.passwordTooShort')}</span>
 			{/if}
 		</div>
-		<button class="btn btn-primary mt-1" disabled={busy || !username || password.length < 6}>
+		<button class="btn btn-primary mt-1" disabled={busy || !usernameLength || badUsername || password.length < 6}>
 			{busy ? t('auth.registering') : t('auth.register')}
 		</button>
 	</form>
