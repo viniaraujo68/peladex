@@ -382,6 +382,11 @@ def test_a_future_date_warns_and_a_date_without_year_stays_in_the_past():
     assert yearless.matchdays[0].date == date(2025, 12, 30)
 
 
+def test_a_date_without_year_one_day_ahead_of_the_server_stays_in_this_year():
+    result = parser.parse("15/12\n" + LINEUP + "BRANCO 0x0 VERMELHO\n", today=TODAY)
+    assert result.matchdays[0].date == date(2026, 12, 15)
+
+
 @pytest.mark.parametrize(
     "text,code",
     [
