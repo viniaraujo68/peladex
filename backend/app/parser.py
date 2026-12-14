@@ -217,15 +217,20 @@ def parse_date_token(
 
 
 def _yearless_date(day: int, month: int, default_year: int | None, today: date) -> date | None:
-    try:
-        if default_year is not None:
+    if default_year is not None:
+        try:
             return date(default_year, month, day)
-        this_year = date(today.year, month, day)
-        if this_year <= today + YEARLESS_SLACK:
-            return this_year
-        return date(today.year - 1, month, day)
-    except ValueError:
-        return None
+        except ValueError:
+            return None
+    latest = today + YEARLESS_SLACK
+    for year in (today.year + 1, today.year, today.year - 1):
+        try:
+            candidate = date(year, month, day)
+        except ValueError:
+            continue
+        if candidate <= latest:
+            return candidate
+    return None
 
 
 def split_annotations(text: str) -> list[tuple[str, str | None]]:
