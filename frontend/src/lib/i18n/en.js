@@ -457,7 +457,7 @@ export default {
 	'auth.createOne': 'Create one',
 	'auth.hasAccount': 'Already have an account?',
 	'auth.sessionEnded': 'Your session ended. Sign in again.',
-	'auth.usernameLength': 'The username needs {min} to {max} characters.',
+	'auth.usernameRule': 'Use {min} to {max} unaccented letters, digits, dots, hyphens or _.',
 
 	'oauth.title': 'Connect {client}?',
 	'oauth.body': '{client} will be able to read your groups, record new matchdays and set player positions, as {name}. It never deletes anything or changes a recorded matchday.',
