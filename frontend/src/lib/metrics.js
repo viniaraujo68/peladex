@@ -74,7 +74,7 @@ const METRICS = [
 	{ id: 'top_contributor_matchdays', kind: 'count', perUnit: false, needs: 'assists' },
 	{ id: 'goal_share', kind: 'rate', perUnit: false, needs: 'scorers' },
 	{ id: 'assist_share', kind: 'rate', perUnit: false, needs: 'assists' },
-	{ id: 'team_goals', kind: 'count', perUnit: true, needs: null },
+	{ id: 'team_goals', kind: 'count', perUnit: true, needs: null, fixedUnit: 'match' },
 	{
 		id: 'goals_conceded',
 		kind: 'count',
