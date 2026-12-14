@@ -23,11 +23,19 @@
 	<div class="line">
 		<span class="side left">
 			<span class="value" class:win={line.winner === 'a'}>{line.left}</span>
-			<span class="bar"><i style="width: {line.leftWidth}%" class:win={line.winner === 'a'}></i></span>
+			<span class="bar"><i
+					style="width: {line.leftWidth}%"
+					class:win={line.winner === 'a'}
+					class:negative={line.leftNegative}
+				></i></span>
 		</span>
 		<span class="mid">{line.label}</span>
 		<span class="side right">
-			<span class="bar"><i style="width: {line.rightWidth}%" class:win={line.winner === 'b'}></i></span>
+			<span class="bar"><i
+					style="width: {line.rightWidth}%"
+					class:win={line.winner === 'b'}
+					class:negative={line.rightNegative}
+				></i></span>
 			<span class="value" class:win={line.winner === 'b'}>{line.right}</span>
 		</span>
 	</div>
@@ -101,6 +109,9 @@
 	}
 	.bar i.win {
 		background: var(--color-primary);
+	}
+	.bar i.negative {
+		background: color-mix(in oklab, var(--color-error) 70%, transparent);
 	}
 	@media (max-width: 560px) {
 		.line {
