@@ -586,14 +586,21 @@
 		editingGoal = null;
 	}
 
+	let leaveConfirmed = false;
+
 	$effect(() => {
 		const json = stateJson;
-		if (!dirty || draft.prompt || submitting) return;
-		const timer = setTimeout(() => draft.save(json), 500);
+		if (!dirty || submitting || draft.elsewhere) return;
+		const timer = setTimeout(() => {
+			if (!leaveConfirmed) draft.save(json);
+		}, 500);
 		return () => clearTimeout(timer);
 	});
 
-	let leaveConfirmed = false;
+	function discardDraft() {
+		draft.discard();
+		if (dirty) draft.save(stateJson);
+	}
 
 	/** @param {import('@sveltejs/kit').BeforeNavigate} nav */
 	async function confirmLeave(nav) {
@@ -605,6 +612,7 @@
 		});
 		if (!leave) return;
 		leaveConfirmed = true;
+		draft.clear();
 		if (nav.type === 'popstate' && nav.delta) history.go(nav.delta);
 		else if (nav.to) await goto(nav.to.url);
 	}
@@ -616,7 +624,7 @@
 	});
 
 	function onPageHide() {
-		if (dirty && !draft.prompt && !submitting) draft.save(stateJson);
+		if (dirty && !submitting && !leaveConfirmed) draft.save(stateJson);
 	}
 
 	function onVisibilityChange() {
@@ -664,7 +672,7 @@
 	}
 </script>
 
-<svelte:window onpagehide={onPageHide} onfocus={refreshNow} />
+<svelte:window onpagehide={onPageHide} onfocus={refreshNow} onstorage={draft.watch} />
 
 {#snippet scoreStepper(
 	/** @type {number} */ index,
@@ -701,10 +709,18 @@
 				<button type="button" class="btn btn-sm" onclick={restoreDraft}>
 					{t('day.draftRestore')}
 				</button>
-				<button type="button" class="btn btn-sm" onclick={draft.discard}>
+				<button type="button" class="btn btn-sm" onclick={discardDraft}>
 					{t('day.draftDiscard')}
 				</button>
 			</span>
+		</div>
+	{/if}
+	{#if draft.elsewhere}
+		<div class="alert alert-soft alert-warning draft">
+			<span>{t('day.draftElsewhere')}</span>
+			<button type="button" class="btn btn-sm" onclick={() => draft.claim(stateJson)}>
+				{t('day.draftClaim')}
+			</button>
 		</div>
 	{/if}
 
