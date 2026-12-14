@@ -10,21 +10,21 @@ router = APIRouter(prefix="/api/groups/{group_id}", tags=["stats"])
 
 
 @router.get("/stats", response_model=schemas.StatsOut)
-def get_stats(group_id: int, period: schemas.Period = Depends(),
+def get_stats(group_id: schemas.PathId, period: schemas.Period = Depends(),
               _: models.User = Depends(require_owner),
               db: DBSession = Depends(get_session)):
     return player_stats.compute_stats(db, load_group(db, group_id), period)
 
 
 @router.get("/evolution", response_model=schemas.EvolutionOut)
-def get_evolution(group_id: int, period: schemas.Period = Depends(),
+def get_evolution(group_id: schemas.PathId, period: schemas.Period = Depends(),
                   _: models.User = Depends(require_owner),
                   db: DBSession = Depends(get_session)):
     return player_stats.compute_evolution(db, load_group(db, group_id), period)
 
 
 @router.get("/players/{player_id}/detail", response_model=schemas.PlayerDetailOut)
-def get_player_detail(group_id: int, player_id: int,
+def get_player_detail(group_id: schemas.PathId, player_id: schemas.PathId,
                       min_matchdays: schemas.MinMatchdays = pairs.MIN_PAIR_MATCHDAYS,
                       period: schemas.Period = Depends(),
                       _: models.User = Depends(require_owner),
@@ -38,7 +38,7 @@ def get_player_detail(group_id: int, player_id: int,
 
 
 @router.get("/pairs", response_model=schemas.PairLeaderboard)
-def get_pairs(group_id: int, min_matchdays: schemas.MinMatchdays = pairs.MIN_PAIR_MATCHDAYS,
+def get_pairs(group_id: schemas.PathId, min_matchdays: schemas.MinMatchdays = pairs.MIN_PAIR_MATCHDAYS,
               limit: int = Query(10, ge=1, le=50), period: schemas.Period = Depends(),
               _: models.User = Depends(require_owner),
               db: DBSession = Depends(get_session)):
@@ -48,7 +48,7 @@ def get_pairs(group_id: int, min_matchdays: schemas.MinMatchdays = pairs.MIN_PAI
 
 
 @router.get("/rivalries", response_model=schemas.RivalryBoard)
-def get_rivalries(group_id: int, min_matchdays: schemas.MinMatchdays = pairs.MIN_PAIR_MATCHDAYS,
+def get_rivalries(group_id: schemas.PathId, min_matchdays: schemas.MinMatchdays = pairs.MIN_PAIR_MATCHDAYS,
                   limit: int = Query(10, ge=1, le=50), period: schemas.Period = Depends(),
                   _: models.User = Depends(require_owner),
                   db: DBSession = Depends(get_session)):
@@ -56,14 +56,14 @@ def get_rivalries(group_id: int, min_matchdays: schemas.MinMatchdays = pairs.MIN
 
 
 @router.post("/combo", response_model=schemas.ComboOut)
-def post_combo(group_id: int, body: schemas.ComboIn,
+def post_combo(group_id: schemas.PathId, body: schemas.ComboIn,
                _: models.User = Depends(require_owner),
                db: DBSession = Depends(get_session)):
     return pairs.compute_combo(db, load_group(db, group_id), body)
 
 
 @router.get("/timeline", response_model=schemas.TimelineOut)
-def get_timeline(group_id: int, period: schemas.Period = Depends(),
+def get_timeline(group_id: schemas.PathId, period: schemas.Period = Depends(),
                  _: models.User = Depends(require_owner),
                  db: DBSession = Depends(get_session)):
     return pairs.compute_timeline(db, load_group(db, group_id), period)

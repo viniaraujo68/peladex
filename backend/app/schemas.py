@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Annotated, Literal
 
-from fastapi import Query
+from fastapi import Path, Query
 from pydantic import BaseModel, Field, field_validator
 
 from .parser import (
@@ -14,6 +14,7 @@ from .parser import (
     display_name,
 )
 
+MAX_ID = 2**31 - 1
 MAX_SCORE = 99
 MAX_PLAYER_POSITIONS = 11
 MAX_OUTFIELD_PLAYERS = 10
@@ -22,6 +23,8 @@ MAX_PASSWORD_LENGTH = 200
 MAX_DESCRIPTION_LENGTH = 500
 TEAM_COLOR_PATTERN = r"^(#[0-9a-fA-F]{6})?$"
 
+Id = Annotated[int, Field(ge=1, le=MAX_ID)]
+PathId = Annotated[int, Path(ge=1, le=MAX_ID)]
 StandingsOrder = Literal["points", "win_rate"]
 PitchLine = Literal["goalkeeper", "defense", "midfield", "attack", "bench"]
 
@@ -63,7 +66,7 @@ class GroupUpdate(BaseModel):
     track_assists: bool | None = None
     standings_order: StandingsOrder | None = None
     outfield_players: int | None = Field(default=None, ge=1, le=MAX_OUTFIELD_PLAYERS)
-    default_venue_id: int | None = None
+    default_venue_id: Id | None = None
 
 
 class GroupOut(BaseModel):
@@ -144,9 +147,9 @@ class PlayerUpdate(BaseModel):
 
 
 class GoalIn(BaseModel):
-    player_id: int
+    player_id: Id
     own_goal: bool = False
-    assist_player_id: int | None = None
+    assist_player_id: Id | None = None
 
 
 class MatchIn(BaseModel):
@@ -160,7 +163,7 @@ class MatchIn(BaseModel):
 class TeamIn(BaseModel):
     name: str = Field(min_length=1, max_length=MAX_TEAM_NAME_LENGTH)
     color: str = Field(default="", pattern=TEAM_COLOR_PATTERN)
-    player_ids: list[int] = Field(default=[], max_length=MAX_TEAM_PLAYERS)
+    player_ids: list[Id] = Field(default=[], max_length=MAX_TEAM_PLAYERS)
 
     @field_validator("name")
     @classmethod
@@ -170,8 +173,8 @@ class TeamIn(BaseModel):
 
 class MatchdayCreate(BaseModel):
     date: date
-    venue_id: int | None = None
-    mvp_player_id: int | None = None
+    venue_id: Id | None = None
+    mvp_player_id: Id | None = None
     notes: str = Field(default="", max_length=MAX_NOTES_LENGTH)
     teams: list[TeamIn] = Field(default=[], max_length=MAX_MATCHDAY_TEAMS)
     matches: list[MatchIn] = []
@@ -421,8 +424,8 @@ class RivalryBoard(BaseModel):
 
 
 class ComboIn(BaseModel):
-    together: list[int] = Field(default_factory=list, max_length=8)
-    against: list[int] = Field(default_factory=list, max_length=8)
+    together: list[Id] = Field(default_factory=list, max_length=8)
+    against: list[Id] = Field(default_factory=list, max_length=8)
     date_from: date | None = None
     date_to: date | None = None
     matchday_type: MatchdayType | None = None

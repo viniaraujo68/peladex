@@ -18,7 +18,7 @@ def get_matchday(db: DBSession, group_id: int, matchday_id: int) -> models.Match
 
 
 @router.get("/matchdays", response_model=list[schemas.MatchdayOut])
-def list_matchdays(group_id: int, _: models.User = Depends(require_owner),
+def list_matchdays(group_id: schemas.PathId, _: models.User = Depends(require_owner),
                    db: DBSession = Depends(get_session)):
     group = load_group(db, group_id)
     matchdays = player_stats.active_matchdays(db, group_id)
@@ -30,7 +30,7 @@ def list_matchdays(group_id: int, _: models.User = Depends(require_owner),
 
 
 @router.post("/matchdays", response_model=schemas.MatchdayOut, status_code=201)
-def create_matchday(group_id: int, body: schemas.MatchdayCreate,
+def create_matchday(group_id: schemas.PathId, body: schemas.MatchdayCreate,
                     _: models.User = Depends(require_owner),
                     db: DBSession = Depends(get_session)):
     group = load_group(db, group_id)
@@ -43,14 +43,14 @@ def create_matchday(group_id: int, body: schemas.MatchdayCreate,
 
 
 @router.get("/matchdays/{matchday_id}", response_model=schemas.MatchdayOut)
-def read_matchday(group_id: int, matchday_id: int, _: models.User = Depends(require_owner),
+def read_matchday(group_id: schemas.PathId, matchday_id: schemas.PathId, _: models.User = Depends(require_owner),
                   db: DBSession = Depends(get_session)):
     group = load_group(db, group_id)
     return matchday_view.serialize_matchday(db, get_matchday(db, group_id, matchday_id), group)
 
 
 @router.put("/matchdays/{matchday_id}", response_model=schemas.MatchdayOut)
-def update_matchday(group_id: int, matchday_id: int, body: schemas.MatchdayCreate,
+def update_matchday(group_id: schemas.PathId, matchday_id: schemas.PathId, body: schemas.MatchdayCreate,
                     _: models.User = Depends(require_owner),
                     db: DBSession = Depends(get_session)):
     group = load_group(db, group_id)
@@ -65,7 +65,7 @@ def update_matchday(group_id: int, matchday_id: int, body: schemas.MatchdayCreat
 
 
 @router.delete("/matchdays/{matchday_id}", status_code=204)
-def delete_matchday(group_id: int, matchday_id: int, _: models.User = Depends(require_owner),
+def delete_matchday(group_id: schemas.PathId, matchday_id: schemas.PathId, _: models.User = Depends(require_owner),
                     db: DBSession = Depends(get_session)):
     matchday = get_matchday(db, group_id, matchday_id)
     writes.clear_children(db, matchday.id)

@@ -102,3 +102,21 @@ def test_a_rename_into_a_taken_slug_gets_a_suffix(api):
     gid = api.group()
     renamed = api.patch(f"/api/groups/{gid}", json={"name": taken["name"]}).json()
     assert renamed["slug"] == f"{taken['slug']}-2"
+
+
+def test_an_id_beyond_the_database_integer_is_a_validation_error(api, group):
+    slug = api.last_group["slug"]
+    huge = 2**64
+    player = api.player(group)
+
+    public = api.client.get(f"/api/public/{slug}/players/{huge}")
+    created = api.post(f"/api/groups/{group}/matchdays", json={
+        "date": "2026-09-16",
+        "mvp_player_id": huge,
+        "teams": [{"name": "a", "player_ids": [player]}],
+    })
+
+    assert public.status_code == 422
+    assert public.json()["detail"]["fields"] == ["path.player_id"]
+    assert created.status_code == 422
+    assert created.json()["detail"]["fields"] == ["body.mvp_player_id"]

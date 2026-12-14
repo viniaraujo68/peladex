@@ -51,7 +51,7 @@ def get_public_group(request: Request, slug: str, t: str | None = None,
 
 @router.get("/{slug}/players/{player_id}", response_model=schemas.PlayerDetailOut)
 @limiter.limit(settings.rate_limit_public)
-def get_public_player(request: Request, slug: str, player_id: int, t: str | None = None,
+def get_public_player(request: Request, slug: str, player_id: schemas.PathId, t: str | None = None,
                       min_matchdays: schemas.MinMatchdays = pairs.MIN_PAIR_MATCHDAYS,
                       period: schemas.Period = Depends(),
                       db: DBSession = Depends(get_session)):
@@ -64,7 +64,7 @@ def get_public_player(request: Request, slug: str, player_id: int, t: str | None
 
 @router.get("/{slug}/players/{player_id}/photo")
 @limiter.limit(settings.rate_limit_photo)
-def get_public_photo(request: Request, slug: str, player_id: int, t: str | None = None,
+def get_public_photo(request: Request, slug: str, player_id: schemas.PathId, t: str | None = None,
                      db: DBSession = Depends(get_session)):
     group = visible_group(db, slug, t)
     player = db.get(models.Player, player_id)

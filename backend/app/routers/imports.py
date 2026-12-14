@@ -25,7 +25,7 @@ REFUSAL_MESSAGE = {
 
 @router.post("/import/preview", response_model=schemas.ImportPreviewOut)
 @limiter.limit(settings.rate_limit_import)
-def preview_import(request: Request, group_id: int, body: schemas.ImportPreviewIn,
+def preview_import(request: Request, group_id: schemas.PathId, body: schemas.ImportPreviewIn,
                    _: models.User = Depends(require_owner),
                    db: DBSession = Depends(get_session)):
     group = load_group(db, group_id)
@@ -34,7 +34,7 @@ def preview_import(request: Request, group_id: int, body: schemas.ImportPreviewI
 
 @router.post("/import", response_model=schemas.ImportCommitOut)
 @limiter.limit(settings.rate_limit_import)
-def commit_import(request: Request, group_id: int, body: schemas.ImportCommitIn,
+def commit_import(request: Request, group_id: schemas.PathId, body: schemas.ImportCommitIn,
                   _: models.User = Depends(require_owner),
                   db: DBSession = Depends(get_session)):
     group = load_group(db, group_id)
