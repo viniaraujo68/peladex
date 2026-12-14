@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { auth, login } from '$lib/stores/auth.svelte.js';
-	import { errorMessage } from '$lib/http.js';
+	import { errorMessage, errorStatus } from '$lib/http.js';
 	import { safeNext, withNext } from '@viniaraujo68/plinth/routing';
 	import { t } from '$lib/i18n.svelte.js';
 
@@ -23,10 +23,10 @@
 		busy = true;
 		error = '';
 		try {
-			await login(username, password);
+			await login(username.trim(), password);
 			await goto(next ?? '/');
 		} catch (e) {
-			error = errorMessage(e);
+			error = errorStatus(e) === 422 ? t('apiError.invalid_credentials') : errorMessage(e);
 			busy = false;
 		}
 	}
@@ -45,7 +45,16 @@
 	<form class="flex flex-col gap-3" onsubmit={submit}>
 		<div class="flex flex-col gap-1.5">
 			<label class="text-xs font-medium text-base-content/80" for="u">{t('auth.username')}</label>
-			<input id="u" class="input w-full" bind:value={username} autocomplete="username" required />
+			<input
+				id="u"
+				class="input w-full"
+				bind:value={username}
+				autocomplete="username"
+				autocapitalize="none"
+				autocorrect="off"
+				spellcheck="false"
+				required
+			/>
 		</div>
 		<div class="flex flex-col gap-1.5">
 			<label class="text-xs font-medium text-base-content/80" for="p">{t('auth.password')}</label>
@@ -58,7 +67,7 @@
 				required
 			/>
 		</div>
-		<button class="btn btn-primary mt-1" disabled={busy || !username || !password}>
+		<button class="btn btn-primary mt-1" disabled={busy || !username.trim() || !password}>
 			{busy ? t('auth.loggingIn') : t('auth.login')}
 		</button>
 	</form>

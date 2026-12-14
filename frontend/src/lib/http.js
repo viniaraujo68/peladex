@@ -1,32 +1,68 @@
 import { ApiError, createHttpClient, errorMessage, errorStatus } from '@viniaraujo68/plinth/http';
 import { t } from './i18n.svelte.js';
 
-/** @param {any} detail */
-function detailMessage(detail) {
+/** @type {Record<number, string>} */
+const STATUS_KEYS = {
+	400: 'error.invalid',
+	401: 'auth.sessionEnded',
+	403: 'error.forbidden',
+	404: 'error.notFound',
+	409: 'error.conflict',
+	413: 'error.tooLarge',
+	422: 'error.invalid',
+	429: 'apiError.rate_limited'
+};
+
+/** @param {number} status */
+function statusMessage(status) {
+	if (status >= 500) return t('error.server');
+	const key = STATUS_KEYS[status];
+	return key ? t(key) : t('error.http', { status });
+}
+
+/** @param {string} path */
+function fieldLabel(path) {
+	const name = path
+		.split('.')
+		.filter((part) => !/^\d+$/.test(part))
+		.at(-1);
+	const key = `field.${name}`;
+	const label = t(key);
+	return label === key ? null : label;
+}
+
+/** @param {string[]} paths */
+function fieldsMessage(paths) {
+	const labels = [...new Set(paths.map(fieldLabel).filter(Boolean))];
+	if (!labels.length) return null;
+	return t('error.invalidFields', { count: labels.length, fields: labels.join(', ') });
+}
+
+/** @param {number} status @param {any} detail */
+function detailMessage(status, detail) {
 	if (Array.isArray(detail)) {
-		return detail
-			.map((d) => (d && typeof d === 'object' ? d.msg || JSON.stringify(d) : String(d)))
-			.filter(Boolean)
-			.join('; ');
+		const paths = detail.map((d) => (Array.isArray(d?.loc) ? d.loc.join('.') : ''));
+		return fieldsMessage(paths) ?? statusMessage(status);
 	}
 	const code = detail && typeof detail === 'object' ? detail.code : undefined;
+	if (code === 'validation_error' && Array.isArray(detail.fields)) {
+		const message = fieldsMessage(detail.fields.map(String));
+		if (message) return message;
+	}
 	if (typeof code === 'string') {
 		const key = `apiError.${code}`;
 		const localized = t(key);
 		if (localized !== key) return localized;
-		return detail.message || key;
 	}
-	if (detail && typeof detail === 'object') return detail.msg || JSON.stringify(detail);
-	return detail;
+	return statusMessage(status);
 }
 
 const client = createHttpClient({
 	baseUrl: '/api',
 	credentials: 'include',
 	parseError: (status, body) => {
-		const detail = body && typeof body === 'object' ? /** @type {any} */ (body).detail : body;
-		const message = detailMessage(detail);
-		return message ? String(message) : t('error.http', { status });
+		const detail = body && typeof body === 'object' ? /** @type {any} */ (body).detail : undefined;
+		return detailMessage(status, detail);
 	}
 });
 
