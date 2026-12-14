@@ -122,7 +122,7 @@
 
 {#if matchdays.length === 0}
 	<div class="card mx-auto max-w-(--form-width) items-center gap-4 bg-base-100 px-5 py-12 text-center">
-		<p class="text-base-content/65">{t('day.noMatches')}</p>
+		<p class="text-base-content/65">{t(newHref ? 'day.noMatches' : 'day.noMatchdays')}</p>
 		{#if newHref}
 			<div class="flex flex-wrap justify-center gap-2">
 				<a href={newHref} class="btn btn-primary">{t('group.newMatchday')}</a>
