@@ -120,3 +120,24 @@ def test_an_id_beyond_the_database_integer_is_a_validation_error(api, group):
     assert public.json()["detail"]["fields"] == ["path.player_id"]
     assert created.status_code == 422
     assert created.json()["detail"]["fields"] == ["body.mvp_player_id"]
+
+
+def test_the_stats_endpoint_matches_the_full_public_page_for_a_period(api, client):
+    gid = api.group(visibility="public")
+    slug = api.last_group["slug"]
+    api.import_text(gid, PELADA_TEXT)
+    query = "?date_from=2026-09-01&matchday_type=all"
+
+    full = client.get(f"/api/public/{slug}{query}").json()
+    light = client.get(f"/api/public/{slug}/stats{query}")
+
+    assert light.json() == {"stats": full["stats"], "evolution": full["evolution"]}
+
+
+def test_a_combo_with_a_player_from_outside_the_group_is_not_found(api, client):
+    gid = api.group(visibility="public")
+    player = api.player(gid)
+    body = {"together": [player], "against": [player + 10_000]}
+    r = client.post(f"/api/public/{api.last_group['slug']}/combo", json=body)
+    assert r.status_code == 404
+    assert r.json()["detail"]["code"] == "player_not_found"

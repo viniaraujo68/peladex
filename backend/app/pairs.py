@@ -5,7 +5,7 @@ from typing import NamedTuple
 
 from sqlmodel import Session as DBSession
 
-from . import models, schemas
+from . import models, players, schemas
 from .player_stats import (
     Bucket,
     SideRecord,
@@ -215,8 +215,9 @@ def compute_combo(db: DBSession, group: models.Group, body: schemas.ComboIn) -> 
     period = schemas.Period(body.date_from, body.date_to, body.matchday_type)
     matchdays = selected_matchdays(db, group.id, period).matchdays
     names = player_names(db, group.id)
-    together = [pid for pid in body.together if pid in names]
-    against = [pid for pid in body.against if pid in names]
+    together, against = body.together, body.against
+    if any(pid not in names for pid in [*together, *against]):
+        raise players.player_not_found()
     combo = _combo_tally(matchdays, group, together, against)
     ours = combo.records[together[0]] if together else SideRecord()
     return schemas.ComboOut(

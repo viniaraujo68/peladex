@@ -596,6 +596,11 @@ class PublicGroupOut(BaseModel):
     matchdays: list[MatchdayOut]
 
 
+class PublicStatsOut(BaseModel):
+    stats: StatsOut
+    evolution: EvolutionOut
+
+
 class OAuthConsentOut(BaseModel):
     client_name: str
     redirect_host: str
