@@ -8,7 +8,7 @@ import { t } from './i18n.svelte.js';
  * @typedef {'win_rate'|'goals'|'assists'|'contributions'|'goal_share'|'assist_share'
  *   |'top_scorer_matchdays'|'top_assister_matchdays'|'top_contributor_matchdays'
  *   |'titles'|'title_rate'|'mvp_count'|'matchdays'|'matches_per_matchday'|'matches'
- *   |'goals_conceded'|'own_goals'|'best_clean_sheet_streak'} MetricId
+ *   |'team_goals'|'goals_conceded'|'goal_difference'|'own_goals'|'best_clean_sheet_streak'} MetricId
  */
 /**
  * @typedef {object} Metric
@@ -17,6 +17,7 @@ import { t } from './i18n.svelte.js';
  * @property {boolean} perUnit
  * @property {'scorers'|'assists'|null} needs
  * @property {boolean} [lowerWins]
+ * @property {boolean} [signed]
  * @property {Unit} [fixedUnit]
  * @property {false} [leaderboard]
  */
@@ -26,7 +27,9 @@ const UNITS = ['total', 'match', 'day'];
 /** @type {Unit} */
 export const DEFAULT_UNIT = 'match';
 
-/** @typedef {'goals'|'assists'|'contributions'|'goals_conceded'|'own_goals'} UnitField */
+/**
+ * @typedef {'goals'|'assists'|'contributions'|'team_goals'|'goals_conceded'|'goal_difference'|'own_goals'} UnitField
+ */
 
 /** @type {Record<UnitField, Record<Unit, keyof PlayerRow>>} */
 const UNIT_FIELDS = {
@@ -37,10 +40,20 @@ const UNIT_FIELDS = {
 		match: 'contributions_per_match',
 		day: 'contributions_per_matchday'
 	},
+	team_goals: {
+		total: 'team_goals',
+		match: 'team_goals_per_match',
+		day: 'team_goals_per_matchday'
+	},
 	goals_conceded: {
 		total: 'goals_conceded',
 		match: 'goals_conceded_per_match',
 		day: 'goals_conceded_per_matchday'
+	},
+	goal_difference: {
+		total: 'goal_difference',
+		match: 'goal_difference_per_match',
+		day: 'goal_difference_per_matchday'
 	},
 	own_goals: { total: 'own_goals', match: 'own_goals_per_match', day: 'own_goals_per_matchday' }
 };
@@ -61,12 +74,21 @@ const METRICS = [
 	{ id: 'top_contributor_matchdays', kind: 'count', perUnit: false, needs: 'assists' },
 	{ id: 'goal_share', kind: 'rate', perUnit: false, needs: 'scorers' },
 	{ id: 'assist_share', kind: 'rate', perUnit: false, needs: 'assists' },
+	{ id: 'team_goals', kind: 'count', perUnit: true, needs: null, fixedUnit: 'match' },
 	{
 		id: 'goals_conceded',
 		kind: 'count',
 		perUnit: true,
 		needs: null,
 		lowerWins: true,
+		fixedUnit: 'match'
+	},
+	{
+		id: 'goal_difference',
+		kind: 'count',
+		perUnit: true,
+		needs: null,
+		signed: true,
 		fixedUnit: 'match'
 	},
 	{ id: 'own_goals', kind: 'count', perUnit: true, needs: 'scorers', leaderboard: false },
@@ -130,7 +152,8 @@ export function formatMetric(value, metric, unit) {
 	if (metric.kind === 'rate') return formatRate(value);
 	if (metric.kind === 'ratio') return formatAverage(value);
 	if (value === null || value === undefined) return '—';
-	return metric.perUnit && unit !== 'total' ? formatAverage(value) : String(value);
+	const text = metric.perUnit && unit !== 'total' ? formatAverage(value) : String(value);
+	return metric.signed && value > 0 ? `+${text}` : text;
 }
 
 /** @param {Metric} metric @param {Unit} unit */
@@ -175,6 +198,13 @@ export function metricDetail(row, metric) {
 	}
 	if (metric.id === 'goal_share') {
 		return t('metric.detailShare', { value: row.goals, total: row.team_goals });
+	}
+	if (metric.id === 'goal_difference') {
+		return t('metric.detailDifference', {
+			scored: row.team_goals,
+			conceded: row.goals_conceded,
+			matches: row.matches
+		});
 	}
 	if (metric.id === 'assist_share') {
 		return t('metric.detailShare', { value: row.assists, total: row.team_goals });

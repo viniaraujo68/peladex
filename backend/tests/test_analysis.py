@@ -87,6 +87,19 @@ def test_the_ranking_counts_the_goals_each_players_team_conceded(api):
     assert by_name["caio"]["goals_conceded"] == 8
 
 
+def test_the_ranking_counts_the_goals_each_players_team_scored_and_the_difference(api):
+    group = seeded(api)
+    by_name = {r["name"]: r for r in api.get(f"/api/groups/{group}/stats").json()["ranking"]}
+    ana = by_name["ana"]
+    assert ana["team_goals"] == 11
+    assert ana["team_goals_per_match"] == 11 / 8
+    assert ana["team_goals_per_matchday"] == 11 / 4
+    assert ana["goal_difference"] == 9
+    assert ana["goal_difference_per_match"] == 9 / 8
+    assert ana["goal_difference_per_matchday"] == 9 / 4
+    assert by_name["fabio"]["goal_difference"] == -9
+
+
 def test_assists_reach_the_ranking(api):
     group = seeded(api)
     stats = api.get(f"/api/groups/{group}/stats").json()

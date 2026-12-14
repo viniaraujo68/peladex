@@ -186,9 +186,14 @@
  * @property {number} assists_per_match
  * @property {number} contributions_per_match
  * @property {number} team_goals
+ * @property {number} team_goals_per_match
+ * @property {number} team_goals_per_matchday
  * @property {number} goals_conceded
  * @property {number} goals_conceded_per_match
  * @property {number} goals_conceded_per_matchday
+ * @property {number} goal_difference
+ * @property {number} goal_difference_per_match
+ * @property {number} goal_difference_per_matchday
  * @property {number|null} goal_share
  * @property {number|null} assist_share
  * @property {number|null} contribution_share
