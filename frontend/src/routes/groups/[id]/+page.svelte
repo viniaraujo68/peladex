@@ -218,7 +218,7 @@
 	{/if}
 
 	{#if showMismatchBadge && mismatchCount > 0}
-		<div class="warnrow" class:narrow={view.tab === 'matchdays'}>
+		<div class="warnrow">
 			{#if view.tab === 'matchdays'}
 				<span class="badge badge-soft badge-warning warn">
 					<Icon name="warning" class="h-[1lh] w-[1em] shrink-0" />
@@ -282,10 +282,6 @@
 <style>
 	.warnrow {
 		margin: -14px 0 20px;
-	}
-	.warnrow.narrow {
-		max-width: var(--form-width);
-		margin-inline: auto;
 	}
 	.warn {
 		display: inline-flex;

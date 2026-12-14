@@ -175,7 +175,7 @@
 	}
 </script>
 
-<div class="viewfilters" class:narrow bind:offsetHeight={barHeight}>
+<div class="viewfilters" bind:offsetHeight={barHeight}>
 	{#if showMatchdayType}
 		<FilterMenu
 			bind:this={dayMenu}
@@ -244,7 +244,7 @@
 </div>
 
 {#if showRange}
-	<div class="vf-range" class:narrow role="group" aria-label={t('stats.period')}>
+	<div class="vf-range" role="group" aria-label={t('stats.period')}>
 		<label class="vf-field">
 			<span>{t('filters.from')}</span>
 			<input
@@ -299,11 +299,6 @@
 		.viewfilters {
 			column-gap: 6px;
 		}
-	}
-	.viewfilters.narrow,
-	.vf-range.narrow {
-		max-width: var(--form-width);
-		margin-inline: auto;
 	}
 	.vf-row {
 		display: flex;
