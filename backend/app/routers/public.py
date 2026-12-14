@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from sqlmodel import Session as DBSession
 from sqlmodel import select
 
@@ -13,10 +13,12 @@ router = APIRouter(prefix="/api/public", tags=["public"])
 
 def visible_group(db: DBSession, slug: str, token: str | None) -> models.Group:
     group = db.exec(select(models.Group).where(models.Group.slug == slug)).first()
-    if not group:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Pelada não encontrada")
-    if not group.readable_with(token):
-        raise api_error(status.HTTP_403_FORBIDDEN, "group_private", "Esta pelada é privada")
+    if not group or not group.readable_with(token):
+        raise api_error(
+            status.HTTP_404_NOT_FOUND,
+            "group_unavailable",
+            "Group not found, or private and opened without a valid link.",
+        )
     return group
 
 
@@ -56,7 +58,7 @@ def get_public_player(request: Request, slug: str, player_id: int, t: str | None
     group = visible_group(db, slug, t)
     detail = player_stats.compute_player_detail(db, group, player_id, min_matchdays, period)
     if detail is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Jogador não encontrado")
+        raise players.player_not_found()
     return detail
 
 
@@ -68,7 +70,7 @@ def get_public_photo(request: Request, slug: str, player_id: int, t: str | None 
     player = db.get(models.Player, player_id)
     photo = db.get(models.PlayerPhoto, player_id) if player and player.group_id == group.id else None
     if not photo:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Foto não encontrada")
+        raise players.photo_not_found()
     return players.photo_response(photo, shared=group.visibility == "public")
 
 

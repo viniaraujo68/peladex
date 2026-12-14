@@ -2,7 +2,7 @@ from collections import defaultdict
 from collections.abc import Iterable
 from datetime import date, datetime
 
-from fastapi import Request, Response, status
+from fastapi import HTTPException, Request, Response, status
 from sqlalchemy import delete
 from sqlmodel import Session as DBSession
 from sqlmodel import select
@@ -12,6 +12,14 @@ from .errors import api_error
 
 MAX_PHOTO_BYTES = 200 * 1024
 PHOTO_MAX_AGE = 365 * 24 * 60 * 60
+
+
+def player_not_found() -> HTTPException:
+    return api_error(status.HTTP_404_NOT_FOUND, "player_not_found", "Player not found.")
+
+
+def photo_not_found() -> HTTPException:
+    return api_error(status.HTTP_404_NOT_FOUND, "photo_not_found", "Photo not found.")
 
 
 def age_on(birth_date: date | None, today: date) -> int | None:
@@ -47,8 +55,11 @@ def set_positions(db: DBSession, player_id: int, codes: list[str]) -> None:
     ids = dict(db.exec(select(models.Position.code, models.Position.id)).all())
     unknown = [code for code in codes if code not in ids]
     if unknown:
-        raise api_error(status.HTTP_422_UNPROCESSABLE_CONTENT, "unknown_position",
-                        f"Posição desconhecida: {', '.join(unknown)}")
+        raise api_error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "unknown_position",
+            f"Unknown position: {', '.join(unknown)}.",
+        )
     db.execute(delete(models.PlayerPosition).where(models.PlayerPosition.player_id == player_id))
     db.flush()
     for rank, code in enumerate(codes, start=1):
@@ -78,12 +89,18 @@ async def read_photo(request: Request) -> tuple[bytes, str]:
     async for chunk in request.stream():
         content += chunk
         if len(content) > MAX_PHOTO_BYTES:
-            raise api_error(status.HTTP_413_CONTENT_TOO_LARGE, "photo_too_large",
-                            "A foto passa de 200 KB")
+            raise api_error(
+                status.HTTP_413_CONTENT_TOO_LARGE,
+                "photo_too_large",
+                "The photo is larger than 200 KB.",
+            )
     content_type = sniff_image_type(bytes(content))
     if content_type is None:
-        raise api_error(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "unsupported_photo_type",
-                        "A foto precisa ser JPEG, PNG ou WebP")
+        raise api_error(
+            status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            "unsupported_photo_type",
+            "The photo must be JPEG, PNG or WebP.",
+        )
     return bytes(content), content_type
 
 

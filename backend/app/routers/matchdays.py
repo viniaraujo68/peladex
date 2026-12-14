@@ -1,9 +1,10 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from sqlmodel import Session as DBSession
 
 from .. import matchday_view, models, player_stats, schemas, writes
 from ..auth import require_owner
 from ..db import get_session
+from ..errors import api_error
 from .groups import load_group
 
 router = APIRouter(prefix="/api/groups/{group_id}", tags=["matchdays"])
@@ -12,7 +13,7 @@ router = APIRouter(prefix="/api/groups/{group_id}", tags=["matchdays"])
 def get_matchday(db: DBSession, group_id: int, matchday_id: int) -> models.Matchday:
     matchday = db.get(models.Matchday, matchday_id)
     if not matchday or matchday.group_id != group_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Dia de pelada não encontrado")
+        raise api_error(status.HTTP_404_NOT_FOUND, "matchday_not_found", "Matchday not found.")
     return matchday
 
 

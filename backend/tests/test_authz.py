@@ -33,7 +33,8 @@ def _call(http, method: str, url: str):
 @pytest.mark.parametrize("method,path", OWNER_ONLY)
 def test_another_user_cannot_touch_the_group(api, foreign_group, method, path):
     response = _call(api.client, method, path.format(gid=foreign_group))
-    assert response.status_code == 403
+    assert response.status_code == 404
+    assert response.json()["detail"]["code"] == "group_not_found"
 
 
 @pytest.mark.parametrize("method,path", OWNER_ONLY)
@@ -45,11 +46,11 @@ def test_an_anonymous_visitor_cannot_touch_the_group(client, foreign_group, meth
 def test_a_private_group_needs_its_share_token(api, client):
     gid = api.group(visibility="private")
     slug = api.last_group["slug"]
-    assert client.get(f"/api/public/{slug}").status_code == 403
+    assert client.get(f"/api/public/{slug}").json()["detail"]["code"] == "group_unavailable"
 
     token = api.post(f"/api/groups/{gid}/rotate-share-token").json()["share_token"]
     assert client.get(f"/api/public/{slug}?t={token}").status_code == 200
-    assert client.get(f"/api/public/{slug}?t=wrong").status_code == 403
+    assert client.get(f"/api/public/{slug}?t=wrong").status_code == 404
 
 
 def test_a_public_group_is_readable_by_anyone(api, client):

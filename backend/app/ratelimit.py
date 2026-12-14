@@ -27,7 +27,7 @@ def allow(limit: str, *key: str) -> bool:
 async def rate_limit_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
     return JSONResponse(
         status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-        content=error_body("rate_limited", "Muitas tentativas. Aguarde um momento e tente novamente."),
+        content=error_body("rate_limited", "Too many requests. Wait a moment and try again."),
         headers={"Retry-After": "60"},
     )
 

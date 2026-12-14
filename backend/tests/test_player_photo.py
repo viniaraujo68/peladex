@@ -104,15 +104,15 @@ def test_a_stranger_is_refused_before_the_photo_is_read(api, other_api, group):
 
     r = _upload(other_api, group, player, PNG + b"\x00" * MAX_PHOTO_BYTES)
 
-    assert r.status_code == 403
+    assert r.status_code == 404
 
 
 def test_only_the_owner_uploads_or_removes(api, other_api, group):
     player = api.player(group)
 
-    assert _upload(other_api, group, player, PNG).status_code == 403
-    assert other_api.delete(f"/api/groups/{group}/players/{player}/photo").status_code == 403
-    assert other_api.get(f"/api/groups/{group}/players/{player}/photo").status_code == 403
+    assert _upload(other_api, group, player, PNG).status_code == 404
+    assert other_api.delete(f"/api/groups/{group}/players/{player}/photo").status_code == 404
+    assert other_api.get(f"/api/groups/{group}/players/{player}/photo").status_code == 404
 
 
 def test_a_player_from_another_group_is_not_found(api, group):
@@ -154,8 +154,8 @@ def test_a_private_group_needs_the_token_for_the_photo(api, client):
     player = api.player(group)
     _upload(api, group, player, PNG)
 
-    assert client.get(f"/api/public/{slug}/players/{player}/photo").status_code == 403
-    assert client.get(f"/api/public/{slug}/players/{player}/photo?t=wrong").status_code == 403
+    assert client.get(f"/api/public/{slug}/players/{player}/photo").status_code == 404
+    assert client.get(f"/api/public/{slug}/players/{player}/photo?t=wrong").status_code == 404
     r = client.get(f"/api/public/{slug}/players/{player}/photo?t={token}")
     assert r.status_code == 200
     assert r.headers["cache-control"].startswith("private")

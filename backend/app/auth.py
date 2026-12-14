@@ -1,11 +1,12 @@
 from datetime import timedelta
 
-from fastapi import Depends, HTTPException, Request, Response, status
+from fastapi import Depends, Request, Response, status
 from sqlmodel import Session as DBSession
 from sqlmodel import select
 
 from .config import settings
 from .db import get_session
+from .errors import api_error
 from .models import Group, User, UserSession, utcnow
 from .security import hash_token, new_token
 
@@ -55,23 +56,27 @@ def revoke_all_sessions(db: DBSession, user_id: int) -> None:
         db.delete(session)
 
 
+def _not_authenticated():
+    return api_error(status.HTTP_401_UNAUTHORIZED, "not_authenticated", "Sign in to continue.")
+
+
 def get_current_user(
     request: Request,
     db: DBSession = Depends(get_session),
 ) -> User:
     token_hash = current_token_hash(request)
     if not token_hash:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not authenticated")
+        raise _not_authenticated()
     session = db.get(UserSession, token_hash)
     if not session:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid session")
+        raise _not_authenticated()
     if session.expires_at < utcnow():
         db.delete(session)
         db.commit()
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Session expired")
+        raise _not_authenticated()
     user = db.get(User, session.user_id)
     if not user:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "User not found")
+        raise _not_authenticated()
     return user
 
 
@@ -82,5 +87,5 @@ def require_owner(
 ) -> User:
     group = db.get(Group, group_id)
     if not group or group.owner_id != user.id:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not an owner of this group")
+        raise api_error(status.HTTP_404_NOT_FOUND, "group_not_found", "Group not found.")
     return user
