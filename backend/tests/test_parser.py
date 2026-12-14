@@ -334,7 +334,7 @@ def test_a_200k_single_line_parses_fast(name):
 
 
 TODAY = date(2026, 12, 14)
-LINEUP = "BRANCO: rick, tt\nVERMELHO: jeyv, pipi\n"
+LINEUP = "BRANCO: caco, duda\nVERMELHO: juca, tico\n"
 
 
 def _issue_codes(result):
@@ -343,7 +343,7 @@ def _issue_codes(result):
 
 def test_a_colon_score_is_a_score_not_a_new_team():
     result = parser.parse(
-        "22/07/2026\n" + LINEUP + "BRANCO 2:1 VERMELHO: rick, tt, jeyv\nBRANCO 0:0 VERMELHO\n",
+        "22/07/2026\n" + LINEUP + "BRANCO 2:1 VERMELHO: caco, duda, juca\nBRANCO 0:0 VERMELHO\n",
         today=TODAY,
     )
     assert result.ok, result.issues
@@ -354,24 +354,24 @@ def test_a_colon_score_is_a_score_not_a_new_team():
 
 def test_a_time_on_the_date_line_and_an_mvp_without_colon_are_understood():
     result = parser.parse(
-        "29/07/2026 19:30 @ Campo\n" + LINEUP + "BRANCO 1x0 VERMELHO\nrick\nMVP tt\n",
+        "29/07/2026 19:30 @ Campo\n" + LINEUP + "BRANCO 1x0 VERMELHO\ncaco\nMVP duda\n",
         today=TODAY,
     )
     assert result.ok, result.issues
     day = result.matchdays[0]
-    assert (day.date, day.venue, day.mvp) == (date(2026, 7, 29), "Campo", "tt")
-    assert [g.player for g in day.matches[0].goals] == ["rick"]
+    assert (day.date, day.venue, day.mvp) == (date(2026, 7, 29), "Campo", "duda")
+    assert [g.player for g in day.matches[0].goals] == ["caco"]
 
 
 def test_a_new_name_close_to_an_existing_player_is_flagged():
     result = parser.parse(
-        "22/07/2026\nBRANCO: rikc, tt, palmaa, math\nAZUL: jp\nBRANCO 0x0 AZUL\n",
-        ["rick", "palma", "tt", "jp"],
+        "22/07/2026\nBRANCO: caoc, duda, chicoo, bento\nAZUL: teco\nBRANCO 0x0 AZUL\n",
+        ["caco", "chico", "duda", "teco"],
         today=TODAY,
     )
     similar = [(i.params["player"], i.params["existing"]) for i in result.issues
                if i.code == "similar_player"]
-    assert similar == [("rikc", "rick"), ("palmaa", "palma")]
+    assert similar == [("caoc", "caco"), ("chicoo", "chico")]
     assert result.ok
 
 
