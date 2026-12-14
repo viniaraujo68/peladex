@@ -18,6 +18,7 @@
 	let venues = $state(/** @type {import('$lib/types.js').Named[]} */ ([]));
 	let matchday = $state(/** @type {import('$lib/types.js').Matchday|null} */ (null));
 	let lastMatchday = $state(/** @type {import('$lib/types.js').Matchday|null} */ (null));
+	let existingDays = $state(/** @type {{ id: number, date: string }[]} */ ([]));
 	let loading = $state(true);
 	let saving = $state(false);
 	let error = $state('');
@@ -43,6 +44,10 @@
 			group = g;
 			players = p;
 			venues = v;
+			existingDays = list.map((/** @type {import('$lib/types.js').Matchday} */ m) => ({
+				id: m.id,
+				date: m.date
+			}));
 			if (editId) {
 				matchday = await get(`/groups/${groupId}/matchdays/${editId}`);
 				lastMatchday = null;
@@ -122,6 +127,7 @@
 			catalogs={{ players, venues }}
 			{matchday}
 			{lastMatchday}
+			{existingDays}
 			{editing}
 			{saving}
 			trackScorers={group?.track_scorers ?? true}
