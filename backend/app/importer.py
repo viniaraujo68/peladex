@@ -40,11 +40,26 @@ def refusal(db: DBSession, group: models.Group, result: parser.ParseResult,
     return None
 
 
-def _issues(result: parser.ParseResult) -> list[schemas.ImportIssueOut]:
+def _issues(issues: list[parser.ParseIssue]) -> list[schemas.ImportIssueOut]:
     return [
         schemas.ImportIssueOut(line=i.line, severity=i.severity, code=i.code,
                                message=i.message, text=i.text, params=i.params)
-        for i in result.issues
+        for i in issues
+    ]
+
+
+def _existing_day_issues(days: list[parser.ParsedMatchday],
+                         taken: list[bool]) -> list[parser.ParseIssue]:
+    return [
+        parser.ParseIssue(
+            day.line,
+            parser.SEVERITY_ERROR,
+            "matchday_exists",
+            day.raw_date,
+            {"date": day.date.isoformat()},
+        )
+        for day, exists in zip(days, taken)
+        if exists
     ]
 
 
@@ -163,8 +178,10 @@ def preview(db: DBSession, group: models.Group,
         )
         for day, card, exists in zip(result.matchdays, cards, taken)
     ]
+    existing = _existing_day_issues(result.matchdays, taken)
+    issues = sorted(result.issues + existing, key=lambda i: (i.line, i.severity))
     return schemas.ImportPreviewOut(
-        ok=result.ok, matchdays=matchdays, issues=_issues(result),
+        ok=result.ok and not existing, matchdays=matchdays, issues=_issues(issues),
         new_players=result.new_players,
     )
 
@@ -239,5 +256,5 @@ def write(db: DBSession, group: models.Group,
         created_ids.append(matchday.id)
     return schemas.ImportCommitOut(
         created_matchday_ids=created_ids,
-        created_players=created_players, issues=_issues(result),
+        created_players=created_players, issues=_issues(result.issues),
     )

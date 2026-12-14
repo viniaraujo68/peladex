@@ -1,13 +1,60 @@
+from datetime import date
+
 from fastapi import status
 from sqlalchemy import delete as sa_delete
 from sqlmodel import Session as DBSession
 from sqlmodel import select
 
-from . import models, schemas
+from . import models, parser, schemas
 from .errors import api_error
 
 
+def _validate_size(body: schemas.MatchdayCreate) -> None:
+    if not parser.matchday_date_allowed(body.date, date.today()):
+        raise api_error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "date_out_of_range",
+            "The date must be between 2000-01-01 and one year from today.",
+        )
+    if not body.matches:
+        raise api_error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "matchday_empty",
+            "A matchday needs two teams and at least one match.",
+        )
+    if len(body.matches) > parser.MAX_MATCHDAY_MATCHES:
+        raise api_error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "too_many_matches",
+            f"A matchday takes at most {parser.MAX_MATCHDAY_MATCHES} matches.",
+        )
+    if sum(len(match.goals) for match in body.matches) > parser.MAX_MATCHDAY_GOALS:
+        raise api_error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "too_many_matchday_goals",
+            f"A matchday takes at most {parser.MAX_MATCHDAY_GOALS} goals.",
+        )
+
+
+def ensure_date_free(db: DBSession, group_id: int, day: date,
+                     matchday_id: int | None = None) -> None:
+    taken = db.exec(
+        select(models.Matchday.id).where(
+            models.Matchday.group_id == group_id,
+            models.Matchday.date == day,
+            models.Matchday.id != matchday_id,
+        )
+    ).first()
+    if taken is not None:
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            "matchday_exists",
+            f"The group already has a matchday on {day.isoformat()}.",
+        )
+
+
 def validate_payload(db: DBSession, group_id: int, body: schemas.MatchdayCreate) -> None:
+    _validate_size(body)
     if body.venue_id is not None:
         venue = db.get(models.Venue, body.venue_id)
         if not venue or venue.group_id != group_id:
@@ -58,6 +105,13 @@ def validate_payload(db: DBSession, group_id: int, body: schemas.MatchdayCreate)
                 )
             seen[player_id] = index
 
+    if body.mvp_player_id is not None and body.mvp_player_id not in seen:
+        raise api_error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "mvp_not_playing",
+            "The MVP is not on any team of the matchday.",
+        )
+
     names = [team.name.strip().lower() for team in body.teams]
     if len(set(names)) != len(names):
         raise api_error(
@@ -92,12 +146,18 @@ def validate_payload(db: DBSession, group_id: int, body: schemas.MatchdayCreate)
                     "scorer_not_playing",
                     "A scorer is not on any team of the matchday.",
                 )
-            if goal.own_goal and seen[goal.player_id] not in (match.home_team_index,
-                                                              match.away_team_index):
+            off_match = seen[goal.player_id] not in (match.home_team_index, match.away_team_index)
+            if off_match and goal.own_goal:
                 raise api_error(
                     status.HTTP_400_BAD_REQUEST,
                     "own_goal_off_match",
                     "An own goal is by someone who does not play that match.",
+                )
+            if off_match:
+                raise api_error(
+                    status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    "scorer_team_not_in_match",
+                    "A scorer's team is not one of the two teams of that match.",
                 )
             if goal.assist_player_id is None:
                 continue

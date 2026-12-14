@@ -1,4 +1,6 @@
 from collections import Counter
+from datetime import date, timedelta
+from itertools import count
 
 import pytest
 
@@ -243,8 +245,12 @@ def _teams(*groups):
     return [{"name": name, "player_ids": ids} for name, ids in groups]
 
 
+_day_offsets = count()
+
+
 def _day(api, group, home, away):
-    return api.matchday(group, "2026-09-16", _teams(("BRANCO", home), ("AZUL", away)),
+    day = date(2026, 9, 16) + timedelta(days=next(_day_offsets))
+    return api.matchday(group, day.isoformat(), _teams(("BRANCO", home), ("AZUL", away)),
                         [{"home_team_index": 0, "away_team_index": 1,
                           "home_score": 0, "away_score": 0, "goals": []}])
 

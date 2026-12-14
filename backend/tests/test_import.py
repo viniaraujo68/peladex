@@ -56,6 +56,15 @@ def test_importing_a_date_that_already_has_a_day_always_conflicts(api, group):
     assert len(api.get(f"/api/groups/{group}/matchdays").json()) == 1
 
 
+def test_the_preview_reports_a_date_that_already_has_a_day_as_an_error(api, group):
+    api.import_text(group, PELADA_TEXT)
+    body = api.post(f"/api/groups/{group}/import/preview", json={"text": PELADA_TEXT}).json()
+    assert body["ok"] is False
+    assert [(i["code"], i["line"], i["severity"]) for i in body["issues"]] == [
+        ("matchday_exists", 1, "error"),
+    ]
+
+
 def test_the_same_date_twice_in_one_text_is_an_error_on_the_second_block(api, group):
     day = "2026-09-16\nBRANCO: a\nAZUL: b\nBRANCO 1x0 AZUL: a\n"
     body = api.post(f"/api/groups/{group}/import/preview", json={"text": f"{day}---\n{day}"}).json()
