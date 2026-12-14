@@ -14,13 +14,13 @@
 
 <a {href} class="gcard card flex flex-col gap-3 bg-base-100 p-5">
 	<div class="flex items-center justify-between gap-3">
-		<h3 class="font-semibold">{group.name}</h3>
-		<span class="badge badge-soft {visibility === 'public' ? 'badge-primary' : ''}">
+		<h3 class="wrap min-w-0 font-semibold">{group.name}</h3>
+		<span class="badge badge-soft shrink-0 {visibility === 'public' ? 'badge-primary' : ''}">
 			{visibility === 'public' ? t('group.chipPublic') : t('group.chipPrivate')}
 		</span>
 	</div>
 	{#if group.description}
-		<p class="text-sm text-base-content/80">{group.description}</p>
+		<p class="wrap desc text-sm text-base-content/80">{group.description}</p>
 	{/if}
 	<div class="mt-auto flex flex-wrap items-center gap-2">
 		<span class="badge badge-soft">
@@ -35,6 +35,16 @@
 </a>
 
 <style>
+	.wrap {
+		overflow-wrap: anywhere;
+	}
+	.desc {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 3;
+		line-clamp: 3;
+		overflow: hidden;
+	}
 	.gcard {
 		transition:
 			transform 0.12s ease,

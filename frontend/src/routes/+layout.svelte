@@ -160,4 +160,9 @@
 		padding-bottom: 64px;
 		overflow-x: clip;
 	}
+	@media (max-width: 560px) {
+		.page {
+			padding-top: 16px;
+		}
+	}
 </style>
