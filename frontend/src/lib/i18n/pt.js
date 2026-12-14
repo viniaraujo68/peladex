@@ -469,6 +469,9 @@ export default {
 	'account.connectedApps': 'Apps conectados',
 	'account.connectedSince': 'desde {date}',
 	'account.disconnect': 'Desconectar',
+	'account.disconnectTitle': 'Desconectar {client}?',
+	'account.disconnectBody': '{client} perde o acesso à sua conta até você autorizar de novo.',
+	'account.logoutAllTitle': 'Sair de todos os dispositivos?',
 	'account.sessions': 'Sessões',
 	'account.logoutAll': 'Sair de todos os dispositivos',
 	'account.logoutAllHint':

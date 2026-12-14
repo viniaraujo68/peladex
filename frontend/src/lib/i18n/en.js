@@ -474,6 +474,9 @@ export default {
 	'account.connectedApps': 'Connected apps',
 	'account.connectedSince': 'since {date}',
 	'account.disconnect': 'Disconnect',
+	'account.disconnectTitle': 'Disconnect {client}?',
+	'account.disconnectBody': '{client} loses access to your account until you authorize it again.',
+	'account.logoutAllTitle': 'Sign out everywhere?',
 	'account.sessions': 'Sessions',
 	'account.logoutAll': 'Sign out everywhere',
 	'account.logoutAllHint':
