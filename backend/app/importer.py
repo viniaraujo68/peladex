@@ -48,8 +48,10 @@ def _issues(issues: list[parser.ParseIssue]) -> list[schemas.ImportIssueOut]:
     ]
 
 
-def _existing_day_issues(days: list[parser.ParsedMatchday],
-                         taken: list[bool]) -> list[parser.ParseIssue]:
+def _existing_day_issues(
+    days: list[parser.ParsedMatchday],
+    taken: list[bool],
+) -> list[parser.ParseIssue]:
     return [
         parser.ParseIssue(
             day.line,
@@ -181,7 +183,9 @@ def preview(db: DBSession, group: models.Group,
     existing = _existing_day_issues(result.matchdays, taken)
     issues = sorted(result.issues + existing, key=lambda i: (i.line, i.severity))
     return schemas.ImportPreviewOut(
-        ok=result.ok and not existing, matchdays=matchdays, issues=_issues(issues),
+        ok=result.ok and not existing,
+        matchdays=matchdays,
+        issues=_issues(issues),
         new_players=result.new_players,
     )
 
@@ -256,5 +260,6 @@ def write(db: DBSession, group: models.Group,
         created_ids.append(matchday.id)
     return schemas.ImportCommitOut(
         created_matchday_ids=created_ids,
-        created_players=created_players, issues=_issues(result.issues),
+        created_players=created_players,
+        issues=_issues(result.issues),
     )

@@ -122,10 +122,15 @@ def register_reads(server: MCPServer, open_group: OpenGroup, group_doc: str) -> 
             period = reads.resolve_period(db, found, matchday_type, date_from, date_to, last_months)
             return dumps(reads.player(db, found, name, period, min_matchdays))
 
-    @server.tool(structured_output=False, annotations=READ_ONLY, description=(
-        "Pairs that do best and worst on the same team. expected is the average of the two "
-        "players' own win rates, and delta is how far the pair lands from it. assist_links "
-        "lists who sets up whom, when the group tracks assists."))
+    @server.tool(
+        structured_output=False,
+        annotations=READ_ONLY,
+        description=(
+            "Pairs that do best and worst on the same team. expected is the average of the two "
+            "players' own win rates, and delta is how far the pair lands from it. assist_links "
+            "lists who sets up whom, when the group tracks assists."
+        ),
+    )
     def pairs(
         group: GroupArg,
         matchday_type: MatchdayTypeArg = None,
@@ -174,11 +179,16 @@ def register_reads(server: MCPServer, open_group: OpenGroup, group_doc: str) -> 
             period = reads.resolve_period(db, found, matchday_type, date_from, date_to, last_months)
             return dumps(reads.combo(db, found, together, against, period))
 
-    @server.tool(structured_output=False, annotations=READ_ONLY, description=(
-        "The latest matchdays, newest first: teams with their players and day table, every "
-        "match with its score and scorers, champion and MVP. A goal reads \"name\", "
-        "\"name (assist other)\" or \"name (own goal)\". scorers_incomplete marks a day "
-        "whose recorded scorers do not add up to the scores."))
+    @server.tool(
+        structured_output=False,
+        annotations=READ_ONLY,
+        description=(
+            "The latest matchdays, newest first: teams with their players and day table, every "
+            "match with its score and scorers, champion and MVP. A goal reads \"name\", "
+            "\"name (assist other)\" or \"name (own goal)\". scorers_incomplete marks a day "
+            "whose recorded scorers do not add up to the scores."
+        ),
+    )
     def recent_matchdays(
         group: GroupArg,
         limit: _limit(20, "matchdays") = 5,

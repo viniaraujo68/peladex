@@ -187,8 +187,11 @@ class ParseResult:
         return not any(i.severity == SEVERITY_ERROR for i in self.issues)
 
 
-def parse_date_token(token: str, default_year: int | None = None,
-                     today: date | None = None) -> date | None:
+def parse_date_token(
+    token: str,
+    default_year: int | None = None,
+    today: date | None = None,
+) -> date | None:
     token = token.strip()
     iso = ISO_DATE_RE.match(token)
     if iso:
@@ -295,8 +298,13 @@ class _GoalEntry:
 
 
 class _MatchdayBuilder:
-    def __init__(self, line: int, known_players: dict[str, str], track_scorers: bool,
-                 today: date):
+    def __init__(
+        self,
+        line: int,
+        known_players: dict[str, str],
+        track_scorers: bool,
+        today: date,
+    ):
         self.day = ParsedMatchday(line=line)
         self.known = known_players
         self.track_scorers = track_scorers
@@ -373,8 +381,14 @@ class _MatchdayBuilder:
     def warn_similar(self, line: int, player: str, key: str, text: str) -> None:
         close = get_close_matches(key, list(self.known), n=1, cutoff=SIMILAR_NAME_CUTOFF)
         if close:
-            self.issue(line, SEVERITY_WARNING, "similar_player", text,
-                       player=player, existing=self.known[close[0]])
+            self.issue(
+                line,
+                SEVERITY_WARNING,
+                "similar_player",
+                text,
+                player=player,
+                existing=self.known[close[0]],
+            )
 
     def find_team(self, raw: str) -> str | None:
         key = normalize(raw)
@@ -464,9 +478,16 @@ class _MatchdayBuilder:
                                player=resolved, home=match.home_team, away=match.away_team,
                                team=self.team_of.get(key, "?"))
                     continue
-                self.issue(line, SEVERITY_ERROR, "scorer_off_match", text,
-                           player=resolved, home=match.home_team, away=match.away_team,
-                           team=self.team_of.get(key, "?"))
+                self.issue(
+                    line,
+                    SEVERITY_ERROR,
+                    "scorer_off_match",
+                    text,
+                    player=resolved,
+                    home=match.home_team,
+                    away=match.away_team,
+                    team=self.team_of.get(key, "?"),
+                )
                 continue
             scorer_team = self.team_of.get(normalize(resolved), match.home_team)
             if entry.own_goal:
@@ -511,18 +532,30 @@ class _MatchdayBuilder:
         if self.day.date is None:
             self.issue(self.day.line, SEVERITY_ERROR, "missing_date")
         elif not matchday_date_allowed(self.day.date, self.today):
-            self.issue(self.day.line, SEVERITY_ERROR, "date_out_of_range",
-                       date=self.day.date.isoformat())
+            self.issue(
+                self.day.line,
+                SEVERITY_ERROR,
+                "date_out_of_range",
+                date=self.day.date.isoformat(),
+            )
         elif self.day.date > self.today:
-            self.issue(self.day.line, SEVERITY_WARNING, "future_date",
-                       date=self.day.date.isoformat())
+            self.issue(
+                self.day.line,
+                SEVERITY_WARNING,
+                "future_date",
+                date=self.day.date.isoformat(),
+            )
         if not self.day.teams:
             self.issue(self.day.line, SEVERITY_ERROR, "no_teams")
         elif not self.day.matches:
             self.issue(self.day.line, SEVERITY_ERROR, "no_matches")
         if sum(len(match.goals) for match in self.day.matches) > MAX_MATCHDAY_GOALS:
-            self.issue(self.day.line, SEVERITY_ERROR, "too_many_matchday_goals",
-                       limit=MAX_MATCHDAY_GOALS)
+            self.issue(
+                self.day.line,
+                SEVERITY_ERROR,
+                "too_many_matchday_goals",
+                limit=MAX_MATCHDAY_GOALS,
+            )
         if len(self.day.notes) > MAX_NOTES_LENGTH:
             self.issue(self.day.line, SEVERITY_ERROR, "notes_too_long", limit=MAX_NOTES_LENGTH)
         for match in self.day.matches:
@@ -544,14 +577,22 @@ class _MatchdayBuilder:
             self.day.mvp = self.canonical_player(self.day.mvp)
             key = normalize(self.day.mvp)
             if key not in self.team_of:
-                self.issue(self.day.line, SEVERITY_ERROR, "mvp_not_playing",
-                           player=self.day.mvp)
+                self.issue(
+                    self.day.line,
+                    SEVERITY_ERROR,
+                    "mvp_not_playing",
+                    player=self.day.mvp,
+                )
         return self.day
 
 
-def parse(text: str, known_players: list[str] | None = None,
-          default_year: int | None = None, track_scorers: bool = True,
-          today: date | None = None) -> ParseResult:
+def parse(
+    text: str,
+    known_players: list[str] | None = None,
+    default_year: int | None = None,
+    track_scorers: bool = True,
+    today: date | None = None,
+) -> ParseResult:
     today = today or date.today()
     known = {normalize(name): name for name in (known_players or [])}
     result = ParseResult()
@@ -635,9 +676,13 @@ def parse(text: str, known_players: list[str] | None = None,
             if builder is None:
                 builder = _MatchdayBuilder(index, known, track_scorers, today)
             last_match = builder.add_match(
-                index, colon_score.group("home"), int(colon_score.group("hs")),
-                colon_score.group("away"), int(colon_score.group("as")),
-                colon_score.group("goals") or "", line,
+                index,
+                colon_score.group("home"),
+                int(colon_score.group("hs")),
+                colon_score.group("away"),
+                int(colon_score.group("as")),
+                colon_score.group("goals") or "",
+                line,
             )
             continue
 

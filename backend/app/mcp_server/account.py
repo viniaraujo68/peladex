@@ -281,29 +281,42 @@ def register_account_tools(server: MCPServer) -> None:
         description="A group this account owns: its name or slug, as listed by my_groups.")]
     TextArg = Annotated[str, Field(max_length=200_000, description="The day's notes.")]
 
-    @server.tool(structured_output=False, annotations=READ_ONLY, description=(
-        "The groups this account owns, with how many matchdays and players each has."))
+    @server.tool(
+        structured_output=False,
+        annotations=READ_ONLY,
+        description="The groups this account owns, with how many matchdays and players each has.",
+    )
     def my_groups() -> str:
         with DBSession(engine) as db:
             return dumps(list_owned_groups(db, current_user_id()))
 
-    @server.tool(structured_output=False, annotations=READ_ONLY, description=(
-        "Check a matchday's notes without saving anything. Returns the matchdays as they were "
-        "understood, each day's table, the players that would be created and every error or "
-        "warning with its line. Errors block saving; warnings do not. When there are no errors "
-        "it returns a preview_token, which commit_matchday requires. Call it before "
-        "commit_matchday, rewriting the user's raw notes into the format below first.\n\n"
-        + NOTES_FORMAT))
+    @server.tool(
+        structured_output=False,
+        annotations=READ_ONLY,
+        description=(
+            "Check a matchday's notes without saving anything. Returns the matchdays as they were "
+            "understood, each day's table, the players that would be created and every error or "
+            "warning with its line. Errors block saving; warnings do not. When there are no errors "
+            "it returns a preview_token, which commit_matchday requires. Call it before "
+            "commit_matchday, rewriting the user's raw notes into the format below first.\n\n"
+            + NOTES_FORMAT
+        ),
+    )
     def preview_matchday(group: GroupArg, text: TextArg) -> str:
         with DBSession(engine) as db:
             return dumps(preview_text(db, open_owned_group(db, group), text))
 
-    @server.tool(structured_output=False, annotations=WRITE, description=(
-        "Save the matchdays of a text already checked with preview_matchday. Call it only after the "
-        "user has seen the preview and confirmed, with the preview_token of that preview. It "
-        "refuses a missing, expired or mismatched preview_token, a text with errors, a date that "
-        "already has a day, and players that do not exist yet unless create_missing_players "
-        "is true."))
+    @server.tool(
+        structured_output=False,
+        annotations=WRITE,
+        description=(
+            "Save the matchdays of a text already checked with preview_matchday. Call it only "
+            "after the user has seen the preview and confirmed, with the preview_token of that "
+            "preview. It refuses a missing, expired or mismatched preview_token, a text with "
+            "errors, a date that already has a day, and players that do not exist yet unless "
+            "create_missing_players is true."
+        ),
+    )
     def commit_matchday(
         group: GroupArg,
         text: TextArg,
@@ -324,14 +337,21 @@ def register_account_tools(server: MCPServer) -> None:
                 create_missing_players,
             ))
 
-    @server.tool(structured_output=False, annotations=ToolAnnotations(
-        read_only_hint=False, destructive_hint=True, idempotent_hint=True,
-        open_world_hint=False,
-    ), description=(
-        "Set the positions a player prefers, most preferred first. It replaces the positions "
-        "the player had. Codes: goalkeeper, left_back, center_back, right_back, "
-        "left_midfielder, midfielder, right_midfielder, defensive_midfielder, left_winger, "
-        "forward, right_winger."))
+    @server.tool(
+        structured_output=False,
+        annotations=ToolAnnotations(
+            read_only_hint=False,
+            destructive_hint=True,
+            idempotent_hint=True,
+            open_world_hint=False,
+        ),
+        description=(
+            "Set the positions a player prefers, most preferred first. It replaces the positions "
+            "the player had. Codes: goalkeeper, left_back, center_back, right_back, "
+            "left_midfielder, midfielder, right_midfielder, defensive_midfielder, left_winger, "
+            "forward, right_winger."
+        ),
+    )
     def set_player_positions(
             group: GroupArg,
             name: Annotated[str, Field(description="The player's full name, as in the roster.")],
@@ -345,7 +365,10 @@ def register_account_tools(server: MCPServer) -> None:
 
 def build_app() -> Starlette:
     server = MCPServer(
-        "peladex", title="Peladex", version=SERVER_VERSION, instructions=ACCOUNT_INSTRUCTIONS,
+        "peladex",
+        title="Peladex",
+        version=SERVER_VERSION,
+        instructions=ACCOUNT_INSTRUCTIONS,
         token_verifier=oauth.Provider(),
         auth=AuthSettings(issuer_url=oauth.issuer_url(), resource_server_url=oauth.resource_url(),
                           validate_token_resource=True),
