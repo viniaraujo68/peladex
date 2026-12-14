@@ -70,15 +70,16 @@ function remove(key) {
 /** @param {string} key */
 export function createFormDraft(key) {
 	const pendingKey = `${key}.pending`;
-	let prompt = $state(read(key));
-	let pending = prompt ? read(pendingKey) : null;
+	const pending = read(pendingKey);
+	let prompt = $state(pending ?? read(key));
 	let elsewhere = $state(false);
-	if (!prompt) {
-		prompt = read(pendingKey);
-		if (prompt) {
-			write(prompt.state, key);
-			remove(pendingKey);
+	if (pending) {
+		try {
+			localStorage.setItem(key, JSON.stringify(pending));
+		} catch {
+			// storage blocked
 		}
+		remove(pendingKey);
 	}
 
 	/** @param {any} state @param {string} target */
@@ -120,12 +121,6 @@ export function createFormDraft(key) {
 			const state = prompt?.state;
 			prompt = null;
 			remove(pendingKey);
-			return state ? normalized(state, fallbackDate) : null;
-		},
-		/** @param {string} fallbackDate @returns {DraftState|null} */
-		takePending(fallbackDate) {
-			const state = pending?.state;
-			pending = null;
 			return state ? normalized(state, fallbackDate) : null;
 		},
 		/** @param {StorageEvent} event */

@@ -597,9 +597,6 @@
 		editingGoal = null;
 	}
 
-	// svelte-ignore state_referenced_locally
-	applyDraft(draft.takePending(date));
-
 	const restoreDraft = () => applyDraft(draft.take(date));
 
 	let leaveConfirmed = false;
