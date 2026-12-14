@@ -8,6 +8,7 @@
 
 	const USERNAME_MIN = 3;
 	const USERNAME_MAX = 40;
+	const USERNAME_PATTERN = new RegExp(`^[A-Za-z0-9._-]{${USERNAME_MIN},${USERNAME_MAX}}$`);
 
 	let username = $state('');
 	let password = $state('');
@@ -17,9 +18,7 @@
 	const next = $derived(safeNext(page.url.searchParams.get('next')));
 	const tooShort = $derived(password.length > 0 && password.length < 6);
 	const usernameLength = $derived(username.trim().length);
-	const badUsername = $derived(
-		usernameLength > 0 && (usernameLength < USERNAME_MIN || usernameLength > USERNAME_MAX)
-	);
+	const badUsername = $derived(usernameLength > 0 && !USERNAME_PATTERN.test(username.trim()));
 
 	$effect(() => {
 		if (auth.ready && auth.user) goto(next ?? '/');
@@ -66,7 +65,7 @@
 			/>
 			{#if badUsername}
 				<span class="text-xs text-error">
-					{t('auth.usernameLength', { min: USERNAME_MIN, max: USERNAME_MAX })}
+					{t('auth.usernameRule', { min: USERNAME_MIN, max: USERNAME_MAX })}
 				</span>
 			{/if}
 		</div>

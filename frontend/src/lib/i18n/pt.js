@@ -452,7 +452,7 @@ export default {
 	'auth.createOne': 'Criar uma',
 	'auth.hasAccount': 'Já tem conta?',
 	'auth.sessionEnded': 'Sua sessão terminou. Entre de novo.',
-	'auth.usernameLength': 'O usuário precisa ter de {min} a {max} caracteres.',
+	'auth.usernameRule': 'Use de {min} a {max} letras sem acento, números, ponto, hífen ou _.',
 
 	'oauth.title': 'Conectar {client}?',
 	'oauth.body': '{client} vai poder consultar os seus grupos, lançar peladas novas e definir as posições dos jogadores, como {name}. Não apaga nada nem altera uma pelada já lançada.',
