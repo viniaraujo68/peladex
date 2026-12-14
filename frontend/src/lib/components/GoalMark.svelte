@@ -26,10 +26,11 @@
 	<Icon
 		name="ball"
 		class="{size} gm-ball"
-		label={ownGoal ? t('day.ownGoal') : t('records.totalGoals')}
+		label={ownGoal ? t('day.ownGoal') : t('day.goal')}
 	/>
 	<span class="gm-text">
 		<span class="gm-name">{player}</span>
+		{#if ownGoal}<span class="gm-own">({t('day.ownGoal')})</span>{/if}
 		{#if showAssist && assist && !ownGoal}
 			<span class="gm-assist" title={t('day.assist')}>({assist})</span>
 		{/if}
@@ -65,6 +66,10 @@
 		font-weight: 600;
 	}
 	.gm.own .gm-name {
+		color: var(--goal-own, color-mix(in oklab, var(--color-error) 92%, var(--color-base-content)));
+	}
+	.gm-own {
+		font-size: 0.85em;
 		color: var(--goal-own, color-mix(in oklab, var(--color-error) 92%, var(--color-base-content)));
 	}
 	.gm-assist {

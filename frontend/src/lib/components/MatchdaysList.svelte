@@ -1,5 +1,7 @@
 <script>
 	import { Combobox, MultiSelect } from '@viniaraujo68/plinth/components';
+	import { page } from '$app/state';
+	import { readIdListParam, replaceParams } from '$lib/groupView.svelte.js';
 	import { t } from '$lib/i18n.svelte.js';
 	import Icon from './Icon.svelte';
 	import MatchdayCard from './MatchdayCard.svelte';
@@ -37,10 +39,15 @@
 		onDelete
 	} = $props();
 
-	let venueFilter = $state('');
-	let pickedPlayers = $state(/** @type {string[]} */ ([]));
+	const venueFilter = $derived(readIdListParam(page.url.searchParams, 'venue').slice(0, 1).join(''));
+	const pickedPlayers = $derived(readIdListParam(page.url.searchParams, 'players').map(String));
 	const selectedPlayers = $derived(new Set(pickedPlayers.map(Number)));
 	let filtersOpen = $state(false);
+
+	/** @param {string} value */
+	const setVenueFilter = (value) => replaceParams({ venue: value || null });
+	/** @param {string[]} ids */
+	const setPickedPlayers = (ids) => replaceParams({ players: ids.length ? ids.join(',') : null });
 
 	const venues = $derived.by(() => {
 		/** @type {Map<number, string>} */
@@ -104,19 +111,19 @@
 	const PAGE = 15;
 	let shown = $state(PAGE);
 
+	const filterKey = $derived(
+		[venueFilter, pickedPlayers.join(','), period.from, period.to, matchdayType].join('|')
+	);
+
 	$effect(() => {
-		venueFilter;
-		period;
-		matchdayType;
-		selectedPlayers;
+		filterKey;
 		shown = PAGE;
 	});
 
 	const paged = $derived(filtered.slice(0, shown));
 
 	function clearFilters() {
-		venueFilter = '';
-		pickedPlayers = [];
+		replaceParams({ venue: null, players: null });
 	}
 </script>
 
@@ -157,7 +164,7 @@
 							<label class="flabel" id="vf-label" for="vf">{t('day.venue')}</label>
 							<Combobox
 								id="vf"
-								bind:value={() => venueFilter, (value) => (venueFilter = value ?? '')}
+								bind:value={() => venueFilter, (value) => setVenueFilter(value ?? '')}
 								options={venueOptions}
 								aria-labelledby="vf-label"
 								placeholder={t('day.venue')}
@@ -175,7 +182,7 @@
 						<MultiSelect
 							id="player-filter"
 							options={playerOptions}
-							bind:value={pickedPlayers}
+							bind:value={() => pickedPlayers, setPickedPlayers}
 							placeholder={t('filters.playerSearch')}
 							searchPlaceholder={t('filters.playerSearch')}
 							emptyLabel={t('day.playerNoMatch')}
@@ -203,20 +210,22 @@
 				{t('day.noneWithFilters')}
 			</div>
 		{:else}
-			{#each paged as matchday, index (matchday.id)}
-				<MatchdayCard
-					{matchday}
-					{editable}
-					{showMismatch}
-					{playerHref}
-					{photoUrl}
-					{groupName}
-					{shareLink}
-					{onEdit}
-					{onDelete}
-					open={index === 0}
-				/>
-			{/each}
+			{#key filterKey}
+				{#each paged as matchday, index (matchday.id)}
+					<MatchdayCard
+						{matchday}
+						{editable}
+						{showMismatch}
+						{playerHref}
+						{photoUrl}
+						{groupName}
+						{shareLink}
+						{onEdit}
+						{onDelete}
+						open={index === 0}
+					/>
+				{/each}
+			{/key}
 			{#if filtered.length > shown}
 				<button class="btn btn-block" onclick={() => (shown += PAGE)}>
 					{t('filters.showMore', { count: filtered.length - shown })}
@@ -231,8 +240,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: 14px;
-		max-width: var(--form-width);
-		margin-inline: auto;
 	}
 	.fsummary {
 		display: flex;

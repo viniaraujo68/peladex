@@ -26,8 +26,8 @@
 					<th class="num">{t('standings.draws')}</th>
 					<th class="num">{t('standings.losses')}</th>
 					{#if !compact}
-						<th class="num">{t('standings.goalsFor')}</th>
-						<th class="num">{t('standings.goalsAgainst')}</th>
+						<th class="num wide">{t('standings.goalsFor')}</th>
+						<th class="num wide">{t('standings.goalsAgainst')}</th>
 					{/if}
 					<th class="num">{t('standings.goalDiff')}</th>
 					<th class="num rate" title={t('standings.winRateHint')}>{t('standings.winRate')}</th>
@@ -51,8 +51,8 @@
 						<td class="num">{row.draws}</td>
 						<td class="num">{row.losses}</td>
 						{#if !compact}
-							<td class="num">{row.goals_for}</td>
-							<td class="num">{row.goals_against}</td>
+							<td class="num wide">{row.goals_for}</td>
+							<td class="num wide">{row.goals_against}</td>
 						{/if}
 						<td class="num">{row.goal_diff > 0 ? `+${row.goal_diff}` : row.goal_diff}</td>
 						<td class="num rate">{formatRate(row.win_rate)}</td>
@@ -67,6 +67,19 @@
 	.scroll {
 		overflow-x: auto;
 		-webkit-overflow-scrolling: touch;
+		background:
+			linear-gradient(to left, var(--color-base-100) 30%, transparent) right / 1.5rem 100%
+				no-repeat local,
+			linear-gradient(
+					to left,
+					color-mix(in oklch, var(--color-base-content) 18%, transparent),
+					transparent
+				)
+				right / 0.75rem 100% no-repeat scroll;
+	}
+	.table {
+		overflow: clip;
+		background: transparent;
 	}
 	.table :global(th),
 	.table :global(td) {
@@ -83,6 +96,27 @@
 	.team-col {
 		text-align: left;
 		min-width: 7rem;
+		position: sticky;
+		left: 0;
+		z-index: 1;
+	}
+	td.team-col {
+		background: var(--color-base-100);
+	}
+	tr.champion td.team-col {
+		background: color-mix(in oklch, var(--color-primary) 9%, var(--color-base-100));
+	}
+	@media (max-width: 640px) {
+		.wide {
+			display: none;
+		}
+		.table :global(th),
+		.table :global(td) {
+			padding-inline: 0.375rem;
+		}
+		.team-col {
+			min-width: 0;
+		}
 	}
 	.team-name {
 		display: inline-flex;

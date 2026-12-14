@@ -1,5 +1,5 @@
 <script>
-	import { SegmentedControl } from '@viniaraujo68/plinth/components';
+	import { Modal, SegmentedControl } from '@viniaraujo68/plinth/components';
 	import { toast } from '@viniaraujo68/plinth/toast';
 	import { formatMatchdayDate } from '$lib/format.svelte.js';
 	import { matchdayMessage } from '$lib/share.js';
@@ -97,6 +97,9 @@
 			assists: tracking.trackAssists ? assistCounts.get(member.player_id) : 0
 		}));
 
+	let copyModal = $state(/** @type {Modal|undefined} */ (undefined));
+	let manualText = $state('');
+
 	async function copyAsText() {
 		const text = matchdayMessage(matchday, {
 			groupName,
@@ -108,8 +111,15 @@
 			await navigator.clipboard.writeText(text);
 			toast.success(t('share.copied'));
 		} catch {
-			toast.error(t('toast.copyFailed'));
+			manualText = text;
+			copyModal?.show();
 		}
+	}
+
+	/** @param {HTMLTextAreaElement} node */
+	function selectAll(node) {
+		node.focus();
+		node.select();
 	}
 
 	/**
@@ -134,9 +144,9 @@
 			<h3 class="date">{formatMatchdayDate(matchday.date)}</h3>
 			<div class="chips">
 				{#if matchday.venue_name}
-					<span class="badge badge-soft badge-sm">
-						<Icon name="venue" />
-						{matchday.venue_name}
+					<span class="badge badge-soft badge-sm venue" title={matchday.venue_name}>
+						<Icon name="venue" class="size-[1em] shrink-0" />
+						<span class="venue-name">{matchday.venue_name}</span>
 					</span>
 				{/if}
 				{#if matchday.single_match}
@@ -194,7 +204,7 @@
 		<div class="hl">
 			<span class="hl-label">{t('day.champion')}</span>
 			{#if champion}
-				<span class="hl-value"><Icon name="trophy" class="size-4" />{teamName(champion.name)}</span>
+				<span class="hl-value"><Icon name="trophy" class="size-4 shrink-0" />{teamName(champion.name)}</span>
 			{:else}
 				<span class="hl-value muted">{t('day.noChampion')}</span>
 			{/if}
@@ -204,7 +214,7 @@
 			<span class="hl-label">{t('day.topScorer')}</span>
 			{#if topScorers.length}
 				<span class="hl-value">
-					<Icon name="ball" class="size-4" />
+					<Icon name="ball" class="size-4 shrink-0" />
 					<span>
 						{topScorers.map((s) => s.name).join(', ')}
 						<span class="muted nowrap">({topScorer?.goals})</span>
@@ -219,7 +229,7 @@
 			<div class="hl">
 				<span class="hl-label">{t('day.topAssister')}</span>
 				<span class="hl-value">
-					<Icon name="players" class="size-4" />
+					<Icon name="players" class="size-4 shrink-0" />
 					<span>
 						{topAssisters.map((s) => s.name).join(', ')}
 						<span class="muted nowrap">({topAssister?.assists})</span>
@@ -230,7 +240,7 @@
 		<div class="hl">
 			<span class="hl-label">{t('day.mvp')}</span>
 			{#if matchday.mvp_name}
-				<span class="hl-value"><Icon name="star" class="size-4" />{matchday.mvp_name}</span>
+				<span class="hl-value"><Icon name="star" class="size-4 shrink-0" />{matchday.mvp_name}</span>
 			{:else}
 				<span class="hl-value muted">{t('day.noMvp')}</span>
 			{/if}
@@ -315,6 +325,16 @@
 	{/if}
 </article>
 
+<Modal bind:this={copyModal} title={t('share.copy')} closeLabel={t('common.close')} class="max-w-lg">
+	<textarea
+		class="textarea h-72 w-full font-mono text-xs"
+		readonly
+		aria-label={t('share.copy')}
+		value={manualText}
+		{@attach selectAll}
+	></textarea>
+</Modal>
+
 <style>
 	.head {
 		display: flex;
@@ -336,6 +356,17 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 6px;
+		min-width: 0;
+	}
+	.venue {
+		max-width: 100%;
+		min-width: 0;
+	}
+	.venue-name {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.actions {
 		display: flex;
