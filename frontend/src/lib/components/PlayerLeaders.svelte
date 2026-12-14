@@ -215,6 +215,7 @@
 						{@const group = board.group}
 						<SegmentedControl
 							size="sm"
+							class="touch"
 							options={variantOptions(group)}
 							value={variants[group.id]}
 							label={t(`metric.${group.id}`)}

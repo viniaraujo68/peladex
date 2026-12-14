@@ -281,6 +281,7 @@
 							value={String(shownLineup)}
 							label={t('day.lineups')}
 							size="sm"
+							class="touch"
 							onchange={(id) => (lineupTeam = Number(id))}
 						/>
 					</div>

@@ -64,6 +64,14 @@
 	color: var(--ink-primary);
 }
 
+@media (max-width: 640px) {
+	.plinth-segmented.touch[data-size='sm'] > .plinth-segmented-options > .plinth-segment {
+		min-height: 2rem;
+		padding: 0.25rem 0.6875rem;
+		font-size: 0.78rem;
+	}
+}
+
 @layer base {
 	body {
 		display: flex;

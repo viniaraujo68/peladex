@@ -8,7 +8,7 @@
 	import { periodQuery } from '$lib/period.js';
 	import { clampMinMatchdays } from './MinMatchdaysField.svelte';
 	import PairLeaderboard from './PairLeaderboard.svelte';
-	import PlayerCompare from './PlayerCompare.svelte';
+	import PlayerCompare, { MAX_SIDE } from './PlayerCompare.svelte';
 	import RivalryBoard from './RivalryBoard.svelte';
 
 	/**
@@ -30,8 +30,26 @@
 	let pairs = $state(/** @type {import('$lib/types.js').PairLeaderboard|null} */ (null));
 	let rivalries = $state(/** @type {import('$lib/types.js').RivalryBoard|null} */ (null));
 
-	const a = $derived(readIdListParam(page.url.searchParams, 'a'));
-	const b = $derived(readIdListParam(page.url.searchParams, 'b'));
+	const known = $derived(
+		new Set([...players.map((p) => p.id), ...ranking.map((r) => r.player_id)])
+	);
+	const a = $derived(
+		readIdListParam(page.url.searchParams, 'a')
+			.filter((id) => known.has(id))
+			.slice(0, MAX_SIDE)
+	);
+	const b = $derived(
+		readIdListParam(page.url.searchParams, 'b')
+			.filter((id) => known.has(id) && !a.includes(id))
+			.slice(0, MAX_SIDE)
+	);
+
+	$effect(() => {
+		if (known.size === 0) return;
+		const clean = sidesParams({ a, b });
+		const params = page.url.searchParams;
+		if (clean.a !== params.get('a') || clean.b !== params.get('b')) replaceParams(clean);
+	});
 	const minMatchdays = $derived(
 		clampMinMatchdays(page.url.searchParams.get('min_matchdays'), DEFAULT_MIN_MATCHDAYS)
 	);
