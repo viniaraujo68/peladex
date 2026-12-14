@@ -660,6 +660,7 @@
 			formError = problems[0] ?? t('day.needMatch');
 			return;
 		}
+		draft.save(stateJson);
 		submitting = true;
 		const position = new Map(savedTeams.map((teamIndex, index) => [teamIndex, index]));
 		const payload = {
