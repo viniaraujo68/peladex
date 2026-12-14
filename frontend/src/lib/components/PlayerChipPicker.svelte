@@ -95,13 +95,6 @@
 		enterkeyhint="done"
 	/>
 </label>
-{#if target}
-	<p class="tiphint">
-		{t(isOn(target.id) ? 'picker.enterUnmarks' : 'picker.enterMarks', { name: target.name })}
-	</p>
-{:else if enterCreates}
-	<p class="tiphint">{t('day.enterCreates')}</p>
-{/if}
 {#if players.length === 0 && !foldedQuery && emptyLabel}
 	<p class="hint">{emptyLabel}</p>
 {:else if shown.length}
@@ -184,10 +177,6 @@
 		font-size: 0.64rem;
 		text-transform: uppercase;
 		letter-spacing: 0.04em;
-		color: var(--ink-muted);
-	}
-	.tiphint {
-		font-size: 0.7rem;
 		color: var(--ink-muted);
 	}
 </style>

@@ -208,24 +208,6 @@
 			? upcoming.stayers.flatMap((home) => upcoming.challengers.map((away) => ({ home, away })))
 			: []
 	);
-	const upcomingQuestion = $derived.by(() => {
-		if (!upcoming || upcomingPairs.length < 2) return null;
-		const stayerUnknown = upcoming.stayers.length > 1;
-		const challengerUnknown = upcoming.challengers.length > 1;
-		if (stayerUnknown && challengerUnknown) {
-			return { title: t('day.whoNextBoth'), hint: t('day.whoNextBothHint') };
-		}
-		if (stayerUnknown) {
-			return {
-				title: t('day.whoStayed', { name: teamLabel(upcoming.challengers[0]) }),
-				hint: t('day.whoStayedHint')
-			};
-		}
-		return {
-			title: t('day.whoEnters', { name: teamLabel(upcoming.stayers[0]) }),
-			hint: t('day.whoEntersHint')
-		};
-	});
 
 	/** @type {import('@viniaraujo68/plinth/components').SelectOption[]} */
 	const venueOptions = $derived(venues.map((v) => ({ value: String(v.id), label: v.name })));
@@ -826,10 +808,7 @@
 		</div>
 
 		<div class="block">
-			<label class="blabel" for="notes">
-				{t('day.notes')}
-				<span class="font-normal text-base-content/65">{t('common.optional')}</span>
-			</label>
+			<label class="blabel" for="notes">{t('day.notes')}</label>
 			<textarea
 				id="notes"
 				class="textarea w-full"
@@ -1110,9 +1089,6 @@
 								{/each}
 							</div>
 						{/if}
-						{#if match.goals.length}
-							<p class="tiphint">{t('day.tapToEdit')}</p>
-						{/if}
 
 						{#if editingGoal?.match === index && match.goals[editingGoal.goal]}
 							{@const goalIndex = editingGoal.goal}
@@ -1193,9 +1169,8 @@
 
 		{#if upcomingPairs.length}
 			<div class="nextmatch">
-				{#if upcomingQuestion}
-					<p class="nextq">{upcomingQuestion.title}</p>
-					<p class="tiphint">{upcomingQuestion.hint}</p>
+				{#if upcomingPairs.length > 1}
+					<p class="nextq">{t('day.nextMatchChoice')}</p>
 					<div class="nextchoices">
 						{#each upcomingPairs as pair (`${pair.home}-${pair.away}`)}
 							<button
@@ -1218,9 +1193,6 @@
 						<span>{matches.length ? t('day.nextMatch') : t('day.firstMatch')}</span>
 						{@render pairLabel(pair.home, pair.away)}
 					</button>
-					{#if matches.length}
-						<p class="tiphint">{t('day.rotationHint')}</p>
-					{/if}
 				{/if}
 			</div>
 		{/if}
@@ -1667,10 +1639,6 @@
 	.goaltag.open {
 		outline: 2px solid var(--color-primary);
 		outline-offset: 1px;
-	}
-	.tiphint {
-		font-size: 0.7rem;
-		color: var(--ink-muted);
 	}
 	.goaledit {
 		display: flex;
