@@ -194,7 +194,7 @@
 					aria-label={t('common.delete')}
 					onclick={() => onDelete?.(matchday)}
 				>
-					<Icon name="close" class="size-4" />
+					<Icon name="trash" class="size-4" />
 				</button>
 			{/if}
 		</div>
