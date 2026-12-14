@@ -5,7 +5,7 @@
 	import { toast } from '@viniaraujo68/plinth/toast';
 	import { get, post, put, errorMessage } from '$lib/http.js';
 	import { auth } from '$lib/stores/auth.svelte.js';
-	import { loginUrl } from '@viniaraujo68/plinth/routing';
+	import { withNext } from '@viniaraujo68/plinth/routing';
 	import { t } from '$lib/i18n.svelte.js';
 	import MatchdayForm from '$lib/components/MatchdayForm.svelte';
 
@@ -24,7 +24,7 @@
 	let error = $state('');
 
 	$effect(() => {
-		if (auth.ready && !auth.user) goto(loginUrl(page.url));
+		if (auth.ready && !auth.user) goto(withNext('/login', page.url.pathname + page.url.search));
 	});
 
 	$effect(() => {
