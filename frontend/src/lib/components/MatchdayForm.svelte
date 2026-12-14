@@ -806,17 +806,6 @@
 				{/if}
 			</div>
 		</div>
-
-		<div class="block">
-			<label class="blabel" for="notes">{t('day.notes')}</label>
-			<textarea
-				id="notes"
-				class="textarea w-full"
-				rows="2"
-				maxlength={MAX_NOTES_LENGTH}
-				bind:value={notes}
-			></textarea>
-		</div>
 	</section>
 
 	<section class="card flex flex-col gap-4 bg-base-100 p-5">
@@ -1213,6 +1202,16 @@
 			/>
 		</div>
 
+		<div class="block">
+			<label class="blabel" for="notes">{t('day.notes')}</label>
+			<textarea
+				id="notes"
+				class="textarea w-full"
+				rows="2"
+				maxlength={MAX_NOTES_LENGTH}
+				bind:value={notes}
+			></textarea>
+		</div>
 	</section>
 
 	<div class="savebar">
