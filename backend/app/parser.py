@@ -25,6 +25,7 @@ MAX_MATCHDAY_MATCHES = 60
 MAX_MATCHDAY_GOALS = 300
 MIN_MATCHDAY_DATE = date(2000, 1, 1)
 MAX_DAYS_AHEAD = timedelta(days=365)
+YEARLESS_SLACK = timedelta(days=1)
 MAX_NOTES_LENGTH = 2000
 MAX_ISSUES = 200
 MAX_ISSUE_TEXT_LENGTH = 200
@@ -220,7 +221,9 @@ def _yearless_date(day: int, month: int, default_year: int | None, today: date) 
         if default_year is not None:
             return date(default_year, month, day)
         this_year = date(today.year, month, day)
-        return this_year if this_year <= today else date(today.year - 1, month, day)
+        if this_year <= today + YEARLESS_SLACK:
+            return this_year
+        return date(today.year - 1, month, day)
     except ValueError:
         return None
 
