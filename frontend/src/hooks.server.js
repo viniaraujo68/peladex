@@ -7,18 +7,22 @@ import {
 	THEME_COOKIE
 } from '@viniaraujo68/plinth/theme';
 
+const SESSION_COOKIE = 'peladex_session';
+
 /** @type {import('@sveltejs/kit').Handle} */
 export async function handle({ event, resolve }) {
 	const preference = parseThemePreference(event.cookies.get(THEME_COOKIE));
-	const attribute =
+	const theme =
 		preference === 'light'
 			? `data-theme="${LIGHT_THEME}"`
 			: preference === 'dark'
 				? `data-theme="${DARK_THEME}"`
 				: '';
+	const session = event.cookies.get(SESSION_COOKIE) ? 'data-session' : '';
+	const attributes = [theme, session].filter(Boolean).join(' ');
 
 	const response = await resolve(event, {
-		transformPageChunk: ({ html }) => html.replace('%peladex.theme%', attribute)
+		transformPageChunk: ({ html }) => html.replace('%peladex.theme%', attributes)
 	});
 	if (event.url.pathname.startsWith('/oauth/')) {
 		response.headers.set('Content-Security-Policy', "frame-ancestors 'none'");

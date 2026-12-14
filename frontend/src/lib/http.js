@@ -66,15 +66,43 @@ const client = createHttpClient({
 	}
 });
 
+let onSessionLost = () => false;
+
+/**
+ * @param {() => boolean} handler true when it took over; the failed request then never settles,
+ *   since the page is leaving for the login.
+ */
+export function setSessionLostHandler(handler) {
+	onSessionLost = handler;
+}
+
+/** @param {unknown} e */
+const sessionLost = (e) =>
+	e instanceof ApiError && e.status === 401 && (!e.code || e.code === 'not_authenticated');
+
+/**
+ * @template T
+ * @param {() => Promise<T>} send
+ * @returns {Promise<T>}
+ */
+async function request(send) {
+	try {
+		return await send();
+	} catch (e) {
+		if (sessionLost(e) && onSessionLost()) return new Promise(() => {});
+		throw e;
+	}
+}
+
 /** @param {string} p @returns {Promise<any>} */
-export const get = (p) => client.get(p);
+export const get = (p) => request(() => client.get(p));
 /** @param {string} p @param {any} [data] @returns {Promise<any>} */
-export const post = (p, data) => client.post(p, data);
+export const post = (p, data) => request(() => client.post(p, data));
 /** @param {string} p @param {any} [data] @returns {Promise<any>} */
-export const put = (p, data) => client.put(p, data);
+export const put = (p, data) => request(() => client.put(p, data));
 /** @param {string} p @param {any} [data] @returns {Promise<any>} */
-export const patch = (p, data) => client.patch(p, data);
+export const patch = (p, data) => request(() => client.patch(p, data));
 /** @param {string} p @returns {Promise<any>} */
-export const del = (p) => client.del(p);
+export const del = (p) => request(() => client.del(p));
 
 export { ApiError, errorMessage, errorStatus };

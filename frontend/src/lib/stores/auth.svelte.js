@@ -2,12 +2,16 @@ import { get, post } from '$lib/http.js';
 
 export const auth = $state({
 	user: /** @type {{id:number, username:string}|null} */ (null),
-	ready: false
+	ready: false,
+	sessionEnded: false
 });
+
+const SESSION_HINT = 'data-session';
 
 export async function loadUser() {
 	try {
-		auth.user = await get('/auth/me');
+		const signedIn = document.documentElement.hasAttribute(SESSION_HINT);
+		auth.user = signedIn ? await get('/auth/me') : null;
 	} catch {
 		auth.user = null;
 	} finally {
@@ -18,11 +22,13 @@ export async function loadUser() {
 /** @param {string} username @param {string} password */
 export async function login(username, password) {
 	auth.user = await post('/auth/login', { username, password });
+	auth.sessionEnded = false;
 }
 
 /** @param {string} username @param {string} password */
 export async function register(username, password) {
 	auth.user = await post('/auth/register', { username, password });
+	auth.sessionEnded = false;
 }
 
 export async function logout() {
@@ -41,4 +47,11 @@ export async function changePassword(currentPassword, newPassword) {
 export async function logoutEverywhere() {
 	await post('/auth/logout-all');
 	auth.user = null;
+}
+
+export function endSession() {
+	if (!auth.user) return false;
+	auth.user = null;
+	auth.sessionEnded = true;
+	return true;
 }
