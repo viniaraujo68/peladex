@@ -2,6 +2,7 @@ import math
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import date
+from fractions import Fraction
 from itertools import accumulate
 from typing import NamedTuple
 
@@ -25,8 +26,7 @@ from .standings import (
 )
 
 RECENT_MATCHDAYS = 5
-QUALIFYING_SHARE = 0.4
-QUALIFYING_MAX_MATCHDAYS = 3
+QUALIFYING_SHARE = Fraction(2, 5)
 
 
 @dataclass(slots=True)
@@ -311,7 +311,7 @@ def _recent_rate(entries: list[_DayEntry], group: models.Group) -> float | None:
 
 
 def min_qualifying_matchdays(total_matchdays: int) -> int:
-    return min(QUALIFYING_MAX_MATCHDAYS, math.ceil(total_matchdays * QUALIFYING_SHARE))
+    return math.ceil(total_matchdays * QUALIFYING_SHARE)
 
 
 def _ratio(value: int, total: int) -> float:

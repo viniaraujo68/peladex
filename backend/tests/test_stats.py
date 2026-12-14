@@ -145,9 +145,9 @@ def test_a_group_with_no_matchdays_reports_empty_stats(api, group):
 
 @pytest.mark.parametrize(
     ("total", "expected"),
-    [(0, 0), (1, 1), (2, 1), (3, 2), (5, 2), (8, 3), (40, 3)],
+    [(0, 0), (1, 1), (2, 1), (3, 2), (5, 2), (8, 4), (9, 4), (15, 6), (40, 16)],
 )
-def test_the_qualifying_minimum_is_forty_percent_of_the_days_capped_at_three(total, expected):
+def test_the_qualifying_minimum_is_forty_percent_of_the_days(total, expected):
     assert min_qualifying_matchdays(total) == expected
 
 
