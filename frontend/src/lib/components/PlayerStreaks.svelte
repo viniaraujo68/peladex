@@ -60,7 +60,10 @@
 	 */
 	function streak(value, eligible = () => true) {
 		const all = ordered(value, eligible);
-		return { rows: all.slice(0, PREVIEW_COUNT), all: () => all };
+		const rows = all.slice(0, PREVIEW_COUNT);
+		const last = rows.at(-1);
+		const tiedOut = last ? all.slice(PREVIEW_COUNT).filter((e) => e.rank === last.rank).length : 0;
+		return { rows, tiedOut, all: () => all };
 	}
 
 	/**
@@ -176,6 +179,7 @@
 				<ol class="list">
 					{#each board.rows as entry (entry.row.player_id)}
 						<li class="srow">
+							<span class="srank">{entry.rank}</span>
 							<a class="sname link-hover" href={playerHref(entry.row.player_id)}>
 								{entry.row.name}
 							</a>
@@ -183,6 +187,9 @@
 						</li>
 					{/each}
 				</ol>
+				{#if board.tiedOut > 0}
+					<p class="tied">{t('leaders.tiedOut', { count: board.tiedOut })}</p>
+				{/if}
 			</LeaderBoardCard>
 		{/each}
 	</BoardDeck>
@@ -197,6 +204,10 @@
 	.list {
 		display: flex;
 		flex-direction: column;
+	}
+	.tied {
+		font-size: 0.74rem;
+		color: var(--ink-muted);
 	}
 	.srank {
 		min-width: 1.8em;
