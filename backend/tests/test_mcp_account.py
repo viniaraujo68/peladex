@@ -118,6 +118,27 @@ def test_revoking_access_kills_the_token(running_app, api, oauth_flow, revoke):
     assert client.request("tools/list").status_code == 401
 
 
+def test_a_public_client_revokes_its_own_token_and_no_one_elses(running_app, api, other_api):
+    owner, stranger = OAuthFlow(running_app), OAuthFlow(running_app)
+    stranger.tokens(other_api)
+    tokens = owner.tokens(api)
+    client = mcp_as(running_app, tokens["access_token"])
+
+    foreign = running_app.post("/mcp/revoke", data={
+        "token": tokens["access_token"],
+        "client_id": stranger.client_id,
+    })
+    assert foreign.status_code == 200
+    assert client.request("tools/list").status_code == 200
+
+    own = running_app.post("/mcp/revoke", data={
+        "token": tokens["refresh_token"],
+        "client_id": owner.client_id,
+    })
+    assert own.status_code == 200
+    assert client.request("tools/list").status_code == 401
+
+
 def test_nobody_revokes_someone_elses_grant(running_app, api, other_api, oauth_flow):
     client = mcp_as(running_app, oauth_flow.tokens(api)["access_token"])
     grant_id = api.get("/api/oauth/grants").json()[0]["id"]

@@ -8,9 +8,8 @@ from fastapi import status
 from mcp.server.auth.handlers.authorize import AuthorizationHandler
 from mcp.server.auth.handlers.metadata import MetadataHandler
 from mcp.server.auth.handlers.register import RegistrationHandler
-from mcp.server.auth.handlers.revoke import RevocationHandler
 from mcp.server.auth.handlers.token import TokenHandler
-from mcp.server.auth.middleware.client_auth import ClientAuthenticator
+from mcp.server.auth.middleware.client_auth import AuthenticationError, ClientAuthenticator
 from mcp.server.auth.provider import (
     AccessToken,
     AuthorizationCode,
@@ -33,7 +32,7 @@ from sqlmodel import Session as DBSession
 from sqlmodel import select
 from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
-from starlette.responses import Response
+from starlette.responses import JSONResponse, Response
 from starlette.routing import Route, request_response
 
 from . import models, ratelimit, schemas
@@ -294,6 +293,13 @@ def revoke_token(db: DBSession, token: AccessToken | RefreshToken) -> None:
         _delete_grants(db, models.OAuthGrant.id == row.grant_id)
 
 
+def revoke_client_token(db: DBSession, client_id: str, token: str) -> None:
+    row = db.get(models.OAuthToken, hash_token(token))
+    grant = db.get(models.OAuthGrant, row.grant_id) if row else None
+    if grant and grant.client_id == client_id:
+        _delete_grants(db, models.OAuthGrant.id == grant.id)
+
+
 def list_grants(db: DBSession, user_id: int) -> list[schemas.OAuthGrantOut]:
     grants = db.exec(
         select(models.OAuthGrant)
@@ -401,6 +407,27 @@ def _client_route(path: str, handler: Callable[[Request], Awaitable[Response]]) 
     return Route(path, endpoint=cors, methods=methods)
 
 
+def _revocation_handler(authenticator: ClientAuthenticator) -> Callable[[Request], Awaitable[Response]]:
+    async def handle(request: Request) -> Response:
+        try:
+            client = await authenticator.authenticate_request(request)
+        except AuthenticationError as error:
+            return JSONResponse(
+                {"error": "unauthorized_client", "error_description": error.message},
+                status_code=401,
+            )
+        token = (await request.form()).get("token")
+        if not isinstance(token, str) or not token:
+            return JSONResponse(
+                {"error": "invalid_request", "error_description": "token is required"},
+                status_code=400,
+            )
+        await _in_thread(revoke_client_token, client.client_id, token)
+        return Response(status_code=200, headers={"Cache-Control": "no-store", "Pragma": "no-cache"})
+
+    return handle
+
+
 def routes() -> list[Route]:
     provider = Provider()
     authenticator = ClientAuthenticator(provider)
@@ -412,5 +439,5 @@ def routes() -> list[Route]:
               endpoint=AuthorizationHandler(provider).handle),
         _client_route(TOKEN_PATH, TokenHandler(provider, authenticator).handle),
         _client_route(REGISTER_PATH, registration.handle),
-        _client_route(REVOKE_PATH, RevocationHandler(provider, authenticator).handle),
+        _client_route(REVOKE_PATH, _revocation_handler(authenticator)),
     ]
