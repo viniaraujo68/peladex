@@ -96,11 +96,14 @@
 
 	const matchesMetric = $derived(metricById(unit === 'day' ? 'matches_per_matchday' : 'matches'));
 
+	/** @param {MetricId} id @returns {import('$lib/metrics.js').Metric} */
+	const tableMetric = (id) => ({ ...metricById(id), fixedUnit: undefined });
+
 	/** @param {string} key */
 	function asMetric(key) {
 		if (key === 'matches') return matchesMetric;
 		return METRIC_COLUMNS.includes(/** @type {MetricId} */ (key))
-			? metricById(/** @type {MetricId} */ (key))
+			? tableMetric(/** @type {MetricId} */ (key))
 			: null;
 	}
 
@@ -143,12 +146,11 @@
 	/** @param {MetricId} id */
 	function perUnitLabel(id) {
 		const base = t(`ranking.${id}`);
-		const shownUnit = metricById(id).fixedUnit ?? unit;
-		return shownUnit === 'total' ? base : `${base}/${t(`unit.short.${shownUnit}`)}`;
+		return unit === 'total' ? base : `${base}/${t(`unit.short.${unit}`)}`;
 	}
 
 	/** @param {MetricId} id @returns {(r: Row) => number|null} */
-	const byMetric = (id) => (r) => rankValue(r, metricById(id), unit);
+	const byMetric = (id) => (r) => rankValue(r, tableMetric(id), unit);
 
 	/**
 	 * `value` as its cell prints it: scaled (a rate is shown in percent) and rounded to the digits
@@ -203,7 +205,7 @@
 
 	/** @param {MetricId} id */
 	function metricFilter(id) {
-		const metric = metricById(id);
+		const metric = tableMetric(id);
 		const kind = metric.kind === 'rate' ? 'rate' : isAverage(metric, unit) ? 'average' : 'count';
 		return numberFilter((r) => metricValue(r, metric, unit), kind);
 	}
