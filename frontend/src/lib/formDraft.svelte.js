@@ -59,16 +59,34 @@ function normalized(state, fallbackDate) {
 }
 
 /** @param {string} key */
-export function createFormDraft(key) {
-	let prompt = $state(read(key));
-	let elsewhere = $state(false);
+function remove(key) {
+	try {
+		localStorage.removeItem(key);
+	} catch {
+		// storage blocked
+	}
+}
 
-	/** @param {string} json */
-	function write(json) {
+/** @param {string} key */
+export function createFormDraft(key) {
+	const pendingKey = `${key}.pending`;
+	let prompt = $state(read(key));
+	let pending = prompt ? read(pendingKey) : null;
+	let elsewhere = $state(false);
+	if (!prompt) {
+		prompt = read(pendingKey);
+		if (prompt) {
+			write(prompt.state, key);
+			remove(pendingKey);
+		}
+	}
+
+	/** @param {any} state @param {string} target */
+	function write(state, target) {
 		try {
 			localStorage.setItem(
-				key,
-				JSON.stringify({ savedAt: new Date().toISOString(), state: JSON.parse(json) })
+				target,
+				JSON.stringify({ savedAt: new Date().toISOString(), state })
 			);
 		} catch {
 			// storage blocked
@@ -77,11 +95,8 @@ export function createFormDraft(key) {
 
 	function clear() {
 		if (elsewhere) return;
-		try {
-			localStorage.removeItem(key);
-		} catch {
-			// storage blocked
-		}
+		remove(key);
+		remove(pendingKey);
 	}
 
 	return {
@@ -93,7 +108,7 @@ export function createFormDraft(key) {
 		},
 		/** @param {string} json */
 		save(json) {
-			if (!elsewhere) write(json);
+			if (!elsewhere) write(JSON.parse(json), prompt ? pendingKey : key);
 		},
 		clear,
 		discard() {
@@ -104,17 +119,24 @@ export function createFormDraft(key) {
 		take(fallbackDate) {
 			const state = prompt?.state;
 			prompt = null;
+			remove(pendingKey);
+			return state ? normalized(state, fallbackDate) : null;
+		},
+		/** @param {string} fallbackDate @returns {DraftState|null} */
+		takePending(fallbackDate) {
+			const state = pending?.state;
+			pending = null;
 			return state ? normalized(state, fallbackDate) : null;
 		},
 		/** @param {StorageEvent} event */
 		watch(event) {
-			if (event.key !== key && event.key !== null) return;
+			if (event.key !== key && event.key !== pendingKey && event.key !== null) return;
 			elsewhere = event.key !== null && event.newValue !== null;
 		},
 		/** @param {string} json */
 		claim(json) {
 			elsewhere = false;
-			write(json);
+			write(JSON.parse(json), prompt ? pendingKey : key);
 		}
 	};
 }

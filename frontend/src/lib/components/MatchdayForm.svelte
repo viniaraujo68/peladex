@@ -572,8 +572,8 @@
 	});
 	const dirty = $derived(stateJson !== pristineJson);
 
-	function restoreDraft() {
-		const s = draft.take(date);
+	/** @param {import('$lib/formDraft.svelte.js').DraftState|null} s */
+	function applyDraft(s) {
 		if (!s) return;
 		date = s.date;
 		showDateInput = date !== today && date !== yesterday;
@@ -596,6 +596,11 @@
 		openMatches = matches.length ? [matches.length - 1] : [];
 		editingGoal = null;
 	}
+
+	// svelte-ignore state_referenced_locally
+	applyDraft(draft.takePending(date));
+
+	const restoreDraft = () => applyDraft(draft.take(date));
 
 	let leaveConfirmed = false;
 
