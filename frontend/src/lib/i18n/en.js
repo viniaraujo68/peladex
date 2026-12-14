@@ -511,6 +511,7 @@ export default {
 	'apiError.import_invalid': 'The text has errors that must be fixed before importing.',
 	'apiError.unknown_players': 'The text has players that do not exist in this group yet.',
 	'apiError.matchday_exists': 'A matchday is already recorded on that date.',
+	'apiError.username_invalid': 'The username needs 3 to 40 characters: letters without accents, digits, dots, hyphens or underscores.',
 	'apiError.payload_too_large': 'The request is over the 1 MB limit.',
 	'apiError.validation_error': 'Some field is invalid. Check the values and try again.',
 	'apiError.not_authenticated': 'Your session has ended. Sign in again to continue.',

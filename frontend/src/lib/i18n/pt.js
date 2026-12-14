@@ -506,6 +506,7 @@ export default {
 	'apiError.import_invalid': 'O texto tem erros que precisam ser corrigidos antes de importar.',
 	'apiError.unknown_players': 'O texto tem jogadores que ainda não existem neste grupo.',
 	'apiError.matchday_exists': 'Já tem pelada nesse dia.',
+	'apiError.username_invalid': 'O usuário precisa ter de 3 a 40 caracteres, só letras sem acento, números, ponto, hífen ou sublinhado.',
 	'apiError.payload_too_large': 'O envio passa do limite de 1 MB.',
 	'apiError.validation_error': 'Algum campo está inválido. Confira os valores e tente de novo.',
 	'apiError.not_authenticated': 'Sua sessão terminou. Entre de novo para continuar.',

@@ -1,6 +1,8 @@
+import re
+
 from fastapi import APIRouter, Depends, Request, Response, status
 from sqlmodel import Session as DBSession
-from sqlmodel import select
+from sqlmodel import func, select
 
 from .. import oauth, schemas
 from ..auth import (
@@ -15,10 +17,24 @@ from ..config import settings
 from ..db import get_session
 from ..errors import api_error
 from ..models import User
-from ..ratelimit import limiter
+from ..ratelimit import RATE_LIMITED_MESSAGE, allow, limiter
 from ..security import dummy_verify, hash_password, needs_rehash, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+
+USERNAME_RE = re.compile(r"[A-Za-z0-9._-]{3,40}")
+
+
+def _same_username(username: str):
+    return func.lower(User.username) == username.lower()
+
+
+def _login_user(db: DBSession, username: str) -> User | None:
+    exact = db.exec(select(User).where(User.username == username)).first()
+    if exact:
+        return exact
+    matches = db.exec(select(User).where(_same_username(username.strip()))).all()
+    return matches[0] if len(matches) == 1 else None
 
 
 @router.post("/register", response_model=schemas.UserOut, status_code=201)
@@ -31,14 +47,21 @@ def register(request: Request, creds: schemas.Credentials, response: Response,
             "registration_closed",
             "Registration is closed on this server.",
         )
-    exists = db.exec(select(User).where(User.username == creds.username)).first()
+    username = creds.username.strip()
+    if not USERNAME_RE.fullmatch(username):
+        raise api_error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "username_invalid",
+            "A username takes 3 to 40 letters a-z, digits, dots, hyphens or underscores.",
+        )
+    exists = db.exec(select(User).where(_same_username(username))).first()
     if exists:
         raise api_error(
             status.HTTP_409_CONFLICT,
             "username_taken",
             "That username is already taken.",
         )
-    user = User(username=creds.username, password_hash=hash_password(creds.password))
+    user = User(username=username, password_hash=hash_password(creds.password))
     db.add(user)
     db.commit()
     db.refresh(user)
@@ -50,7 +73,7 @@ def register(request: Request, creds: schemas.Credentials, response: Response,
 @limiter.limit(settings.rate_limit_login)
 def login(request: Request, creds: schemas.LoginIn, response: Response,
           db: DBSession = Depends(get_session)):
-    user = db.exec(select(User).where(User.username == creds.username)).first()
+    user = _login_user(db, creds.username)
     if not user:
         dummy_verify(creds.password)
         raise api_error(
@@ -78,9 +101,16 @@ def logout(request: Request, response: Response, db: DBSession = Depends(get_ses
 
 
 @router.post("/change-password", status_code=204)
+@limiter.limit(settings.rate_limit_login)
 def change_password(request: Request, body: schemas.PasswordChange,
                     db: DBSession = Depends(get_session),
                     user: User = Depends(get_current_user)):
+    if not allow(settings.rate_limit_login, "change-password", str(user.id)):
+        raise api_error(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "rate_limited",
+            RATE_LIMITED_MESSAGE,
+        )
     if not verify_password(body.current_password, user.password_hash):
         raise api_error(
             status.HTTP_401_UNAUTHORIZED,

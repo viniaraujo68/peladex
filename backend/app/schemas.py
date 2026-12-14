@@ -30,7 +30,7 @@ PitchLine = Literal["goalkeeper", "defense", "midfield", "attack", "bench"]
 
 
 class Credentials(BaseModel):
-    username: str = Field(min_length=3, max_length=40)
+    username: str = Field(max_length=200)
     password: str = Field(min_length=6, max_length=MAX_PASSWORD_LENGTH)
 
 
