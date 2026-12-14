@@ -868,7 +868,7 @@
 				{#each teams as team, index (team.key)}
 					<div class="teamtab" class:sel={activeTeam === index} data-sortable-item>
 						{#if teams.length > 1}
-							<DragHandle label={t('day.moveTeam', { name: teamLabel(index) })} />
+							<DragHandle class="w-6" label={t('day.moveTeam', { name: teamLabel(index) })} />
 						{/if}
 						<button
 							type="button"
@@ -973,7 +973,7 @@
 						<span class="flex items-center gap-1">
 							<button
 								type="button"
-								class="btn btn-ghost btn-xs"
+								class="btn btn-ghost btn-sm hit-44"
 								aria-expanded="true"
 								onclick={() => toggleMatch(index)}
 							>
@@ -1100,7 +1100,7 @@
 									</span>
 									<button
 										type="button"
-										class="btn btn-ghost btn-xs"
+										class="btn btn-ghost btn-sm hit-44"
 										onclick={() => (editingGoal = null)}
 									>
 										{t('common.close')}
@@ -1229,7 +1229,7 @@
 				</span>
 			{/if}
 		</div>
-		<div class="flex items-center gap-2">
+		<div class="saveactions">
 			<button type="button" class="btn" onclick={oncancel}>{t('common.cancel')}</button>
 			<button class="btn btn-primary" disabled={saving || submitting || !canSave}>
 				{saving || submitting ? t('day.saving') : t('day.save')}
@@ -1312,9 +1312,9 @@
 	.teamtab-pick {
 		display: inline-flex;
 		align-items: center;
-		gap: 7px;
-		min-height: 40px;
-		padding: 0 12px;
+		gap: 6px;
+		min-height: 44px;
+		padding: 0 10px;
 		background: none;
 		border: 0;
 		color: inherit;
@@ -1622,8 +1622,8 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 5px;
-		min-height: 28px;
-		padding: 3px 9px;
+		min-height: 36px;
+		padding: 3px 11px;
 		border: 0;
 		border-radius: 999px;
 		background: color-mix(in oklch, var(--color-primary) 14%, transparent);
@@ -1664,6 +1664,7 @@
 		display: flex;
 		align-items: center;
 		gap: 10px;
+		min-height: 44px;
 		font-size: 0.84rem;
 		cursor: pointer;
 	}
@@ -1691,9 +1692,25 @@
 		min-width: 0;
 		flex: 1 1 140px;
 	}
+	.saveactions {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.saveactions .btn {
+		white-space: nowrap;
+	}
 	@media (max-width: 560px) {
-		.savebar :global(.btn) {
+		.savebar {
+			gap: 6px;
+			padding-top: 8px;
+		}
+		.saveactions {
+			flex: 1 1 100%;
+		}
+		.saveactions .btn {
 			flex: 1;
+			min-height: 44px;
 		}
 	}
 </style>
