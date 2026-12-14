@@ -147,6 +147,8 @@ export default {
 	'day.draftFound': 'Rascunho de {date} encontrado',
 	'day.draftRestore': 'Restaurar',
 	'day.draftDiscard': 'Descartar',
+	'day.draftElsewhere': 'Outra aba está editando esta pelada; o rascunho daqui parou de ser salvo.',
+	'day.draftClaim': 'Continuar nesta aba',
 	'day.leaveTitle': 'Sair sem salvar?',
 	'day.leaveBody': 'As alterações desta pelada ainda não foram salvas.',
 	'day.leaveAction': 'Sair sem salvar',

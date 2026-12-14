@@ -61,8 +61,22 @@ function normalized(state, fallbackDate) {
 /** @param {string} key */
 export function createFormDraft(key) {
 	let prompt = $state(read(key));
+	let elsewhere = $state(false);
+
+	/** @param {string} json */
+	function write(json) {
+		try {
+			localStorage.setItem(
+				key,
+				JSON.stringify({ savedAt: new Date().toISOString(), state: JSON.parse(json) })
+			);
+		} catch {
+			// storage blocked
+		}
+	}
 
 	function clear() {
+		if (elsewhere) return;
 		try {
 			localStorage.removeItem(key);
 		} catch {
@@ -74,16 +88,12 @@ export function createFormDraft(key) {
 		get prompt() {
 			return prompt;
 		},
+		get elsewhere() {
+			return elsewhere;
+		},
 		/** @param {string} json */
 		save(json) {
-			try {
-				localStorage.setItem(
-					key,
-					JSON.stringify({ savedAt: new Date().toISOString(), state: JSON.parse(json) })
-				);
-			} catch {
-				// storage blocked
-			}
+			if (!elsewhere) write(json);
 		},
 		clear,
 		discard() {
@@ -95,6 +105,16 @@ export function createFormDraft(key) {
 			const state = prompt?.state;
 			prompt = null;
 			return state ? normalized(state, fallbackDate) : null;
+		},
+		/** @param {StorageEvent} event */
+		watch(event) {
+			if (event.key !== key && event.key !== null) return;
+			elsewhere = event.key !== null && event.newValue !== null;
+		},
+		/** @param {string} json */
+		claim(json) {
+			elsewhere = false;
+			write(json);
 		}
 	};
 }

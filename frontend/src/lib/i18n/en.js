@@ -150,6 +150,8 @@ export default {
 	'day.draftFound': 'Draft from {date} found',
 	'day.draftRestore': 'Restore',
 	'day.draftDiscard': 'Discard',
+	'day.draftElsewhere': 'Another tab is editing this matchday; this tab stopped saving its draft.',
+	'day.draftClaim': 'Continue in this tab',
 	'day.leaveTitle': 'Leave without saving?',
 	'day.leaveBody': 'Your changes to this matchday have not been saved yet.',
 	'day.leaveAction': 'Leave without saving',
