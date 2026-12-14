@@ -210,7 +210,8 @@ Além da tabela do dia, ranking e artilharia:
 - **Aba Jogadores** — o índice de todo mundo, ordenável por aproveitamento, nome,
   gols, assistências, MVPs, títulos e peladas; empatados aparecem juntos. Abre com os dez
   primeiros e a busca só aparece ao expandir, para não empurrar os gráficos para longe.
-  Embaixo vêm a evolução, as duplas e quem passa pra quem.
+  Embaixo vêm a evolução, as duplas e quem passa pra quem. O gráfico de evolução fica só
+  na visão geral: ao abrir um quadro de líderes, a tela mostra só aquele quadro.
 - **Gols pró, gols sofridos e saldo** — por jogo, contados pelo placar dos times de cada
   jogador. São números do time, iguais para todo mundo que estava nele no dia.
 - **Mínimo de presença** — médias, aproveitamento e "menos sofridos" só ranqueiam quem
