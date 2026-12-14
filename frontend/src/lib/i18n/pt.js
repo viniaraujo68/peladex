@@ -366,6 +366,8 @@ export default {
 	'importIssue.too_many_issues': 'E mais {count} problema(s) a partir daqui.',
 	'import.matchdayCount': { one: '{count} pelada encontrada', other: '{count} peladas encontradas' },
 	'import.nothing': 'Cole alguma coisa para conferir.',
+	'import.tooLong': 'O texto passa do limite de {max} caracteres. Importe em partes.',
+	'import.existingCount': { one: '{count} pelada já existe', other: '{count} peladas já existem' },
 	'import.formatTitle': 'Como anotar',
 	'import.formatIntro': 'Uma linha por coisa, na ordem que você já usa:',
 	'import.ruleTeam': 'TIME: jogador, jogador, … escala um time.',

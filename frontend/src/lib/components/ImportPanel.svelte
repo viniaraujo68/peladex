@@ -3,7 +3,7 @@
 	import { toast } from '@viniaraujo68/plinth/toast';
 	import { post, errorMessage } from '$lib/http.js';
 	import { formatMatchdayDate } from '$lib/format.svelte.js';
-	import { t } from '$lib/i18n.svelte.js';
+	import { localeTag, t } from '$lib/i18n.svelte.js';
 	import Icon from './Icon.svelte';
 	import MatchdayCard from './MatchdayCard.svelte';
 
@@ -25,6 +25,7 @@
 	} = $props();
 
 	const FALLBACK_PLAYER_COUNT = 12;
+	const MAX_TEXT_LENGTH = 200_000;
 
 	function fallbackNames() {
 		return Array.from({ length: FALLBACK_PLAYER_COUNT }, (_, index) =>
@@ -140,6 +141,10 @@
 			error = t('import.nothing');
 			return;
 		}
+		if (text.length > MAX_TEXT_LENGTH) {
+			error = t('import.tooLong', { max: MAX_TEXT_LENGTH.toLocaleString(localeTag()) });
+			return;
+		}
 		checking = true;
 		error = '';
 		try {
@@ -242,12 +247,17 @@
 						{t('import.errorCount', { count: errors.length })}
 					</span>
 				{/if}
+				{#if existingCount}
+					<span class="badge badge-soft badge-error">
+						{t('import.existingCount', { count: existingCount })}
+					</span>
+				{/if}
 				{#if warnings.length}
 					<span class="badge badge-soft badge-warning">
 						{t('import.warningCount', { count: warnings.length })}
 					</span>
 				{/if}
-				{#if !errors.length && !warnings.length}
+				{#if !errors.length && !warnings.length && !existingCount}
 					<span class="badge badge-soft badge-success">
 						<Icon name="check" />
 						{t('import.noIssues')}
@@ -302,7 +312,7 @@
 		{#each preview.matchdays as day, index (index)}
 			<div class="pday">
 				{#if day.already_exists}
-					<span class="badge badge-soft badge-warning badge-sm">
+					<span class="badge badge-soft badge-error badge-sm">
 						{t('import.alreadyExists')}
 					</span>
 				{/if}
