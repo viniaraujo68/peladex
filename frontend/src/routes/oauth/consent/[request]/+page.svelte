@@ -1,8 +1,7 @@
 <script>
-	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { Skeleton } from '@viniaraujo68/plinth/components';
-	import { loginUrl } from '$lib/user.js';
+	import { goToLogin } from '$lib/user.js';
 	import { auth } from '$lib/stores/auth.svelte.js';
 	import { get, post, errorMessage } from '$lib/http.js';
 	import { t } from '$lib/i18n.svelte.js';
@@ -24,7 +23,7 @@
 	}
 
 	$effect(() => {
-		if (auth.ready && !auth.user) goto(loginUrl(page.url));
+		if (auth.ready && !auth.user) goToLogin(page.url);
 	});
 
 	$effect(() => {

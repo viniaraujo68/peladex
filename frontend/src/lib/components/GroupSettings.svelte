@@ -6,6 +6,7 @@
 	import { toast } from '@viniaraujo68/plinth/toast';
 	import { page } from '$app/state';
 	import { del, get, patch, post, errorMessage } from '$lib/http.js';
+	import { auth } from '$lib/stores/auth.svelte.js';
 	import { localeTag, t } from '$lib/i18n.svelte.js';
 	import { groupShareLink } from '$lib/share.js';
 	import { ownerPhotoUrl } from '$lib/photo.js';
@@ -93,7 +94,7 @@
 	const venueOptions = $derived(venues.map((v) => ({ value: String(v.id), label: v.name })));
 
 	beforeNavigate((navigation) => {
-		if (!dirty || leaving) return;
+		if (!dirty || leaving || auth.sessionEnded) return;
 		navigation.cancel();
 		if (navigation.willUnload) return;
 		const target = navigation.to?.url;

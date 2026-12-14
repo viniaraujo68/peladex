@@ -6,7 +6,7 @@
 	import { auth, changePassword, logoutEverywhere } from '$lib/stores/auth.svelte.js';
 	import { del, get, errorMessage } from '$lib/http.js';
 	import { formatNumericDate } from '$lib/format.svelte.js';
-	import { loginUrl } from '$lib/user.js';
+	import { goToLogin } from '$lib/user.js';
 	import { t } from '$lib/i18n.svelte.js';
 
 	let current = $state('');
@@ -23,7 +23,7 @@
 	);
 
 	$effect(() => {
-		if (auth.ready && !auth.user) goto(loginUrl(page.url));
+		if (auth.ready && !auth.user) goToLogin(page.url);
 	});
 
 	async function loadGrants() {

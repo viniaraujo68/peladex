@@ -5,7 +5,7 @@
 	import { goto } from '$app/navigation';
 	import { ApiError, get, errorMessage, errorStatus } from '$lib/http.js';
 	import { auth } from '$lib/stores/auth.svelte.js';
-	import { loginUrl } from '$lib/user.js';
+	import { goToLogin } from '$lib/user.js';
 	import { revealActiveTab } from '$lib/scroll.js';
 	import { t } from '$lib/i18n.svelte.js';
 	import { setGroupTracking } from '$lib/tracking.svelte.js';
@@ -44,7 +44,7 @@
 	const tabHref = (tab) => withQuery(`/groups/${groupId}?tab=${tab}`, filterQuery);
 
 	$effect(() => {
-		if (auth.ready && !auth.user) goto(loginUrl(page.url));
+		if (auth.ready && !auth.user) goToLogin(page.url);
 	});
 
 	$effect(() => {
