@@ -125,14 +125,15 @@ Uma linha por coisa, e cada linha se explica sozinha:
 | Linha | Significado |
 |---|---|
 | `16/09/2026 @ Campo do Ze` | abre a pelada; o `@ local` é opcional |
-| `2026-09-16`, `16/09` | outros formatos de data (sem ano, herda o da pelada anterior) |
+| `2026-09-16`, `16/09` | outros formatos de data (sem ano, herda o da pelada anterior; na primeira, fica no passado mais próximo) |
+| `16/09/2026 19:30` | um horário depois da data é ignorado |
 | `TIME: a, b, c` | escala um time |
-| `CASA 2x1 FORA` | um jogo (vale `2-1` e `2 x 1`) |
+| `CASA 2x1 FORA` | um jogo (vale `2-1`, `2 x 1` e `2:1`) |
 | `CASA 2x1 FORA: tico, lelo` | o mesmo jogo com os artilheiros |
 | `tico (bento)` | gol do tico, assistência do bento |
 | `tico (gc)` | gol contra — conta para o outro time, e não entra na artilharia dele |
 | `tico x2`, `2x tico`, `tico (2)` | dois gols do mesmo jogador |
-| `MVP: nome`, `Local: nome`, `Obs: texto` | opcionais |
+| `MVP: nome`, `Local: nome`, `Obs: texto` | opcionais; os dois-pontos podem faltar (`MVP tico`) |
 | `---` | separa uma pelada da próxima |
 | `# comentário` | ignorado |
 
@@ -147,19 +148,23 @@ Três detalhes que valem saber:
   você escreveu.
 - **O parêntese é assistência**, exceto quando o que está dentro é `gc`, `ct`, `contra`
   ou `og` — aí é gol contra. É o único caso especial do formato.
-- **`2:1` não vale como placar.** Os dois-pontos já separam o jogo dos artilheiros, e
-  aceitar os dois deixaria `BRANCO 2:1 VERMELHO: tico` ambíguo. Use `2x1` ou `2-1`.
+- **`2:1` também é placar.** Só vale com um dígito de cada lado dos dois-pontos; os
+  dois-pontos seguintes separam os artilheiros, então `BRANCO 2:1 VERMELHO: tico` é o jogo
+  com o gol do tico.
 - Nomes são resolvidos por **correspondência mais longa primeiro**, então `paulo` e
   `paulo souza` em times diferentes não se confundem. Numa lista sem vírgulas, o nome
   conhecido mais longo que ainda casa tem até 8 palavras; com vírgulas não há esse limite.
 
 O parser **recusa** o texto quando há erro estrutural (time jogando contra si mesmo, time
-não escalado, jogador em dois times, mais gols anotados do que o placar, quantidade de gols
-entre parênteses com mais de dois dígitos) ou quando algo passa dos limites: nome de jogador ou local com mais
-de 80 caracteres, nome de time com mais de 40, mais de 40 jogadores num time, mais de 20
-times numa pelada, observações com mais de 2000 caracteres. Ele apenas **avisa** quando algo é
-suspeito mas plausível: artilheiros a menos que o placar, assistência de alguém de outro
-time, MVP fora da escalação.
+não escalado, jogador em dois times, mais gols anotados do que o placar, gol de quem não joga
+aquele jogo, MVP fora da escalação, pelada sem nenhum jogo, data que já tem pelada no grupo,
+quantidade de gols entre parênteses com mais de dois dígitos) ou quando algo passa dos limites:
+data antes de 01/01/2000 ou mais de um ano à frente, nome de jogador ou local com mais de 80
+caracteres, nome de time com mais de 40, mais de 40 jogadores num time, mais de 20 times, 60 jogos
+ou 300 gols anotados numa pelada, observações com mais de 2000 caracteres. A API aplica as mesmas
+regras a uma pelada lançada pela tela. Ele apenas **avisa** quando algo é suspeito mas plausível:
+artilheiros a menos que o placar, assistência de alguém de outro time, data no futuro, jogador
+novo com nome parecido com o de um que já existe.
 
 `backend/scripts/seed_demo.py` gera uma temporada inteira de mentira nesse mesmo formato,
 para ver o app cheio. Ele é configurado por constantes no topo do arquivo, vem com
@@ -257,8 +262,6 @@ mesmo**, não com a média do grupo:
   isso em vez de inventar um número.
 - **Contra X / sem enfrentar X** — o mesmo para adversários, usando só os jogos contra
   o time dele.
-- **Suas combinações** — o explorador de combinações já com ele fixo: é só escolher com
-  quem e contra quem.
 
 A diferença importa: comparar "com o fulano" contra a média do grupo mistura o efeito do
 parceiro com a fase do próprio jogador. Comparar com as peladas sem ele controla isso.
@@ -293,7 +296,7 @@ volta com as opções.
 | `recent_matchdays` | os dois | as últimas peladas, com times, jogos e artilheiros |
 | `my_groups` | `/mcp` | os grupos de que a conta é dona |
 | `preview_matchday` | `/mcp` | confere a anotação de uma pelada sem gravar |
-| `commit_matchday` | `/mcp` | grava a pelada, depois de a pessoa confirmar o preview |
+| `commit_matchday` | `/mcp` | grava a pelada, com o `preview_token` do preview que a pessoa confirmou |
 | `set_player_positions` | `/mcp` | troca as posições preferidas de um jogador |
 
 Mais o prompt `team_of_period`, que pede ao assistente o time do período montado por posição.
@@ -301,6 +304,12 @@ Mais o prompt `team_of_period`, que pede ao assistente o time do período montad
 **O MCP não apaga nada.** Não há tool de apagar pelada, jogador, local ou grupo, e `commit_matchday`
 recusa uma data que já tem pelada, do mesmo jeito que a importação: para corrigir uma pelada lançada, o
 caminho é a tela. Só o dono escreve.
+
+**Sem preview, não grava.** `preview_matchday` devolve um `preview_token` quando o texto não tem
+erro, e `commit_matchday` só aceita esse token: emitido nos últimos 15 minutos, para a mesma conta,
+o mesmo grupo e exatamente o mesmo texto. Mudou uma vírgula, precisa de outro preview. O token é
+uma assinatura (HMAC) desses quatro dados, então o servidor não guarda nada entre as duas
+chamadas.
 
 As respostas são pequenas de propósito: cada tool devolve só o que a pergunta pede, nunca o
 histórico inteiro. As regras para ler os números (rei da mesa e jogo único não se misturam, o corte
