@@ -66,6 +66,7 @@ export default {
 	'group.newMatchday': '+ Nova pelada',
 	'group.importText': 'Importar texto',
 	'group.accessDenied': 'Você não tem acesso a este grupo.',
+	'group.playerNotFound': 'Jogador não encontrado neste grupo.',
 	'group.refreshFailed': 'Não foi possível atualizar os dados: {message}',
 	'group.matchdayCount': { one: '{count} pelada', other: '{count} peladas' },
 	'group.playerCount': { one: '{count} jogador', other: '{count} jogadores' },

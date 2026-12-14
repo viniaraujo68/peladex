@@ -1,4 +1,4 @@
-import { createHttpClient, errorMessage, errorStatus } from '@viniaraujo68/plinth/http';
+import { ApiError, createHttpClient, errorMessage, errorStatus } from '@viniaraujo68/plinth/http';
 import { t } from './i18n.svelte.js';
 
 /** @param {any} detail */
@@ -41,4 +41,4 @@ export const patch = (p, data) => client.patch(p, data);
 /** @param {string} p @returns {Promise<any>} */
 export const del = (p) => client.del(p);
 
-export { errorMessage, errorStatus };
+export { ApiError, errorMessage, errorStatus };
