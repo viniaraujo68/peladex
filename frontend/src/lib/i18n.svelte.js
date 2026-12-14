@@ -8,12 +8,17 @@ import { fold } from './fold.js';
 /** @type {Record<Locale, import('@viniaraujo68/plinth/i18n').Dictionary>} */
 const dicts = { pt, en };
 
+/** @type {Record<Locale, string>} */
+export const LOCALE_TAGS = { pt: 'pt-BR', en: 'en-US' };
+
 export const i18n = createI18n({
 	dictionaries: dicts,
-	tags: { pt: 'pt-BR', en: 'en-US' },
+	tags: LOCALE_TAGS,
 	fallback: 'pt',
 	unmatched: 'en',
-	storageKey: 'peladex.locale'
+	storageKey: 'peladex.locale',
+	cookie: true,
+	serverLocale: () => globalThis.peladexRequestLocale?.getStore()
 });
 
 export const { t, setLocale } = i18n;
