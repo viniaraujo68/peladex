@@ -111,12 +111,27 @@ export function createGroupView({ tabIds, defaultTab }) {
 			if (withSearchParams(page.url, updates).search === page.url.search) return;
 			return replaceParams(updates);
 		},
-		/** @param {string|null} value */
+		/**
+		 * Opening a focus pushes a history entry, so the browser's back returns to the boards; closing
+		 * one that was pushed goes back through that entry instead of stacking another.
+		 *
+		 * @param {string|null} value
+		 */
 		async setFocus(value) {
 			const scroller = panel ? scrollParent(panel) : null;
 			const opening = value !== null && !view.focus;
+			const pushed = /** @type {{ focusPushed?: boolean }} */ (page.state).focusPushed === true;
+			if (value === null && pushed) {
+				history.back();
+				return;
+			}
 			if (opening && scroller) boardScroll = scroller.scrollTop;
-			await replaceParams({ focus: value });
+			await goto(withSearchParams(page.url, { focus: value }), {
+				keepFocus: true,
+				noScroll: true,
+				replaceState: !opening,
+				state: opening ? { focusPushed: true } : page.state
+			});
 			await tick();
 			if (!panel || !scroller) return;
 			if (opening) revealPanelStart(panel);

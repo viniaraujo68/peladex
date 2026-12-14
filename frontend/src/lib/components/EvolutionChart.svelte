@@ -38,6 +38,7 @@
 	 * @property {string} fill
 	 * @property {(number|null)[]} values
 	 * @property {number} matchdays
+	 * @property {boolean} defaultShown
 	 */
 
 	const HUE_COUNT = 8;
@@ -56,16 +57,8 @@
 
 	let hiddenOverride = $state(/** @type {string[]|null} */ (null));
 
-	const series = $derived(buildSeries(evolution, metric, unit));
-	const defaultHidden = $derived.by(() => {
-		if (series.length <= MAX_DEFAULT_SERIES) return [];
-		const ranked = [...series].sort((a, b) => (currentValue(b) ?? 0) - (currentValue(a) ?? 0));
-		const eligible = ranked.filter(
-			(s) => (!isRate && !isAverage) || s.matchdays >= minQualifyingMatchdays
-		);
-		const keep = new Set(eligible.slice(0, MAX_DEFAULT_SERIES).map((s) => s.id));
-		return series.filter((s) => !keep.has(s.id)).map((s) => s.id);
-	});
+	const series = $derived(buildSeries(evolution, metric, unit, minQualifyingMatchdays));
+	const defaultHidden = $derived(series.filter((s) => !s.defaultShown).map((s) => s.id));
 	const hiddenIds = $derived(hiddenOverride ?? defaultHidden);
 	const hiddenCount = $derived(series.filter((s) => hiddenIds.includes(s.id)).length);
 	const allHidden = $derived(series.length > 0 && hiddenCount === series.length);
@@ -112,36 +105,50 @@
 	}
 
 	/**
+	 * The palette follows the ranking, with the series shown by default first, so those never share
+	 * a color and dashes only start past the eighth series.
+	 *
 	 * @param {import('$lib/types.js').Evolution|undefined} data
 	 * @param {'win_rate'|'goals'|'assists'} kind
 	 * @param {import('$lib/metrics.js').Unit} per
+	 * @param {number} minQualifying
 	 * @returns {Series[]}
 	 */
-	function buildSeries(data, kind, per) {
-		const incoming = data?.series ?? [];
+	function buildSeries(data, kind, per, minQualifying) {
 		const length = data?.dates?.length ?? 0;
-		/** @type {Map<number, number>} */
-		const slots = new Map();
-		[...incoming]
-			.sort((a, b) => a.player_id - b.player_id)
-			.forEach((s, i) => slots.set(s.player_id, i));
-
-		return incoming.map((s) => {
-			const slot = slots.get(s.player_id) ?? 0;
+		const base = (data?.series ?? []).map((s) => ({
+			id: String(s.player_id),
+			label: s.name,
+			values: valuesOf(s, length, kind, per),
+			matchdays: s.points.at(-1)?.matchdays ?? 0
+		}));
+		const ranked = [...base].sort((a, b) => (currentValue(b) ?? 0) - (currentValue(a) ?? 0));
+		const rated = kind === 'win_rate' || per !== 'total';
+		const eligible = ranked.filter((s) => !rated || s.matchdays >= minQualifying);
+		const shown = new Set(
+			(base.length <= MAX_DEFAULT_SERIES ? base : eligible.slice(0, MAX_DEFAULT_SERIES)).map(
+				(s) => s.id
+			)
+		);
+		const slots = new Map(
+			[...ranked.filter((s) => shown.has(s.id)), ...ranked.filter((s) => !shown.has(s.id))].map(
+				(s, i) => [s.id, i]
+			)
+		);
+		return base.map((s) => {
+			const slot = slots.get(s.id) ?? 0;
 			const dash = DASH_PATTERNS[Math.min(Math.floor(slot / HUE_COUNT), DASH_PATTERNS.length - 1)];
 			return {
-				id: String(s.player_id),
-				label: s.name,
+				...s,
 				color: `var(--series-${(slot % HUE_COUNT) + 1})`,
 				dash,
 				fill: swatchFill(dash),
-				values: valuesOf(s, length, kind, per),
-				matchdays: s.points.at(-1)?.matchdays ?? 0
+				defaultShown: shown.has(s.id)
 			};
 		});
 	}
 
-	/** @param {Series} s */
+	/** @param {{ values: (number|null)[] }} s */
 	function currentValue(s) {
 		for (let i = s.values.length - 1; i >= 0; i--) {
 			if (s.values[i] !== null) return s.values[i];
