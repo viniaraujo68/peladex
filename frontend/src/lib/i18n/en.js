@@ -672,7 +672,6 @@ export default {
 	'chart.perMatch': 'Per match',
 	'chart.goalsPerMatch': 'Goals per match',
 	'chart.goalsPerMatchday': 'Goals per matchday',
-	'chart.goalsPerMatchHint': 'Per-matchday average: the matchday’s goals divided by its matches.',
 	'chart.scorelines': 'Most common scorelines',
 	'chart.scorelinesHint': 'Both sides counted together — 1x0 and 0x1 are the same scoreline.',
 

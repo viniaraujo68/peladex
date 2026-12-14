@@ -666,7 +666,6 @@ export default {
 	'chart.perMatch': 'Por jogo',
 	'chart.goalsPerMatch': 'Gols por jogo',
 	'chart.goalsPerMatchday': 'Gols por pelada',
-	'chart.goalsPerMatchHint': 'Média da pelada: total de gols dividido pelos jogos dela.',
 	'chart.scorelines': 'Placares mais comuns',
 	'chart.scorelinesHint': 'Contando os dois lados juntos — 1x0 e 0x1 são o mesmo placar.',
 

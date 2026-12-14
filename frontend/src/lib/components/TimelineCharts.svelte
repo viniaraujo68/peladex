@@ -143,9 +143,6 @@
 					<h3 class="font-semibold">
 						{scope === 'match' ? t('chart.goalsPerMatch') : t('chart.goalsPerMatchday')}
 					</h3>
-					{#if scope === 'match'}
-						<p class="hint">{t('chart.goalsPerMatchHint')}</p>
-					{/if}
 				</div>
 				{#if !dayView.single}
 					<SegmentedControl
