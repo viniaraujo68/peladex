@@ -11,10 +11,11 @@
 	 * @type {{
 	 *   groupId: number,
 	 *   positions: import('$lib/types.js').Position[],
-	 *   onsaved: (player: import('$lib/types.js').Player) => void
+	 *   onsaved: (player: import('$lib/types.js').Player) => void,
+	 *   onremove: (player: import('$lib/types.js').Player) => Promise<boolean>
 	 * }}
 	 */
-	let { groupId, positions, onsaved } = $props();
+	let { groupId, positions, onsaved, onremove } = $props();
 
 	let modal = $state(/** @type {import('@viniaraujo68/plinth/components').Modal|undefined} */ (undefined));
 	let player = $state(/** @type {import('$lib/types.js').Player|null} */ (null));
@@ -93,6 +94,10 @@
 		} finally {
 			photoBusy = false;
 		}
+	}
+
+	async function remove() {
+		if (player && (await onremove(player))) modal?.close();
 	}
 
 	/** @param {SubmitEvent} event */
@@ -182,6 +187,11 @@
 	</form>
 
 	{#snippet footer()}
+		{#if player?.active}
+			<button type="button" class="btn btn-ghost text-error me-auto" onclick={remove}>
+				{t('settings.removePlayer')}
+			</button>
+		{/if}
 		<button type="button" class="btn" onclick={() => modal?.close()}>
 			{t('common.cancel')}
 		</button>

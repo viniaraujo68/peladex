@@ -1,7 +1,7 @@
 <script>
-	import { onMount } from 'svelte';
-	import { goto } from '$app/navigation';
-	import { Avatar, Copyable, Select } from '@viniaraujo68/plinth/components';
+	import { tick } from 'svelte';
+	import { beforeNavigate, goto } from '$app/navigation';
+	import { Avatar, Select } from '@viniaraujo68/plinth/components';
 	import { confirm } from '@viniaraujo68/plinth/confirm';
 	import { toast } from '@viniaraujo68/plinth/toast';
 	import { page } from '$app/state';
@@ -15,10 +15,26 @@
 	/**
 	 * @type {{
 	 *   group: import('$lib/types.js').Group,
+	 *   players: import('$lib/types.js').Player[],
+	 *   venues: import('$lib/types.js').Named[],
+	 *   positions: import('$lib/types.js').Position[],
 	 *   onchange: (updated?: import('$lib/types.js').Group) => void
 	 * }}
 	 */
-	let { group, onchange } = $props();
+	let {
+		group,
+		players = $bindable(),
+		venues = $bindable(),
+		positions,
+		onchange
+	} = $props();
+
+	const POINTS_MAX = 10;
+	const OUTFIELD_MAX = 10;
+	/** @type {import('$lib/types.js').Group['visibility'][]} */
+	const VISIBILITIES = ['public', 'private'];
+	/** @type {import('$lib/types.js').Group['standings_order'][]} */
+	const STANDINGS_ORDERS = ['points', 'win_rate'];
 
 	/** @param {import('$lib/types.js').Group} g */
 	const formOf = (g) => ({
@@ -40,45 +56,84 @@
 	let saving = $state(false);
 	let error = $state('');
 
-	let players = $state(/** @type {import('$lib/types.js').Player[]} */ ([]));
-	let venues = $state(/** @type {import('$lib/types.js').Named[]} */ ([]));
 	let newPlayer = $state('');
 	let editingId = $state(/** @type {number|null} */ (null));
 	let editingName = $state('');
 	let newVenue = $state('');
-	let loading = $state(true);
-	let positions = $state(/** @type {import('$lib/types.js').Position[]} */ ([]));
+	let leaving = false;
 	let profileModal = $state(/** @type {PlayerProfileModal|undefined} */ (undefined));
 
 	const shareUrl = $derived(groupShareLink(page.url.origin, group));
 
 	const dirty = $derived(JSON.stringify(form) !== JSON.stringify(formOf(group)));
 
+	/** @param {unknown} value @param {number} min @param {number} max */
+	const inRange = (value, min, max) =>
+		typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
+
+	/** @param {typeof form} f */
+	function pointsError(f) {
+		const { win_points: win, draw_points: draw, loss_points: loss } = f;
+		if (![win, draw, loss].every((value) => inRange(value, 0, POINTS_MAX))) {
+			return t('settings.numberRange', { min: 0, max: POINTS_MAX });
+		}
+		return win > loss && win >= draw && draw >= loss ? '' : t('settings.pointsOrder');
+	}
+
+	const fieldErrors = $derived({
+		name: form.name.trim() ? '' : t('settings.nameRequired'),
+		points: pointsError(form),
+		outfield: inRange(form.outfield_players, 1, OUTFIELD_MAX)
+			? ''
+			: t('settings.numberRange', { min: 1, max: OUTFIELD_MAX })
+	});
+	const invalid = $derived(Object.values(fieldErrors).some(Boolean));
+
 	/** @type {import('@viniaraujo68/plinth/components').SelectOption[]} */
 	const venueOptions = $derived(venues.map((v) => ({ value: String(v.id), label: v.name })));
 
-	onMount(load);
+	beforeNavigate((navigation) => {
+		if (!dirty || leaving) return;
+		navigation.cancel();
+		if (navigation.willUnload) return;
+		const target = navigation.to?.url;
+		confirm({
+			title: t('settings.unsavedTitle'),
+			description: t('settings.unsavedBody'),
+			confirmLabel: t('settings.discardChanges'),
+			danger: true
+		}).then((confirmed) => {
+			if (!confirmed || !target) return;
+			leaving = true;
+			goto(target);
+		});
+	});
 
-	async function load() {
-		try {
-			[players, venues, positions] = await Promise.all([
-				get(`/groups/${group.id}/players`),
-				get(`/groups/${group.id}/venues`),
-				get(`/groups/${group.id}/positions`)
-			]);
-		} catch (e) {
-			error = errorMessage(e);
-		} finally {
-			loading = false;
-		}
+	/**
+	 * @template {string} T
+	 * @param {KeyboardEvent} e
+	 * @param {T[]} values
+	 * @param {T} current
+	 * @param {(value: T) => void} set
+	 * @param {string} idPrefix
+	 */
+	function radioKeys(e, values, current, set, idPrefix) {
+		const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+		if (!step) return;
+		e.preventDefault();
+		const next = values[(values.indexOf(current) + step + values.length) % values.length];
+		set(next);
+		tick().then(() => document.getElementById(`${idPrefix}-${next}`)?.focus());
 	}
 
 	async function save() {
+		if (invalid) return;
 		saving = true;
 		error = '';
 		try {
 			const updated = await patch(`/groups/${group.id}`, {
 				...form,
+				name: form.name.trim(),
 				track_assists: form.track_assists && form.track_scorers,
 				default_venue_id: form.default_venue_id ? Number(form.default_venue_id) : null
 			});
@@ -107,13 +162,24 @@
 
 	/** @param {import('$lib/types.js').Player} player */
 	async function removePlayer(player) {
+		const confirmed = await confirm({
+			title: t('settings.removePlayerTitle', { name: player.name }),
+			description: t('settings.removePlayerBody'),
+			confirmLabel: t('common.remove'),
+			danger: true
+		});
+		if (!confirmed) return false;
 		try {
 			await del(`/groups/${group.id}/players/${player.id}`);
-			await load();
-			onchange();
+			players = await get(`/groups/${group.id}/players`);
 		} catch (e) {
 			toast.error(errorMessage(e));
+			return false;
 		}
+		const kept = players.some((p) => p.id === player.id);
+		toast.success(t(kept ? 'toast.playerDeactivated' : 'toast.playerDeleted', { name: player.name }));
+		onchange();
+		return true;
 	}
 
 	/** @param {import('$lib/types.js').Player} player */
@@ -131,17 +197,14 @@
 	async function renamePlayer(player) {
 		if (editingId !== player.id) return;
 		const value = editingName.trim();
-		if (!value || value.toLowerCase() === player.name) {
-			cancelRename();
-			return;
-		}
+		cancelRename();
+		if (!value || value.toLowerCase() === player.name) return;
 		try {
 			const updated = await patch(`/groups/${group.id}/players/${player.id}`, { name: value });
 			players = players
 				.map((p) => (p.id === player.id ? { ...p, name: updated.name } : p))
 				.sort((a, b) => a.name.localeCompare(b.name, localeTag()));
 			toast.success(t('toast.playerRenamed', { from: player.name, to: updated.name }));
-			cancelRename();
 			onchange();
 		} catch (e) {
 			toast.error(errorMessage(e));
@@ -188,13 +251,35 @@
 	async function removeVenue(venue) {
 		try {
 			await del(`/groups/${group.id}/venues/${venue.id}`);
-			venues = venues.filter((v) => v.id !== venue.id);
 		} catch (e) {
 			toast.error(errorMessage(e));
+			return;
+		}
+		venues = venues.filter((v) => v.id !== venue.id);
+		if (form.default_venue_id === String(venue.id)) form.default_venue_id = '';
+		if (group.default_venue_id === venue.id) onchange({ ...group, default_venue_id: null });
+	}
+
+	async function copyShareLink() {
+		if (!shareUrl) return;
+		try {
+			await navigator.clipboard.writeText(shareUrl);
+			toast.success(t('toast.linkCopied'));
+		} catch {
+			toast.error(t('toast.copyFailed'));
 		}
 	}
 
 	async function rotateToken() {
+		if (group.share_token) {
+			const confirmed = await confirm({
+				title: t('settings.rotateTitle'),
+				description: t('settings.rotateBody'),
+				confirmLabel: t('settings.rotateToken'),
+				danger: true
+			});
+			if (!confirmed) return;
+		}
 		try {
 			const updated = await post(`/groups/${group.id}/rotate-share-token`);
 			toast.success(t('toast.tokenRotated'));
@@ -215,6 +300,7 @@
 		if (!confirmed) return;
 		try {
 			await del(`/groups/${group.id}`);
+			leaving = true;
 			await goto('/');
 		} catch (e) {
 			toast.error(errorMessage(e));
@@ -223,335 +309,416 @@
 </script>
 
 <div class="settings">
-	{#if error}<div class="alert alert-soft alert-error">{error}</div>{/if}
-
-	<section class="card flex flex-col gap-4 bg-base-100 p-5">
-		<h3 class="stitle">{t('settings.group')}</h3>
-		<div class="block">
-			<label class="blabel" for="s-name">{t('common.name')}</label>
-			<input id="s-name" class="input w-full" maxlength="80" bind:value={form.name} />
-			{#if form.name.trim() && form.name !== group.name}
-				<span class="hint">{t('settings.renameMovesLink')}</span>
-			{/if}
-		</div>
-		<div class="block">
-			<label class="blabel" for="s-desc">{t('common.description')}</label>
-			<input id="s-desc" class="input w-full" maxlength="500" bind:value={form.description} />
-		</div>
-		<div class="block">
-			<span class="blabel">{t('group.visibility')}</span>
-			<div class="vis">
-				<button
-					type="button"
-					class="vis-opt"
-					class:sel={form.visibility === 'public'}
-					onclick={() => (form.visibility = 'public')}
-				>
-					<Icon name="globe" class="size-5" />
-					<span class="font-semibold">{t('group.public')}</span>
-					<span class="vis-d">{t('group.publicHint')}</span>
-				</button>
-				<button
-					type="button"
-					class="vis-opt"
-					class:sel={form.visibility === 'private'}
-					onclick={() => (form.visibility = 'private')}
-				>
-					<Icon name="lock" class="size-5" />
-					<span class="font-semibold">{t('group.private')}</span>
-					<span class="vis-d">{t('group.privateHint')}</span>
-				</button>
-			</div>
-		</div>
-
-		<div class="block">
-			<span class="blabel">{t('settings.tracking')}</span>
-			<label class="check">
-				<input type="checkbox" class="checkbox checkbox-sm" bind:checked={form.track_scorers} />
-				<span>{t('settings.trackScorers')}</span>
-			</label>
-			<label class="check" class:disabled={!form.track_scorers}>
-				<input
-					type="checkbox"
-					class="checkbox checkbox-sm"
-					bind:checked={form.track_assists}
-					disabled={!form.track_scorers}
-				/>
-				<span>
-					{t('settings.trackAssists')}
-					{#if !form.track_scorers}
-						<span class="hint block">{t('settings.trackAssistsNeedsScorers')}</span>
-					{/if}
-				</span>
-			</label>
-		</div>
-
-		<div class="block">
-			<span class="blabel">{t('settings.points')}</span>
-			<div class="points">
-				<label class="pt">
-					<span>{t('settings.winPoints')}</span>
-					<input class="input input-sm" type="number" min="0" max="10" bind:value={form.win_points} />
-				</label>
-				<label class="pt">
-					<span>{t('settings.drawPoints')}</span>
-					<input class="input input-sm" type="number" min="0" max="10" bind:value={form.draw_points} />
-				</label>
-				<label class="pt">
-					<span>{t('settings.lossPoints')}</span>
-					<input class="input input-sm" type="number" min="0" max="10" bind:value={form.loss_points} />
-				</label>
-			</div>
-		</div>
-
-		<div class="block">
-			<label class="blabel" for="outfield-players">{t('settings.outfieldPlayers')}</label>
-			<input
-				id="outfield-players"
-				class="input input-sm w-24"
-				type="number"
-				min="1"
-				max="10"
-				bind:value={form.outfield_players}
-			/>
-		</div>
-
-		<div class="block">
-			<span class="blabel">{t('settings.standingsOrder')}</span>
-			<div class="vis">
-				<button
-					type="button"
-					class="vis-opt"
-					class:sel={form.standings_order === 'points'}
-					onclick={() => (form.standings_order = 'points')}
-				>
-					<span class="font-semibold">{t('settings.orderByPoints')}</span>
-					<span class="vis-d">{t('settings.orderByPointsHint')}</span>
-				</button>
-				<button
-					type="button"
-					class="vis-opt"
-					class:sel={form.standings_order === 'win_rate'}
-					onclick={() => (form.standings_order = 'win_rate')}
-				>
-					<span class="font-semibold">{t('settings.orderByWinRate')}</span>
-					<span class="vis-d">{t('settings.orderByWinRateHint')}</span>
-				</button>
-			</div>
-		</div>
-
-		<button class="btn btn-primary self-start" disabled={saving || !dirty} onclick={save}>
-			{saving ? t('common.saving') : t('settings.saveChanges')}
-		</button>
-	</section>
-
-	<section class="card flex flex-col gap-3 bg-base-100 p-5">
-		<h3 class="stitle">{t('settings.publicLink')}</h3>
-		{#if dirty && form.visibility !== group.visibility}
-			<p class="hint">{t('settings.linkUnsavedHint')}</p>
-		{/if}
-		{#if shareUrl}
-			<Copyable
-				copyableText={shareUrl}
-				copyLabel={t('common.copy')}
-				copiedLabel={t('toast.linkCopied')}
-				class="sharelink"
-			>
-				<span class="sharetext">{shareUrl}</span>
-			</Copyable>
-			<p class="hint">
-				{group.visibility === 'public'
-					? t('settings.publicLinkHint')
-					: t('settings.privateLinkHint')}
-			</p>
-			{#if group.visibility === 'private'}
-				<button class="btn btn-sm self-start" onclick={rotateToken}>
-					{t('settings.rotateToken')}
-				</button>
-			{/if}
-		{:else}
-			<p class="hint">{t('settings.noLinkYet')}</p>
-			<button class="btn btn-sm self-start" onclick={rotateToken}>
-				{t('settings.generateLink')}
-			</button>
-		{/if}
-	</section>
-
-	<section class="card flex flex-col gap-3 bg-base-100 p-5">
-		<h3 class="stitle">{t('settings.players')}</h3>
-		{#if loading}
-			<p class="hint">{t('common.loading')}</p>
-		{:else if players.length === 0}
-			<p class="hint">{t('settings.noPlayers')}</p>
-		{:else}
-			<div class="names">
-				{#each players as player (player.id)}
-					{#if editingId === player.id}
-						<span class="nchip editing">
-							<input
-								class="rename"
-								aria-label={t('settings.renamePlayer', { name: player.name })}
-								bind:value={editingName}
-								use:autofocus
-								onkeydown={(e) => {
-									if (e.key === 'Enter') {
-										e.preventDefault();
-										renamePlayer(player);
-									} else if (e.key === 'Escape') {
-										cancelRename();
-									}
-								}}
-								onblur={() => renamePlayer(player)}
-							/>
-						</span>
-					{:else}
-						<span class="nchip" class:off={!player.active}>
-							<button
-								type="button"
-								class="nname"
-								aria-label={t('settings.editProfile', { name: player.name })}
-								onclick={() => profileModal?.open(player)}
-							>
-								<Avatar
-									name={player.name}
-									src={ownerPhotoUrl(group.id, player.id, player.photo_version)}
-									size="1.375rem"
-								/>
-								{player.name}
-							</button>
-							<button
-								type="button"
-								class="nx edit hit-44"
-								aria-label={t('settings.renamePlayer', { name: player.name })}
-								onclick={() => startRename(player)}
-							>
-								<Icon name="edit" class="size-3" />
-							</button>
-							{#if player.active}
-								<button
-									type="button"
-									class="nx hit-44"
-									aria-label={t('common.remove')}
-									onclick={() => removePlayer(player)}
-								>
-									<Icon name="close" class="size-3" />
-								</button>
-							{:else}
-								<button
-									type="button"
-									class="nx hit-44"
-									aria-label={t('settings.reactivate', { name: player.name })}
-									onclick={() => reactivate(player)}
-								>
-									<Icon name="restore" class="size-3" />
-								</button>
-							{/if}
-						</span>
-					{/if}
-				{/each}
-			</div>
-			{#if players.some((p) => !p.active)}
-				<p class="hint">{t('settings.inactiveHint')}</p>
-			{/if}
-		{/if}
-		<div class="addrow">
-			<input
-				class="input input-sm min-w-0 flex-1"
-				placeholder={t('settings.playerPlaceholder')}
-				bind:value={newPlayer}
-				onkeydown={(e) => {
-					if (e.key === 'Enter') {
-						e.preventDefault();
-						addPlayer();
-					}
-				}}
-			/>
-			<button class="btn btn-sm" disabled={!newPlayer.trim()} onclick={addPlayer}>
-				{t('common.add')}
-			</button>
-		</div>
-	</section>
-
-	<PlayerProfileModal
-		bind:this={profileModal}
-		groupId={group.id}
-		{positions}
-		onsaved={profileSaved}
-	/>
-
-	<section class="card flex flex-col gap-3 bg-base-100 p-5">
-		<h3 class="stitle">{t('settings.venues')}</h3>
-		{#if venues.length}
-			<div class="names">
-				{#each venues as venue (venue.id)}
-					<span class="nchip">
-						{venue.name}
-						<button
-							type="button"
-							class="nx hit-44"
-							aria-label={t('common.remove')}
-							onclick={() => removeVenue(venue)}
-						>
-							<Icon name="close" class="size-3" />
-						</button>
-					</span>
-				{/each}
-			</div>
-		{/if}
-		<div class="addrow">
-			<input
-				class="input input-sm min-w-0 flex-1"
-				placeholder={t('settings.addPlaceholder')}
-				bind:value={newVenue}
-				onkeydown={(e) => {
-					if (e.key === 'Enter') {
-						e.preventDefault();
-						addVenue();
-					}
-				}}
-			/>
-			<button class="btn btn-sm" disabled={!newVenue.trim()} onclick={addVenue}>
-				{t('common.add')}
-			</button>
-		</div>
-
-		{#if venues.length}
+	<div class="col">
+		<section class="card flex flex-col gap-4 bg-base-100 p-5">
+			<h3 class="stitle">{t('settings.group')}</h3>
 			<div class="block">
-				<span class="blabel" id="dv-label">{t('settings.defaultVenue')}</span>
-				<Select
-					options={venueOptions}
-					bind:value={() => form.default_venue_id, (value) => (form.default_venue_id = value ?? '')}
-					placeholder={t('settings.noDefaultVenue')}
-					clearable={form.default_venue_id !== ''}
-					clearLabel={t('common.remove')}
-					aria-labelledby="dv-label"
-					class="w-full max-w-sm"
+				<label class="blabel" for="s-name">{t('common.name')}</label>
+				<input
+					id="s-name"
+					class="input w-full"
+					maxlength="80"
+					bind:value={form.name}
+					aria-invalid={Boolean(fieldErrors.name)}
+					aria-describedby={fieldErrors.name ? 's-name-error' : undefined}
 				/>
-				<p class="hint">{t('settings.defaultVenueHint')}</p>
+				{#if fieldErrors.name}
+					<span id="s-name-error" class="ferror">{fieldErrors.name}</span>
+				{:else if form.name !== group.name}
+					<span class="hint">{t('settings.renameMovesLink')}</span>
+				{/if}
 			</div>
-		{/if}
-	</section>
+			<div class="block">
+				<label class="blabel" for="s-desc">{t('common.description')}</label>
+				<input id="s-desc" class="input w-full" maxlength="500" bind:value={form.description} />
+			</div>
+			<div class="block">
+				<span class="blabel" id="s-vis-label">{t('group.visibility')}</span>
+				<div class="vis" role="radiogroup" aria-labelledby="s-vis-label">
+					<button
+						type="button"
+						id="s-vis-public"
+						class="vis-opt"
+						class:sel={form.visibility === 'public'}
+						role="radio"
+						aria-checked={form.visibility === 'public'}
+						tabindex={form.visibility === 'public' ? 0 : -1}
+						onkeydown={(e) =>
+							radioKeys(e, VISIBILITIES, form.visibility, (v) => (form.visibility = v), 's-vis')}
+						onclick={() => (form.visibility = 'public')}
+					>
+						<Icon name="globe" class="size-5" />
+						<span class="font-semibold">{t('group.public')}</span>
+						<span class="vis-d">{t('group.publicHint')}</span>
+					</button>
+					<button
+						type="button"
+						id="s-vis-private"
+						class="vis-opt"
+						class:sel={form.visibility === 'private'}
+						role="radio"
+						aria-checked={form.visibility === 'private'}
+						tabindex={form.visibility === 'private' ? 0 : -1}
+						onkeydown={(e) =>
+							radioKeys(e, VISIBILITIES, form.visibility, (v) => (form.visibility = v), 's-vis')}
+						onclick={() => (form.visibility = 'private')}
+					>
+						<Icon name="lock" class="size-5" />
+						<span class="font-semibold">{t('group.private')}</span>
+						<span class="vis-d">{t('group.privateHint')}</span>
+					</button>
+				</div>
+			</div>
 
-	<section class="card danger flex flex-col gap-3 bg-base-100 p-5">
-		<h3 class="stitle text-error">{t('settings.dangerZone')}</h3>
-		<p class="hint">
-			{t('settings.deleteWarningPre')}
-			<b>{t('settings.deleteWarningStrong')}</b>
-			{t('settings.deleteWarningPost')}
-		</p>
-		<button class="btn btn-error btn-soft self-start" onclick={removeGroup}>
-			{t('settings.deleteGroup')}
-		</button>
-	</section>
+			<div class="block">
+				<span class="blabel">{t('settings.tracking')}</span>
+				<label class="check">
+					<input type="checkbox" class="checkbox checkbox-sm" bind:checked={form.track_scorers} />
+					<span>{t('settings.trackScorers')}</span>
+				</label>
+				<label class="check" class:disabled={!form.track_scorers}>
+					<input
+						type="checkbox"
+						class="checkbox checkbox-sm"
+						bind:checked={form.track_assists}
+						disabled={!form.track_scorers}
+					/>
+					<span>
+						{t('settings.trackAssists')}
+						{#if !form.track_scorers}
+							<span class="hint block">{t('settings.trackAssistsNeedsScorers')}</span>
+						{/if}
+					</span>
+				</label>
+			</div>
+
+			<div
+				class="block"
+				role="group"
+				aria-labelledby="s-points-label"
+				aria-describedby={fieldErrors.points ? 's-points-error' : undefined}
+			>
+				<span class="blabel" id="s-points-label">{t('settings.points')}</span>
+				<div class="points">
+					<label class="pt">
+						<span>{t('settings.winPoints')}</span>
+						<input
+							class="input input-sm"
+							type="number"
+							min="0"
+							max={POINTS_MAX}
+							step="1"
+							bind:value={form.win_points}
+							aria-invalid={Boolean(fieldErrors.points)}
+						/>
+					</label>
+					<label class="pt">
+						<span>{t('settings.drawPoints')}</span>
+						<input
+							class="input input-sm"
+							type="number"
+							min="0"
+							max={POINTS_MAX}
+							step="1"
+							bind:value={form.draw_points}
+							aria-invalid={Boolean(fieldErrors.points)}
+						/>
+					</label>
+					<label class="pt">
+						<span>{t('settings.lossPoints')}</span>
+						<input
+							class="input input-sm"
+							type="number"
+							min="0"
+							max={POINTS_MAX}
+							step="1"
+							bind:value={form.loss_points}
+							aria-invalid={Boolean(fieldErrors.points)}
+						/>
+					</label>
+				</div>
+				{#if fieldErrors.points}
+					<span id="s-points-error" class="ferror">{fieldErrors.points}</span>
+				{/if}
+			</div>
+
+			<div class="block">
+				<label class="blabel" for="outfield-players">{t('settings.outfieldPlayers')}</label>
+				<input
+					id="outfield-players"
+					class="input input-sm w-24"
+					type="number"
+					min="1"
+					max={OUTFIELD_MAX}
+					step="1"
+					bind:value={form.outfield_players}
+					aria-invalid={Boolean(fieldErrors.outfield)}
+					aria-describedby={fieldErrors.outfield ? 's-outfield-error' : undefined}
+				/>
+				{#if fieldErrors.outfield}
+					<span id="s-outfield-error" class="ferror">{fieldErrors.outfield}</span>
+				{/if}
+			</div>
+
+			<div class="block">
+				<span class="blabel" id="s-order-label">{t('settings.standingsOrder')}</span>
+				<div class="vis" role="radiogroup" aria-labelledby="s-order-label">
+					<button
+						type="button"
+						id="s-order-points"
+						class="vis-opt"
+						class:sel={form.standings_order === 'points'}
+						role="radio"
+						aria-checked={form.standings_order === 'points'}
+						tabindex={form.standings_order === 'points' ? 0 : -1}
+						onkeydown={(e) =>
+							radioKeys(
+								e,
+								STANDINGS_ORDERS,
+								form.standings_order,
+								(v) => (form.standings_order = v),
+								's-order'
+							)}
+						onclick={() => (form.standings_order = 'points')}
+					>
+						<span class="font-semibold">{t('settings.orderByPoints')}</span>
+						<span class="vis-d">{t('settings.orderByPointsHint')}</span>
+					</button>
+					<button
+						type="button"
+						id="s-order-win_rate"
+						class="vis-opt"
+						class:sel={form.standings_order === 'win_rate'}
+						role="radio"
+						aria-checked={form.standings_order === 'win_rate'}
+						tabindex={form.standings_order === 'win_rate' ? 0 : -1}
+						onkeydown={(e) =>
+							radioKeys(
+								e,
+								STANDINGS_ORDERS,
+								form.standings_order,
+								(v) => (form.standings_order = v),
+								's-order'
+							)}
+						onclick={() => (form.standings_order = 'win_rate')}
+					>
+						<span class="font-semibold">{t('settings.orderByWinRate')}</span>
+						<span class="vis-d">{t('settings.orderByWinRateHint')}</span>
+					</button>
+				</div>
+			</div>
+
+			{#if error}<div class="alert alert-soft alert-error" role="alert">{error}</div>{/if}
+			<button class="btn btn-primary self-start" disabled={saving || !dirty || invalid} onclick={save}>
+				{saving ? t('common.saving') : t('settings.saveChanges')}
+			</button>
+		</section>
+	</div>
+
+	<div class="col">
+		<section class="card flex flex-col gap-3 bg-base-100 p-5">
+			<h3 class="stitle">{t('settings.publicLink')}</h3>
+			{#if dirty && form.visibility !== group.visibility}
+				<p class="hint">{t('settings.linkUnsavedHint')}</p>
+			{/if}
+			{#if shareUrl}
+				<button type="button" class="sharelink" onclick={copyShareLink}>
+					<span class="sharetext">{shareUrl}</span>
+					<Icon name="copy" class="size-4 shrink-0" />
+					<span class="sr-only">{t('common.copy')}</span>
+				</button>
+				{#if group.visibility === 'private'}
+					<p class="hint">{t('settings.privateLinkHint')}</p>
+					<button class="btn btn-sm self-start" onclick={rotateToken}>
+						{t('settings.rotateToken')}
+					</button>
+				{/if}
+			{:else}
+				<p class="hint">{t('settings.noLinkYet')}</p>
+				<button class="btn btn-sm self-start" onclick={rotateToken}>
+					{t('settings.generateLink')}
+				</button>
+			{/if}
+		</section>
+
+		<section class="card flex flex-col gap-3 bg-base-100 p-5">
+			<h3 class="stitle">{t('settings.players')}</h3>
+			{#if players.length === 0}
+				<p class="hint">{t('settings.noPlayers')}</p>
+			{:else}
+				<div class="names">
+					{#each players as player (player.id)}
+						{#if editingId === player.id}
+							<span class="nchip editing">
+								<input
+									class="rename"
+									aria-label={t('settings.renamePlayer', { name: player.name })}
+									bind:value={editingName}
+									use:autofocus
+									onkeydown={(e) => {
+										if (e.key === 'Enter') {
+											e.preventDefault();
+											renamePlayer(player);
+										} else if (e.key === 'Escape') {
+											cancelRename();
+										}
+									}}
+									onblur={() => renamePlayer(player)}
+								/>
+							</span>
+						{:else}
+							<span class="nchip" class:off={!player.active}>
+								<button
+									type="button"
+									class="nname"
+									aria-label={t('settings.editProfile', { name: player.name })}
+									onclick={() => profileModal?.open(player)}
+								>
+									<Avatar
+										name={player.name}
+										src={ownerPhotoUrl(group.id, player.id, player.photo_version)}
+										size="1.375rem"
+									/>
+									{player.name}
+								</button>
+								<button
+									type="button"
+									class="nx edit"
+									aria-label={t('settings.renamePlayer', { name: player.name })}
+									onclick={() => startRename(player)}
+								>
+									<Icon name="edit" class="size-3.5" />
+								</button>
+								{#if !player.active}
+									<button
+										type="button"
+										class="nx"
+										aria-label={t('settings.reactivate', { name: player.name })}
+										onclick={() => reactivate(player)}
+									>
+										<Icon name="restore" class="size-3.5" />
+									</button>
+								{/if}
+							</span>
+						{/if}
+					{/each}
+				</div>
+				{#if players.some((p) => !p.active)}
+					<p class="hint">{t('settings.inactiveHint')}</p>
+				{/if}
+			{/if}
+			<div class="addrow">
+				<input
+					class="input input-sm min-w-0 flex-1"
+					placeholder={t('settings.playerPlaceholder')}
+					bind:value={newPlayer}
+					onkeydown={(e) => {
+						if (e.key === 'Enter') {
+							e.preventDefault();
+							addPlayer();
+						}
+					}}
+				/>
+				<button class="btn btn-sm" disabled={!newPlayer.trim()} onclick={addPlayer}>
+					{t('common.add')}
+				</button>
+			</div>
+		</section>
+
+		<PlayerProfileModal
+			bind:this={profileModal}
+			groupId={group.id}
+			{positions}
+			onsaved={profileSaved}
+			onremove={removePlayer}
+		/>
+
+		<section class="card flex flex-col gap-3 bg-base-100 p-5">
+			<h3 class="stitle">{t('settings.venues')}</h3>
+			{#if venues.length}
+				<div class="names">
+					{#each venues as venue (venue.id)}
+						<span class="nchip">
+							{venue.name}
+							<button
+								type="button"
+								class="nx"
+								aria-label={t('settings.removeVenue', { name: venue.name })}
+								onclick={() => removeVenue(venue)}
+							>
+								<Icon name="close" class="size-3.5" />
+							</button>
+						</span>
+					{/each}
+				</div>
+			{/if}
+			<div class="addrow">
+				<input
+					class="input input-sm min-w-0 flex-1"
+					placeholder={t('settings.addPlaceholder')}
+					bind:value={newVenue}
+					onkeydown={(e) => {
+						if (e.key === 'Enter') {
+							e.preventDefault();
+							addVenue();
+						}
+					}}
+				/>
+				<button class="btn btn-sm" disabled={!newVenue.trim()} onclick={addVenue}>
+					{t('common.add')}
+				</button>
+			</div>
+
+			{#if venues.length}
+				<div class="block">
+					<span class="blabel" id="dv-label">{t('settings.defaultVenue')}</span>
+					<Select
+						options={venueOptions}
+						bind:value={() => form.default_venue_id, (value) => (form.default_venue_id = value ?? '')}
+						placeholder={t('settings.noDefaultVenue')}
+						clearable={form.default_venue_id !== ''}
+						clearLabel={t('common.remove')}
+						aria-labelledby="dv-label"
+						class="w-full max-w-sm"
+					/>
+					<p class="hint">{t('settings.defaultVenueHint')}</p>
+				</div>
+			{/if}
+		</section>
+
+		<section class="card danger flex flex-col gap-3 bg-base-100 p-5">
+			<h3 class="stitle text-error">{t('settings.dangerZone')}</h3>
+			<p class="hint">
+				{t('settings.deleteWarningPre')}
+				<b>{t('settings.deleteWarningStrong')}</b>
+				{t('settings.deleteWarningPost')}
+			</p>
+			<button class="btn btn-error btn-soft self-start" onclick={removeGroup}>
+				{t('settings.deleteGroup')}
+			</button>
+		</section>
+	</div>
 </div>
 
 <style>
 	.settings {
-		display: flex;
-		flex-direction: column;
+		display: grid;
 		gap: 16px;
 		max-width: var(--form-width);
 		margin-inline: auto;
+	}
+	.col {
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+		min-width: 0;
+	}
+	@media (min-width: 1200px) {
+		.settings {
+			grid-template-columns: 1fr 1fr;
+			align-items: start;
+			max-width: none;
+		}
 	}
 	.stitle {
 		font-size: 0.78rem;
@@ -564,6 +731,10 @@
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
+	}
+	.ferror {
+		font-size: 0.78rem;
+		color: var(--color-error);
 	}
 	.vis {
 		display: grid;
@@ -638,8 +809,8 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 4px;
-		min-height: 32px;
-		padding: 4px 6px 4px 5px;
+		min-height: 36px;
+		padding: 3px 3px 3px 5px;
 		border: 1px solid color-mix(in oklch, var(--color-base-content) 15%, transparent);
 		border-radius: var(--radius-field);
 		font-size: 0.82rem;
@@ -648,6 +819,7 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;
+		min-height: 28px;
 		border: 0;
 		background: none;
 		font: inherit;
@@ -664,8 +836,8 @@
 	.nx {
 		display: grid;
 		place-items: center;
-		width: 20px;
-		height: 20px;
+		width: 28px;
+		height: 28px;
 		border: 0;
 		border-radius: 999px;
 		background: none;
@@ -699,14 +871,26 @@
 	.danger {
 		border-color: color-mix(in oklch, var(--color-error) 35%, transparent);
 	}
-	:global(.sharelink) {
+	.sharelink {
 		display: flex;
 		align-items: center;
+		justify-content: space-between;
 		gap: 8px;
 		min-width: 0;
+		min-height: 44px;
 		padding: 8px 10px;
 		border: 1px solid color-mix(in oklch, var(--color-base-content) 15%, transparent);
 		border-radius: var(--radius-field);
+		background: none;
+		color: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+	.sharelink:hover {
+		border-color: var(--color-primary);
+	}
+	.sharelink :global(svg) {
+		color: var(--ink-muted);
 	}
 	.sharetext {
 		min-width: 0;

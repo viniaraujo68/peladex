@@ -41,6 +41,8 @@
 	let group = $state(/** @type {import('$lib/types.js').Group|null} */ (null));
 	let matchdays = $state(/** @type {import('$lib/types.js').Matchday[]} */ ([]));
 	let players = $state(/** @type {import('$lib/types.js').Player[]} */ ([]));
+	let venues = $state(/** @type {import('$lib/types.js').Named[]} */ ([]));
+	let positions = $state(/** @type {import('$lib/types.js').Position[]} */ ([]));
 	let stats = $state(/** @type {import('$lib/types.js').Stats|null} */ (null));
 	let evolution = $state(/** @type {import('$lib/types.js').Evolution|null} */ (null));
 	let timeline = $state(/** @type {import('$lib/types.js').Timeline|null} */ (null));
@@ -71,19 +73,24 @@
 	});
 
 	$effect(() => {
-		if (groupId && auth.user) loadAll();
+		if (groupId && auth.user) untrack(loadAll);
 	});
 
 	async function loadAll() {
 		loading = true;
 		error = '';
 		try {
-			[group, matchdays, players] = await Promise.all([
-				get(`/groups/${groupId}`),
-				get(`/groups/${groupId}/matchdays`),
-				get(`/groups/${groupId}/players`)
-			]);
-			await loadAnalysis();
+			[[group, matchdays, players, venues, positions], [stats, evolution, timeline]] =
+				await Promise.all([
+					Promise.all([
+						get(`/groups/${groupId}`),
+						get(`/groups/${groupId}/matchdays`),
+						get(`/groups/${groupId}/players`),
+						get(`/groups/${groupId}/venues`),
+						get(`/groups/${groupId}/positions`)
+					]),
+					fetchPeriod(filterQuery)
+				]);
 		} catch (e) {
 			error = errorStatus(e) === 403 ? t('group.accessDenied') : errorMessage(e);
 		} finally {
@@ -99,10 +106,6 @@
 			get(`/groups/${groupId}/evolution${suffix}`),
 			get(`/groups/${groupId}/timeline${suffix}`)
 		]);
-	}
-
-	async function loadAnalysis() {
-		[stats, evolution, timeline] = await fetchPeriod(filterQuery);
 	}
 
 	/** @param {unknown} e */
@@ -127,8 +130,10 @@
 
 	async function refreshData() {
 		try {
-			matchdays = await get(`/groups/${groupId}/matchdays`);
-			await loadAnalysis();
+			[matchdays, [stats, evolution, timeline]] = await Promise.all([
+				get(`/groups/${groupId}/matchdays`),
+				fetchPeriod(filterQuery)
+			]);
 		} catch (e) {
 			toast.error(t('group.refreshFailed', { message: errorMessage(e) }));
 		}
@@ -192,8 +197,7 @@
 	<div {@attach revealActiveTab(view.tab)}>
 		<Tabs
 			{tabs}
-			value={view.tab}
-			onchange={view.setTab}
+			bind:value={() => view.tab, view.setTab}
 			label={t('tab.sections')}
 			idPrefix="tab"
 			controls="group-panel"
@@ -256,7 +260,7 @@
 				onDelete={deleteMatchday}
 			/>
 		{:else if view.tab === 'settings'}
-			<GroupSettings {group} onchange={onGroupChange} />
+			<GroupSettings {group} bind:players bind:venues {positions} onchange={onGroupChange} />
 		{:else}
 			<GroupAnalysisPanel
 				{view}
