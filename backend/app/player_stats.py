@@ -333,6 +333,7 @@ def player_row(pid: int, name: str, bucket: Bucket, group: models.Group,
     days = bucket.matchdays
     matches = bucket.matches
     team_goals = bucket.team_goals
+    goal_difference = team_goals - bucket.goals_conceded
     contributions = bucket.goals + bucket.assists
     current_streak, best_streak = _streaks(entries)
     return schemas.PlayerRow(
@@ -358,9 +359,14 @@ def player_row(pid: int, name: str, bucket: Bucket, group: models.Group,
         assists_per_match=_ratio(bucket.assists, matches),
         contributions_per_match=_ratio(contributions, matches),
         team_goals=team_goals,
+        team_goals_per_match=_ratio(team_goals, matches),
+        team_goals_per_matchday=_ratio(team_goals, days),
         goals_conceded=bucket.goals_conceded,
         goals_conceded_per_match=_ratio(bucket.goals_conceded, matches),
         goals_conceded_per_matchday=_ratio(bucket.goals_conceded, days),
+        goal_difference=goal_difference,
+        goal_difference_per_match=_ratio(goal_difference, matches),
+        goal_difference_per_matchday=_ratio(goal_difference, days),
         goal_share=_share(bucket.goals, team_goals),
         assist_share=_share(bucket.assists, team_goals),
         contribution_share=_share(contributions, team_goals),

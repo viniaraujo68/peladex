@@ -296,9 +296,14 @@ class PlayerRow(BaseModel):
     assists_per_match: float
     contributions_per_match: float
     team_goals: int
+    team_goals_per_match: float
+    team_goals_per_matchday: float
     goals_conceded: int
     goals_conceded_per_match: float
     goals_conceded_per_matchday: float
+    goal_difference: int
+    goal_difference_per_match: float
+    goal_difference_per_matchday: float
     goal_share: float | None
     assist_share: float | None
     contribution_share: float | None
