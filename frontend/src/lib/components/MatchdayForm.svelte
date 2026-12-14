@@ -5,6 +5,7 @@
 	import { Combobox, DragHandle, SegmentedControl, Select } from '@viniaraujo68/plinth/components';
 	import { confirm } from '@viniaraujo68/plinth/confirm';
 	import { toast } from '@viniaraujo68/plinth/toast';
+	import { formatMatchdayDate } from '$lib/format.svelte.js';
 	import { post, errorMessage } from '$lib/http.js';
 	import { i18n, localeTag, t, teamName } from '$lib/i18n.svelte.js';
 	import { nextMatch } from '$lib/rotation.js';
@@ -31,6 +32,7 @@
 	 *   catalogs: { players: import('$lib/types.js').Player[], venues: import('$lib/types.js').Named[] },
 	 *   matchday?: import('$lib/types.js').Matchday|null,
 	 *   lastMatchday?: import('$lib/types.js').Matchday|null,
+	 *   existingDays?: { id: number, date: string }[],
 	 *   editing?: boolean,
 	 *   saving?: boolean,
 	 *   trackScorers?: boolean,
@@ -45,6 +47,7 @@
 		catalogs,
 		matchday = null,
 		lastMatchday = null,
+		existingDays = [],
 		editing = false,
 		saving = false,
 		trackScorers = true,
@@ -59,6 +62,7 @@
 	const MAX_TEAMS = 20;
 	const MAX_TEAM_PLAYERS = 40;
 	const MAX_NOTES_LENGTH = 2000;
+	const MIN_DATE = '2000-01-01';
 
 	/** @param {string} color */
 	function colorName(color) {
@@ -82,6 +86,7 @@
 	}
 	const today = $derived(ymd(now));
 	const yesterday = $derived(ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)));
+	const maxDate = $derived(ymd(new Date(now.getFullYear() + 1, now.getMonth(), now.getDate())));
 
 	/** @typedef {{ key: number, name: string, color: string, playerIds: number[] }} TeamDraft */
 	/** @typedef {import('$lib/matchDraft.js').GoalDraft} GoalDraft */
@@ -186,6 +191,11 @@
 
 	const rosterPlayers = $derived(players.filter((p) => p.active || assigned.has(p.id)));
 	const playingIds = $derived([...assigned.keys()]);
+	const mvpPlaying = $derived(mvpId !== '' && assigned.has(Number(mvpId)));
+	const sameDay = $derived(
+		existingDays.find((day) => day.date === date && day.id !== matchday?.id) ?? null
+	);
+	const dateInRange = $derived(date >= MIN_DATE && date <= maxDate);
 
 	const freePresets = $derived.by(() => {
 		const taken = new Set(teams.map((team) => tidyName(team.name)));
@@ -496,6 +506,8 @@
 		/** @type {string[]} */
 		const found = [];
 		if (picker) found.push(t('picker.unfinished'));
+		if (!dateInRange) found.push(t('day.dateOutOfRange'));
+		if (sameDay) found.push(t('day.dateTaken', { date: formatMatchdayDate(sameDay.date) }));
 		if (teams.length < 2) found.push(t('day.needTwoTeams'));
 		if (teams.some((team) => !team.name.trim())) found.push(t('day.needTeamName'));
 		const names = teams.map((team) => tidyName(team.name)).filter(Boolean);
@@ -508,10 +520,25 @@
 		if (matches.some((m) => m.goals.length > m.homeScore + m.awayScore)) {
 			found.push(t('day.tooManyGoals'));
 		}
+		if (trackScorers) {
+			for (const [index, match] of matches.entries()) {
+				const stray = match.goals.find((goal) => creditedSide(match, goal, teamOf) === null);
+				if (stray) {
+					found.push(
+						t('day.goalOffMatchProblem', {
+							n: index + 1,
+							name: nameById.get(stray.playerId) ?? '?'
+						})
+					);
+					break;
+				}
+			}
+		}
 		return found;
 	});
 
 	const mismatchCount = $derived(matches.filter(mismatched).length);
+	const canSave = $derived(!problems.length && matches.length > 0);
 
 	const savedTeams = $derived.by(() => {
 		const used = teams
@@ -635,8 +662,8 @@
 	async function submit(ev) {
 		ev.preventDefault();
 		formError = '';
-		if (problems.length) {
-			formError = problems[0];
+		if (!canSave) {
+			formError = problems[0] ?? t('day.needMatch');
 			return;
 		}
 		submitting = true;
@@ -644,7 +671,7 @@
 		const payload = {
 			date,
 			venue_id: venueId ? Number(venueId) : null,
-			mvp_player_id: mvpId ? Number(mvpId) : null,
+			mvp_player_id: mvpPlaying ? Number(mvpId) : null,
 			notes,
 			teams: savedTeams.map((index) => ({
 				name: tidyName(teams[index].name),
@@ -743,9 +770,21 @@
 						class="input mt-2 w-full"
 						type="date"
 						aria-label={t('day.date')}
+						min={MIN_DATE}
+						max={maxDate}
 						bind:value={date}
 						required
 					/>
+				{/if}
+				{#if sameDay}
+					<p class="mwarn">
+						{t('day.dateTaken', { date: formatMatchdayDate(sameDay.date) })}
+						<a class="link" href={`/groups/${groupId}/matchdays/new?edit=${sameDay.id}`}>
+							{t('day.editSameDay')}
+						</a>
+					</p>
+				{:else if !dateInRange}
+					<p class="mwarn">{t('day.dateOutOfRange')}</p>
 				{/if}
 			</div>
 
@@ -1191,10 +1230,10 @@
 			<span class="blabel" id="mvp-label">{t('day.mvp')}</span>
 			<Combobox
 				options={mvpOptions}
-				bind:value={() => mvpId || null, (value) => (mvpId = value ?? '')}
+				bind:value={() => (mvpPlaying ? mvpId : null), (value) => (mvpId = value ?? '')}
 				placeholder={t('day.mvpSearch')}
 				emptyLabel={t('day.mvpNoMatch')}
-				clearable={mvpId !== ''}
+				clearable={mvpPlaying}
 				clearLabel={t('common.remove')}
 				aria-labelledby="mvp-label"
 				class="w-full"
@@ -1207,6 +1246,8 @@
 		<div class="savestatus">
 			{#if problems.length}
 				<span class="text-error">{problems[0]}</span>
+			{:else if !matches.length}
+				<span class="text-base-content/65">{t('day.needMatch')}</span>
 			{:else if mismatchCount > 0}
 				<span class="text-[var(--ink-warning)]">{t('day.goalMismatch')}</span>
 			{:else}
@@ -1217,7 +1258,7 @@
 		</div>
 		<div class="flex items-center gap-2">
 			<button type="button" class="btn" onclick={oncancel}>{t('common.cancel')}</button>
-			<button class="btn btn-primary" disabled={saving || submitting || problems.length > 0}>
+			<button class="btn btn-primary" disabled={saving || submitting || !canSave}>
 				{saving || submitting ? t('day.saving') : t('day.save')}
 			</button>
 		</div>
