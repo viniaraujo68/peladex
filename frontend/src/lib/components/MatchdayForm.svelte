@@ -7,6 +7,7 @@
 	import { toast } from '@viniaraujo68/plinth/toast';
 	import { formatMatchdayDate } from '$lib/format.svelte.js';
 	import { post, errorMessage } from '$lib/http.js';
+	import { auth } from '$lib/stores/auth.svelte.js';
 	import { i18n, localeTag, t, teamName } from '$lib/i18n.svelte.js';
 	import { nextMatch } from '$lib/rotation.js';
 	import { explicitTeamColor } from '$lib/teamColor.js';
@@ -628,7 +629,12 @@
 	}
 
 	beforeNavigate((nav) => {
-		if (leaveConfirmed || !dirty || submitting || nav.willUnload) return;
+		if (leaveConfirmed || !dirty || nav.willUnload) return;
+		if (auth.sessionEnded) {
+			draft.save(stateJson);
+			return;
+		}
+		if (submitting) return;
 		nav.cancel();
 		void confirmLeave(nav);
 	});

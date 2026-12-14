@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { get, errorMessage } from '$lib/http.js';
 	import { auth } from '$lib/stores/auth.svelte.js';
-	import { loginUrl } from '@viniaraujo68/plinth/routing';
+	import { goToLogin } from '$lib/user.js';
 	import { t } from '$lib/i18n.svelte.js';
 	import { setGroupTracking } from '$lib/tracking.svelte.js';
 	import ImportPanel from '$lib/components/ImportPanel.svelte';
@@ -17,7 +17,7 @@
 	setGroupTracking(() => group);
 
 	$effect(() => {
-		if (auth.ready && !auth.user) goto(loginUrl(page.url));
+		if (auth.ready && !auth.user) goToLogin(page.url);
 	});
 
 	$effect(() => {

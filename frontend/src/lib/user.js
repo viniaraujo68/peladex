@@ -41,3 +41,17 @@ export function returnPath(url) {
 
 /** @param {URL} url */
 export const loginUrl = (url) => withNext('/login', returnPath(url));
+
+/** @type {Promise<void>|null} */
+let loginUnderWay = null;
+
+export const goingToLogin = () => loginUnderWay !== null;
+
+/** @param {URL} url */
+export function goToLogin(url) {
+	const done = () => {
+		loginUnderWay = null;
+	};
+	loginUnderWay ??= goto(loginUrl(url)).then(done, done);
+	return loginUnderWay;
+}

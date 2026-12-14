@@ -8,7 +8,7 @@
 	import { del, get, errorMessage, errorStatus } from '$lib/http.js';
 	import { auth } from '$lib/stores/auth.svelte.js';
 	import { formatMatchdayDate } from '$lib/format.svelte.js';
-	import { loginUrl } from '$lib/user.js';
+	import { goToLogin } from '$lib/user.js';
 	import { setGroupTracking } from '$lib/tracking.svelte.js';
 	import { revealActiveTab } from '$lib/scroll.js';
 	import { t } from '$lib/i18n.svelte.js';
@@ -69,7 +69,7 @@
 		withQuery(`/groups/${groupId}/players/${playerId}`, profileQuery);
 
 	$effect(() => {
-		if (auth.ready && !auth.user) goto(loginUrl(page.url));
+		if (auth.ready && !auth.user) goToLogin(page.url);
 	});
 
 	$effect(() => {

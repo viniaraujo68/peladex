@@ -19,7 +19,7 @@
 	import { setUserContext } from '@viniaraujo68/plinth/user';
 	import { setSessionLostHandler } from '$lib/http.js';
 	import { auth, endSession, loadUser } from '$lib/stores/auth.svelte.js';
-	import { loginUrl, returnPath, user } from '$lib/user.js';
+	import { goingToLogin, goToLogin, returnPath, user } from '$lib/user.js';
 	import { i18n, t } from '$lib/i18n.svelte.js';
 	import BrandMark from '$lib/components/BrandMark.svelte';
 
@@ -30,8 +30,8 @@
 
 	onMount(() => {
 		setSessionLostHandler(() => {
-			if (!endSession()) return false;
-			goto(loginUrl(page.url));
+			if (!endSession() && !goingToLogin()) return false;
+			goToLogin(page.url);
 			return true;
 		});
 		loadUser();
