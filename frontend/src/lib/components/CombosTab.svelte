@@ -6,6 +6,7 @@
 	import { errorMessage, get, post } from '$lib/http.js';
 	import { t } from '$lib/i18n.svelte.js';
 	import { periodQuery } from '$lib/period.js';
+	import { clampMinMatchdays } from './MinMatchdaysField.svelte';
 	import PairLeaderboard from './PairLeaderboard.svelte';
 	import PlayerCompare from './PlayerCompare.svelte';
 	import RivalryBoard from './RivalryBoard.svelte';
@@ -31,7 +32,9 @@
 
 	const a = $derived(readIdListParam(page.url.searchParams, 'a'));
 	const b = $derived(readIdListParam(page.url.searchParams, 'b'));
-	const minMatchdays = $derived(Number(page.url.searchParams.get('min_matchdays')) || DEFAULT_MIN_MATCHDAYS);
+	const minMatchdays = $derived(
+		clampMinMatchdays(page.url.searchParams.get('min_matchdays'), DEFAULT_MIN_MATCHDAYS)
+	);
 
 	const accessSuffix = $derived(access ? `?${access}` : '');
 	const boardQuery = $derived(
