@@ -1,11 +1,14 @@
 import pytest
 
 
-@pytest.mark.parametrize("url", [
-    "/api/groups",
-    "/api/groups/{group}/players",
-    "/api/groups/{group}/venues",
-])
+@pytest.mark.parametrize(
+    "url",
+    [
+        "/api/groups",
+        "/api/groups/{group}/players",
+        "/api/groups/{group}/venues",
+    ],
+)
 def test_a_name_that_is_only_blanks_or_invisible_characters_is_refused(api, group, url):
     r = api.post(url.format(group=group), json={"name": " \u200b\u00a0 "})
     assert r.status_code == 422
@@ -30,11 +33,14 @@ def test_venue_and_group_names_are_unique_ignoring_case(api, group):
     assert recased.status_code == 200
 
 
-@pytest.mark.parametrize("points", [
-    {"win_points": 1, "draw_points": 2, "loss_points": 3},
-    {"win_points": 0, "draw_points": 0, "loss_points": 0},
-    {"loss_points": 3},
-])
+@pytest.mark.parametrize(
+    "points",
+    [
+        {"win_points": 1, "draw_points": 2, "loss_points": 3},
+        {"win_points": 0, "draw_points": 0, "loss_points": 0},
+        {"loss_points": 3},
+    ],
+)
 def test_points_that_reward_losing_are_refused(api, group, points):
     r = api.patch(f"/api/groups/{group}", json=points)
     assert r.status_code == 422

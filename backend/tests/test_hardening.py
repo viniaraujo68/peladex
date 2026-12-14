@@ -24,11 +24,14 @@ def test_a_body_over_the_cap_is_refused_before_it_is_read(client):
 
 def test_browser_mcp_clients_get_a_cors_preflight(running_app):
     for path in ("/mcp", "/mcp/public"):
-        r = running_app.options(path, headers={
-            "Origin": "https://inspector.example",
-            "Access-Control-Request-Method": "POST",
-            "Access-Control-Request-Headers": "authorization, content-type",
-        })
+        r = running_app.options(
+            path,
+            headers={
+                "Origin": "https://inspector.example",
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "authorization, content-type",
+            },
+        )
 
         assert r.status_code == 200
         assert r.headers["access-control-allow-origin"] == "*"

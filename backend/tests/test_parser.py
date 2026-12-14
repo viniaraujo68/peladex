@@ -382,10 +382,13 @@ def test_a_future_date_warns_and_a_date_without_year_stays_in_the_past():
     assert yearless.matchdays[0].date == date(2025, 12, 30)
 
 
-@pytest.mark.parametrize("text,code", [
-    ("22/07/2026\n" + LINEUP, "no_matches"),
-    ("31/12/1999\n" + LINEUP + "BRANCO 0x0 VERMELHO\n", "date_out_of_range"),
-    ("22/07/2026\n" + LINEUP + "BRANCO 0x0 VERMELHO\nMVP: ana\n", "mvp_not_playing"),
-])
+@pytest.mark.parametrize(
+    "text,code",
+    [
+        ("22/07/2026\n" + LINEUP, "no_matches"),
+        ("31/12/1999\n" + LINEUP + "BRANCO 0x0 VERMELHO\n", "date_out_of_range"),
+        ("22/07/2026\n" + LINEUP + "BRANCO 0x0 VERMELHO\nMVP: ana\n", "mvp_not_playing"),
+    ],
+)
 def test_a_day_the_api_would_refuse_is_an_error(text, code):
     assert (code, parser.SEVERITY_ERROR) in _issue_codes(parser.parse(text, today=TODAY))

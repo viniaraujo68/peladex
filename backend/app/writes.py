@@ -36,8 +36,12 @@ def _validate_size(body: schemas.MatchdayCreate) -> None:
         )
 
 
-def ensure_date_free(db: DBSession, group_id: int, day: date,
-                     matchday_id: int | None = None) -> None:
+def ensure_date_free(
+    db: DBSession,
+    group_id: int,
+    day: date,
+    matchday_id: int | None = None,
+) -> None:
     taken = db.exec(
         select(models.Matchday.id).where(
             models.Matchday.group_id == group_id,

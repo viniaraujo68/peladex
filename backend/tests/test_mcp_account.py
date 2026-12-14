@@ -128,17 +128,23 @@ def test_a_public_client_revokes_its_own_token_and_no_one_elses(running_app, api
     tokens = owner.tokens(api)
     client = mcp_as(running_app, tokens["access_token"])
 
-    foreign = running_app.post("/mcp/revoke", data={
-        "token": tokens["access_token"],
-        "client_id": stranger.client_id,
-    })
+    foreign = running_app.post(
+        "/mcp/revoke",
+        data={
+            "token": tokens["access_token"],
+            "client_id": stranger.client_id,
+        },
+    )
     assert foreign.status_code == 200
     assert client.request("tools/list").status_code == 200
 
-    own = running_app.post("/mcp/revoke", data={
-        "token": tokens["refresh_token"],
-        "client_id": owner.client_id,
-    })
+    own = running_app.post(
+        "/mcp/revoke",
+        data={
+            "token": tokens["refresh_token"],
+            "client_id": owner.client_id,
+        },
+    )
     assert own.status_code == 200
     assert client.request("tools/list").status_code == 401
 
@@ -206,7 +212,11 @@ def test_positions_are_replaced_and_show_up_in_the_ranking(api, mcp_account):
     mcp_account.ok("set_player_positions", group=group["slug"], name="tico",
                    positions=["goalkeeper"])
     assert "'goalkeeper', 'left_back'" in mcp_account.error(
-        "set_player_positions", group=group["slug"], name="tico", positions=["striker"])
+        "set_player_positions",
+        group=group["slug"],
+        name="tico",
+        positions=["striker"],
+    )
     assert "tonho" in mcp_account.error(
         "set_player_positions", group=group["slug"], name="ton", positions=["forward"])
     rows = mcp_account.ok("ranking", group=group["slug"], limit=50)["players"]

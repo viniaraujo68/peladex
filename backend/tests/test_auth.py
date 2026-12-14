@@ -82,10 +82,13 @@ def test_login_is_rate_limited(client, rate_limits):
 @pytest.mark.ratelimit
 def test_guessing_the_current_password_is_rate_limited(api, rate_limits):
     statuses = [
-        api.post("/api/auth/change-password", json={
-            "current_password": "errada",
-            "new_password": "novasenha1",
-        }).status_code
+        api.post(
+            "/api/auth/change-password",
+            json={
+                "current_password": "errada",
+                "new_password": "novasenha1",
+            },
+        ).status_code
         for _ in range(8)
     ]
     assert statuses[0] == 401
@@ -112,10 +115,13 @@ def test_login_still_works_with_registration_closed(api, client, monkeypatch):
 
 
 def test_a_username_taken_in_another_case_or_with_spaces_is_refused(api, client):
-    r = client.post("/api/auth/register", json={
-        "username": f"  {api.username.upper()} ",
-        "password": PASSWORD,
-    })
+    r = client.post(
+        "/api/auth/register",
+        json={
+            "username": f"  {api.username.upper()} ",
+            "password": PASSWORD,
+        },
+    )
     assert r.status_code == 409
     assert r.json()["detail"]["code"] == "username_taken"
 
@@ -128,9 +134,12 @@ def test_a_username_with_invisible_or_lookalike_characters_is_refused(client, us
 
 
 def test_login_ignores_the_case_of_the_username(api, client):
-    r = client.post("/api/auth/login", json={
-        "username": api.username.capitalize(),
-        "password": PASSWORD,
-    })
+    r = client.post(
+        "/api/auth/login",
+        json={
+            "username": api.username.capitalize(),
+            "password": PASSWORD,
+        },
+    )
     assert r.status_code == 200
     assert r.json()["username"] == api.username

@@ -128,10 +128,13 @@ def test_a_team_cannot_play_itself(api, group):
 
 def test_a_player_cannot_be_on_two_teams_the_same_day(api, group):
     a = api.player(group)
-    r = api.post(f"/api/groups/{group}/matchdays", json={
-        "date": "2026-09-16", "teams": teams(("BRANCO", [a]), ("AZUL", [a])),
-        "matches": one_match(0, 0, []),
-    })
+    r = api.post(
+        f"/api/groups/{group}/matchdays",
+        json={
+            "date": "2026-09-16", "teams": teams(("BRANCO", [a]), ("AZUL", [a])),
+            "matches": one_match(0, 0, []),
+        },
+    )
     assert r.status_code == 400
     assert r.json()["detail"]["code"] == "player_in_two_teams"
 
@@ -175,10 +178,13 @@ def test_a_goal_by_someone_off_the_match_is_refused(api, group):
 
 def test_a_player_from_another_group_is_rejected(api, other_api, group):
     stranger = other_api.player(other_api.group())
-    r = api.post(f"/api/groups/{group}/matchdays", json={
-        "date": "2026-09-16", "teams": teams(("BRANCO", [stranger]), ("AZUL", [])),
-        "matches": one_match(0, 0, []),
-    })
+    r = api.post(
+        f"/api/groups/{group}/matchdays",
+        json={
+            "date": "2026-09-16", "teams": teams(("BRANCO", [stranger]), ("AZUL", [])),
+            "matches": one_match(0, 0, []),
+        },
+    )
     assert r.status_code == 400
     assert r.json()["detail"]["code"] == "player_in_other_group"
 
@@ -300,18 +306,24 @@ def test_a_team_color_must_be_a_hex_value(api, group):
 
 
 def test_a_hex_team_color_is_kept(api, group):
-    day = api.matchday(group, "2026-09-16",
-                       [{"name": "BRANCO", "color": "#1A2b3C"}, {"name": "AZUL", "color": ""}],
-                       one_match(0, 0, []))
+    day = api.matchday(
+        group,
+        "2026-09-16",
+        [{"name": "BRANCO", "color": "#1A2b3C"}, {"name": "AZUL", "color": ""}],
+        one_match(0, 0, []),
+    )
     assert {s["color"] for s in day["standings"]} == {"#1A2b3C", ""}
 
 
 def test_an_mvp_who_did_not_play_is_refused(api, group):
     a, b, bench = api.player(group), api.player(group), api.player(group)
-    r = api.post(f"/api/groups/{group}/matchdays", json={
-        "date": "2026-09-16", "teams": teams(("BRANCO", [a]), ("AZUL", [b])),
-        "matches": one_match(0, 0, []), "mvp_player_id": bench,
-    })
+    r = api.post(
+        f"/api/groups/{group}/matchdays",
+        json={
+            "date": "2026-09-16", "teams": teams(("BRANCO", [a]), ("AZUL", [b])),
+            "matches": one_match(0, 0, []), "mvp_player_id": bench,
+        },
+    )
     assert r.status_code == 422
     assert r.json()["detail"]["code"] == "mvp_not_playing"
 
@@ -333,16 +345,22 @@ def test_a_second_matchday_on_the_same_date_is_refused_on_create_and_update(api,
     assert kept.status_code == 200
 
 
-@pytest.mark.parametrize("body,code", [
-    ({"date": "2026-09-16"}, "matchday_empty"),
-    ({"date": "1999-12-31", "matches": one_match(0, 0, [])}, "date_out_of_range"),
-    ({"date": "2026-09-16", "matches": one_match(0, 0, []) * 61}, "too_many_matches"),
-])
+@pytest.mark.parametrize(
+    "body,code",
+    [
+        ({"date": "2026-09-16"}, "matchday_empty"),
+        ({"date": "1999-12-31", "matches": one_match(0, 0, [])}, "date_out_of_range"),
+        ({"date": "2026-09-16", "matches": one_match(0, 0, []) * 61}, "too_many_matches"),
+    ],
+)
 def test_an_empty_old_or_oversized_matchday_is_refused(api, group, body, code):
     a, b = api.player(group), api.player(group)
-    r = api.post(f"/api/groups/{group}/matchdays", json={
-        "teams": teams(("BRANCO", [a]), ("AZUL", [b])),
-        **body,
-    })
+    r = api.post(
+        f"/api/groups/{group}/matchdays",
+        json={
+            "teams": teams(("BRANCO", [a]), ("AZUL", [b])),
+            **body,
+        },
+    )
     assert r.status_code == 422
     assert r.json()["detail"]["code"] == code

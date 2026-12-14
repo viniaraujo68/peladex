@@ -250,9 +250,13 @@ _day_offsets = count()
 
 def _day(api, group, home, away):
     day = date(2026, 9, 16) + timedelta(days=next(_day_offsets))
-    return api.matchday(group, day.isoformat(), _teams(("BRANCO", home), ("AZUL", away)),
-                        [{"home_team_index": 0, "away_team_index": 1,
-                          "home_score": 0, "away_score": 0, "goals": []}])
+    return api.matchday(
+        group,
+        day.isoformat(),
+        _teams(("BRANCO", home), ("AZUL", away)),
+        [{"home_team_index": 0, "away_team_index": 1,
+          "home_score": 0, "away_score": 0, "goals": []}],
+    )
 
 
 def test_the_lineup_carries_line_position_and_photo(api, group):
