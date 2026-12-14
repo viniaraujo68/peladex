@@ -37,9 +37,11 @@
 			onFocus={view.setFocus}
 		/>
 	{/if}
-	<PlayerComparisons
-		{evolution}
-		minQualifyingMatchdays={stats.min_qualifying_matchdays}
-		unit={view.unit}
-	/>
+	{#if !view.focus}
+		<PlayerComparisons
+			{evolution}
+			minQualifyingMatchdays={stats.min_qualifying_matchdays}
+			unit={view.unit}
+		/>
+	{/if}
 </div>
