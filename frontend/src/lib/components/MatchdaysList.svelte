@@ -39,9 +39,6 @@
 		onDelete
 	} = $props();
 
-	const venueFilter = $derived(readIdListParam(page.url.searchParams, 'venue').slice(0, 1).join(''));
-	const pickedPlayers = $derived(readIdListParam(page.url.searchParams, 'players').map(String));
-	const selectedPlayers = $derived(new Set(pickedPlayers.map(Number)));
 	let filtersOpen = $state(false);
 
 	/** @param {string} value */
@@ -75,6 +72,29 @@
 		return [...map]
 			.map(([id, name]) => ({ id, name }))
 			.sort((a, b) => a.name.localeCompare(b.name));
+	});
+
+	const venueFilter = $derived(
+		readIdListParam(page.url.searchParams, 'venue')
+			.filter((id) => venues.some((v) => v.id === id))
+			.slice(0, 1)
+			.join('')
+	);
+	const pickedPlayers = $derived(
+		readIdListParam(page.url.searchParams, 'players')
+			.filter((id) => players.some((p) => p.id === id))
+			.map(String)
+	);
+	const selectedPlayers = $derived(new Set(pickedPlayers.map(Number)));
+
+	$effect(() => {
+		if (matchdays.length === 0) return;
+		const params = page.url.searchParams;
+		const venue = venueFilter || null;
+		const picked = pickedPlayers.length ? pickedPlayers.join(',') : null;
+		if (venue !== params.get('venue') || picked !== params.get('players')) {
+			replaceParams({ venue, players: picked });
+		}
 	});
 
 	/** @type {import('@viniaraujo68/plinth/components').SelectOption[]} */

@@ -116,12 +116,6 @@
 		}
 	}
 
-	/** @param {HTMLTextAreaElement} node */
-	function selectAll(node) {
-		node.focus();
-		node.select();
-	}
-
 	/**
 	 * @param {import('$lib/types.js').Match} match
 	 * @param {number} teamId
@@ -327,12 +321,14 @@
 </article>
 
 <Modal bind:this={copyModal} title={t('share.copy')} closeLabel={t('common.close')} class="max-w-lg">
+	<!-- svelte-ignore a11y_autofocus -->
 	<textarea
 		class="textarea h-72 w-full font-mono text-xs"
 		readonly
 		aria-label={t('share.copy')}
 		value={manualText}
-		{@attach selectAll}
+		autofocus
+		onfocus={(event) => event.currentTarget.select()}
 	></textarea>
 </Modal>
 
