@@ -8,6 +8,7 @@ import {
 } from '@viniaraujo68/plinth/theme';
 
 const SESSION_COOKIE = 'peladex_session';
+const SHARE_TOKEN_PARAM = 't';
 
 /** @type {import('@sveltejs/kit').Handle} */
 export async function handle({ event, resolve }) {
@@ -24,8 +25,11 @@ export async function handle({ event, resolve }) {
 	const response = await resolve(event, {
 		transformPageChunk: ({ html }) => html.replace('%peladex.theme%', attributes)
 	});
-	if (event.url.pathname.startsWith('/oauth/')) {
-		response.headers.set('Content-Security-Policy', "frame-ancestors 'none'");
+	response.headers.set('X-Content-Type-Options', 'nosniff');
+	response.headers.set('X-Frame-Options', 'DENY');
+	response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+	if (event.url.searchParams.has(SHARE_TOKEN_PARAM)) {
+		response.headers.set('Cache-Control', 'private, no-store');
 	}
 	return response;
 }
