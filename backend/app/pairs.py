@@ -76,10 +76,11 @@ def compute_pair_leaderboard(db: DBSession, group: models.Group, min_matchdays: 
             matchdays=record["days"], win_rate=rate, expected=expected, delta=rate - expected,
             assists_a_to_b=assists.get((a, b), 0), assists_b_to_a=assists.get((b, a), 0),
         ))
-    rows.sort(key=lambda r: (r.delta, r.matchdays), reverse=True)
+    together = sorted(rows, key=lambda r: (-r.delta, -r.matchdays, r.player_a, r.player_b))
+    apart = sorted(rows, key=lambda r: (r.delta, r.matchdays, r.player_a, r.player_b))
     return schemas.PairLeaderboard(
-        together=rows[:limit],
-        apart=list(reversed(rows[-limit:])) if rows else [],
+        together=together[:limit],
+        apart=apart[:limit],
         assists=_assist_links(assists, names)[:limit],
         min_matchdays=min_matchdays,
     )
@@ -109,9 +110,12 @@ def compute_rivalries(db: DBSession, group: models.Group, min_matchdays: int, li
         for pair, row in head_to_heads(matchdays).items()
         if len(row.days) >= min_matchdays
     ]
-    lopsided = sorted(rows, key=lambda r: (r.win_rate, r.matches), reverse=True)
-    classics = sorted(rows, key=lambda r: (r.matches, -abs(r.wins - r.losses)), reverse=True)
-    balanced = sorted(rows, key=lambda r: (abs(r.wins - r.losses) / r.matches, -r.matches))
+    lopsided = sorted(rows, key=lambda r: (-r.win_rate, -r.matches, r.leader, r.trailer))
+    classics = sorted(rows, key=lambda r: (-r.matches, abs(r.wins - r.losses), r.leader, r.trailer))
+    balanced = sorted(
+        rows,
+        key=lambda r: (abs(r.wins - r.losses) / r.matches, -r.matches, r.leader, r.trailer),
+    )
     return schemas.RivalryBoard(
         lopsided=lopsided[:limit], classics=classics[:limit], balanced=balanced[:limit],
         min_matchdays=min_matchdays,

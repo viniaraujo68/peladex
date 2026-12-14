@@ -443,3 +443,25 @@ def test_evolution_carries_cumulative_goals_and_assists(api):
     assert goals[-1] > 0
     assists = [p["assists"] for p in ana["points"]]
     assert assists[-1] == 1
+
+
+TIED_PARTNERS = """2026-09-16
+BRANCO: ana, zeca, beto
+AZUL: caio, davi
+BRANCO 1x0 AZUL
+---
+2026-09-23
+BRANCO: ana, caio
+AZUL: zeca, beto
+BRANCO 0x1 AZUL
+"""
+
+
+def test_players_tied_in_the_profile_are_listed_by_name(api):
+    group = api.group()
+    api.import_text(group, TIED_PARTNERS)
+    ids = players_of(api, group)
+    detail = api.get(f"/api/groups/{group}/players/{ids['ana']}/detail?min_matchdays=1").json()
+    partners = [p["name"] for p in detail["partners"] if p["name"] in ("beto", "zeca")]
+    opponents = [p["name"] for p in detail["opponents"] if p["name"] in ("beto", "zeca")]
+    assert partners == opponents == ["beto", "zeca"]

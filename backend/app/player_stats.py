@@ -431,7 +431,7 @@ def _ranking(current: _Snapshot, previous_ranks: dict[int, int], group: models.G
                     (current.ranks.get(pid), previous_ranks.get(pid)))
         for pid, bucket in current.agg.items()
     ]
-    ranking.sort(key=lambda r: (r.qualified, r.win_rate, r.points, r.goals), reverse=True)
+    ranking.sort(key=lambda r: (not r.qualified, -r.win_rate, -r.points, -r.goals, r.name))
     return ranking
 
 
@@ -489,8 +489,7 @@ def compute_evolution(db: DBSession, group: models.Group, period: schemas.Period
                 **totals._asdict(),
             ))
         out.append(schemas.EvolutionSeries(player_id=pid, name=names.get(pid, "?"), points=points))
-    out.sort(key=lambda s: s.points[-1].win_rate if s.points and s.points[-1].win_rate else 0,
-             reverse=True)
+    out.sort(key=lambda s: (-(s.points[-1].win_rate or 0) if s.points else 0, s.name))
     return schemas.EvolutionOut(dates=dates, series=out)
 
 
@@ -584,7 +583,7 @@ def _pair_rows(together: dict[int, _PairRecord], total: _PairRecord,
             win_rate_without=rate_without,
             delta=(rate - rate_without) if rate_without is not None else None,
         ))
-    rows.sort(key=lambda r: (r.delta if r.delta is not None else -9, r.matchdays), reverse=True)
+    rows.sort(key=lambda r: (-(r.delta if r.delta is not None else -9), -r.matchdays, r.name))
     return rows
 
 
