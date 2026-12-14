@@ -99,3 +99,39 @@ def test_the_public_server_limits_each_group_on_its_own(api, other_api, mcp_publ
 def test_months_back_clamps_to_the_end_of_a_shorter_month():
     assert _months_ago(date(2026, 3, 31), 1) == date(2026, 2, 28)
     assert _months_ago(date(2026, 1, 15), 2) == date(2025, 11, 15)
+
+
+def test_a_period_without_matchdays_is_an_error_that_names_the_group_dates(
+    api,
+    public_group,
+    mcp_public,
+):
+    publish(api, public_group)
+    slug = public_group["slug"]
+    inverted = mcp_public.error("ranking", group=slug, date_from="2026-12-01", date_to="2026-11-01")
+    later = mcp_public.error("recent_matchdays", group=slug, date_from="2030-01-01")
+    assert "Swap them" in inverted
+    assert "from 2026-09-16 to 2026-09-16" in later
+
+
+def test_win_rates_are_null_without_matches_and_partners_count_only_comparable_rows(
+    api,
+    public_group,
+    mcp_public,
+):
+    publish(api, public_group)
+    slug = public_group["slug"]
+    single = mcp_public.ok("player", group=slug, name="tico", matchday_type="single")
+    combo = mcp_public.ok("combo", group=slug, together=["tico"], matchday_type="single")
+    partners = mcp_public.ok("player", group=slug, name="tico", min_matchdays=1)["partners"]
+    assert (single["matches"], single["win_rate"]) == (0, None)
+    assert combo["win_rate"] is None
+    assert combo["players"][0]["win_rate"] is None
+    assert partners == {"total": 0, "without_comparison": 6, "best": [], "worst": []}
+
+
+def test_every_tool_schema_is_named_after_its_tool(mcp_public):
+    tools = mcp_public.request("tools/list").json()["result"]["tools"]
+    assert {tool["inputSchema"]["title"] for tool in tools} == {
+        f"{tool['name']}Arguments" for tool in tools
+    }

@@ -12,13 +12,20 @@ from .. import models, pairs, schemas
 from ..db import engine
 from . import reads
 
+SERVER_VERSION = "1.0.0"
 INSTRUCTIONS = """\
 Peladex keeps the history of a casual football group: its matchdays (each one a "pelada"), \
 the teams of each day, the matches between them, the scorers and the day's MVP. Teams exist \
 for one day only, so every player number is the record of the teams that player was on.
 
+The site is in Portuguese. Answer with the words its users see: group = "grupo", matchday = \
+"pelada", winner_stays_on = "rei da mesa", single = "jogo único", win_rate = "aproveitamento", \
+presence = "presença", titles = "títulos", MVP = "craque da pelada", connected assistants = \
+"Apps conectados".
+
 How to read the numbers:
-- win_rate goes from 0 to 1: points won over points possible. Report it as a percentage.
+- win_rate goes from 0 to 1: points won over points possible. Report it as a percentage. It is \
+null when the player had no match in the period: say there is no data, not 0%.
 - Winner-stays-on matchdays (several short matches) and single-match matchdays (one long \
 match) are never mixed unless asked. matchday_type defaults to "winner_stays_on" when the \
 period asked has such matchdays. "all" compares matches of different sizes: say so whenever \
@@ -29,7 +36,9 @@ may not track them at all: group_summary tells.
 Pairs with fewer than min_matchdays matchdays are left out on purpose, so never conclude \
 anything from one or two.
 - In the ranking, qualified=false marks players with too few matchdays to be ranked: mention \
-them apart.
+them apart. Counters that are zero (titles, mvp_count, own_goals) are left out of each row.
+- A period with date_from after date_to, or outside the group's matchdays, is an error that \
+says which dates the group has: fix the dates instead of reporting an empty result.
 """
 
 
@@ -49,6 +58,15 @@ LastMonthsArg = Annotated[int | None, Field(
     ge=1, le=120, description="Count only the last N months. Do not combine with the dates.")]
 MinMatchdaysArg = Annotated[int, Field(
     ge=1, le=50, description="Matchdays two players must share to be listed.")]
+MIN_PAIR_MATCHDAYS = pairs.MIN_PAIR_MATCHDAYS
+
+
+def _limit(maximum: int, what: str) -> Any:
+    return Annotated[int, Field(
+        ge=1,
+        le=maximum,
+        description=f"How many {what} to return, at most {maximum}.",
+    )]
 
 
 def register_reads(server: MCPServer, open_group: OpenGroup, group_doc: str) -> None:
@@ -69,38 +87,54 @@ def register_reads(server: MCPServer, open_group: OpenGroup, group_doc: str) -> 
         "the ones listed. team_goals_per_match, goals_conceded_per_match and "
         "goal_difference_per_match are the scores of the player's teams, shared with every "
         "teammate of the day."))
-    def ranking(group: GroupArg, matchday_type: MatchdayTypeArg = None, date_from: DateFromArg = None,
-                date_to: DateToArg = None, last_months: LastMonthsArg = None,
-                limit: Annotated[int, Field(ge=1, le=50)] = 20) -> str:
+    def ranking(
+        group: GroupArg,
+        matchday_type: MatchdayTypeArg = None,
+        date_from: DateFromArg = None,
+        date_to: DateToArg = None,
+        last_months: LastMonthsArg = None,
+        limit: _limit(50, "players") = 20,
+        qualified_only: Annotated[bool, Field(
+            description="List only the players with enough matchdays to be ranked.",
+        )] = False,
+    ) -> str:
         with DBSession(engine) as db:
             found = open_group(db, group)
             period = reads.resolve_period(db, found, matchday_type, date_from, date_to, last_months)
-            return dumps(reads.ranking(db, found, period, limit))
+            return dumps(reads.ranking(db, found, period, limit, qualified_only))
 
     @server.tool(structured_output=False, annotations=READ_ONLY, description=(
         "One player's record: totals, streaks, the latest matchdays, and how the player's teams did "
         "with and against each other player. In partners, win_rate is with that partner and "
         "win_rate_without is the player's other matches; in opponents, win_rate is against that "
         "opponent. delta is the difference, and best/worst are ordered by it."))
-    def player(group: GroupArg,
-               name: Annotated[str, Field(description="Player name or nickname.")],
-               matchday_type: MatchdayTypeArg = None, date_from: DateFromArg = None,
-               date_to: DateToArg = None, last_months: LastMonthsArg = None,
-               min_matchdays: MinMatchdaysArg = pairs.MIN_PAIR_MATCHDAYS) -> str:
+    def player(
+        group: GroupArg,
+        name: Annotated[str, Field(description="The player's name as in the roster, or a part of it.")],
+        matchday_type: MatchdayTypeArg = None,
+        date_from: DateFromArg = None,
+        date_to: DateToArg = None,
+        last_months: LastMonthsArg = None,
+        min_matchdays: MinMatchdaysArg = MIN_PAIR_MATCHDAYS,
+    ) -> str:
         with DBSession(engine) as db:
             found = open_group(db, group)
             period = reads.resolve_period(db, found, matchday_type, date_from, date_to, last_months)
             return dumps(reads.player(db, found, name, period, min_matchdays))
 
-    @server.tool(name="pairs", structured_output=False, annotations=READ_ONLY,
-                 description=(
+    @server.tool(structured_output=False, annotations=READ_ONLY, description=(
         "Pairs that do best and worst on the same team. expected is the average of the two "
         "players' own win rates, and delta is how far the pair lands from it. assist_links "
         "lists who sets up whom, when the group tracks assists."))
-    def pair_board(group: GroupArg, matchday_type: MatchdayTypeArg = None, date_from: DateFromArg = None,
-                   date_to: DateToArg = None, last_months: LastMonthsArg = None,
-                   min_matchdays: MinMatchdaysArg = pairs.MIN_PAIR_MATCHDAYS,
-                   limit: Annotated[int, Field(ge=1, le=20)] = 10) -> str:
+    def pairs(
+        group: GroupArg,
+        matchday_type: MatchdayTypeArg = None,
+        date_from: DateFromArg = None,
+        date_to: DateToArg = None,
+        last_months: LastMonthsArg = None,
+        min_matchdays: MinMatchdaysArg = MIN_PAIR_MATCHDAYS,
+        limit: _limit(20, "pairs per list") = 10,
+    ) -> str:
         with DBSession(engine) as db:
             found = open_group(db, group)
             period = reads.resolve_period(db, found, matchday_type, date_from, date_to, last_months)
@@ -109,10 +143,15 @@ def register_reads(server: MCPServer, open_group: OpenGroup, group_doc: str) -> 
     @server.tool(structured_output=False, annotations=READ_ONLY, description=(
         "Head-to-head records between players on opposite teams: the most lopsided, the most "
         "played and the most balanced. Each row is told from the leader's side."))
-    def rivalries(group: GroupArg, matchday_type: MatchdayTypeArg = None, date_from: DateFromArg = None,
-                  date_to: DateToArg = None, last_months: LastMonthsArg = None,
-                  min_matchdays: MinMatchdaysArg = pairs.MIN_PAIR_MATCHDAYS,
-                  limit: Annotated[int, Field(ge=1, le=20)] = 10) -> str:
+    def rivalries(
+        group: GroupArg,
+        matchday_type: MatchdayTypeArg = None,
+        date_from: DateFromArg = None,
+        date_to: DateToArg = None,
+        last_months: LastMonthsArg = None,
+        min_matchdays: MinMatchdaysArg = MIN_PAIR_MATCHDAYS,
+        limit: _limit(20, "rivalries per list") = 10,
+    ) -> str:
         with DBSession(engine) as db:
             found = open_group(db, group)
             period = reads.resolve_period(db, found, matchday_type, date_from, date_to, last_months)
@@ -137,21 +176,37 @@ def register_reads(server: MCPServer, open_group: OpenGroup, group_doc: str) -> 
 
     @server.tool(structured_output=False, annotations=READ_ONLY, description=(
         "The latest matchdays, newest first: teams with their players and day table, every "
-        "match with its score and scorers, champion and MVP. scorers_incomplete marks a day "
+        "match with its score and scorers, champion and MVP. A goal reads \"name\", "
+        "\"name (assist other)\" or \"name (own goal)\". scorers_incomplete marks a day "
         "whose recorded scorers do not add up to the scores."))
-    def recent_matchdays(group: GroupArg, limit: Annotated[int, Field(ge=1, le=20)] = 5,
-                    date_from: DateFromArg = None, date_to: DateToArg = None,
-                    last_months: LastMonthsArg = None) -> str:
+    def recent_matchdays(
+        group: GroupArg,
+        limit: _limit(20, "matchdays") = 5,
+        date_from: DateFromArg = None,
+        date_to: DateToArg = None,
+        last_months: LastMonthsArg = None,
+    ) -> str:
         with DBSession(engine) as db:
             found = open_group(db, group)
             start, end = reads.date_range(date_from, date_to, last_months)
+            reads.ensure_period_has_matchdays(db, found, start, end)
             return dumps(reads.recent_matchdays(db, found, start, end, limit))
 
     @server.prompt(description=(
         "Pick the best lineup of a period, by position, from the ranking and each player's "
         "preferred positions."))
-    def team_of_period(group: str, period: str = "the last month",
-                       matchday_type: str = "", formation: str = "") -> str:
+    def team_of_period(
+        group: Annotated[str, Field(description=group_doc)],
+        period: Annotated[str, Field(
+            description="The period to cover, in words: \"the last month\", \"2026\"…",
+        )] = "the last month",
+        matchday_type: Annotated[str, Field(
+            description='"winner_stays_on", "single" or "all". Empty for the default.',
+        )] = "",
+        formation: Annotated[str, Field(
+            description="Outfield lines from back to front, like 3-2-1. Empty to pick one.",
+        )] = "",
+    ) -> str:
         matchday_type_line = (f'Use matchday_type "{matchday_type}".' if matchday_type
                          else "Leave matchday_type empty.")
         formation_line = (f"Use the formation {formation}." if formation
@@ -159,8 +214,9 @@ def register_reads(server: MCPServer, open_group: OpenGroup, group_doc: str) -> 
                                "outfield_players_per_team, plus a goalkeeper.")
         return (
             f"Build the team of the period for the Peladex group {group}, covering {period}.\n"
-            f"1. Call ranking for that period with a limit of 50. {matchday_type_line}\n"
-            "2. Consider only players with qualified=true.\n"
+            "1. Call ranking for that period with qualified_only=true and a limit of 50. "
+            f"{matchday_type_line}\n"
+            "2. Players left out of that list have too few matchdays to be picked.\n"
             f"3. {formation_line} Fill each position with the best-ranked player who lists it "
             "among their positions, earlier in the list meaning more preferred. A player with "
             "no positions can fill any outfield spot.\n"
