@@ -254,6 +254,18 @@ def test_a_commit_needs_a_recent_preview_of_the_same_text_and_group(api, mcp_acc
     assert len(api.get(f"/api/groups/{first}/matchdays").json()) == 1
 
 
+@pytest.mark.parametrize("token", ["².abc", "{now}.é"])
+def test_a_malformed_preview_token_asks_for_a_preview(api, mcp_account, token):
+    api.group()
+    error = mcp_account.error(
+        "commit_matchday",
+        group=api.last_group["slug"],
+        text=NEXT_DAY_TEXT,
+        preview_token=token.format(now=int(time.time())),
+    )
+    assert "preview_token" in error
+
+
 def test_a_name_shared_by_two_own_groups_asks_for_the_slug(api, mcp_account):
     api.group(name="Quinta")
     first = api.last_group["slug"]

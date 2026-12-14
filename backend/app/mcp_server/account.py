@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+import re
 import time
 from typing import Annotated, Any, Literal
 
@@ -94,10 +95,12 @@ def check_preview_token(
     now: int,
 ) -> None:
     issued, _, signature = token.partition(".")
-    if not issued.isdigit() or not 0 <= now - int(issued) <= PREVIEW_TTL_SECONDS:
+    if not re.fullmatch(r"[0-9]{1,12}", issued):
+        raise ToolError(PREVIEW_REQUIRED)
+    if not 0 <= now - int(issued) <= PREVIEW_TTL_SECONDS:
         raise ToolError(PREVIEW_REQUIRED)
     expected = _preview_signature(user, group_id, text, int(issued))
-    if not hmac.compare_digest(signature, expected):
+    if not hmac.compare_digest(signature.encode(), expected.encode()):
         raise ToolError(PREVIEW_REQUIRED)
 
 
