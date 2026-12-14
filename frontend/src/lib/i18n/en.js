@@ -66,6 +66,7 @@ export default {
 	'group.newMatchday': '+ New matchday',
 	'group.importText': 'Import text',
 	'group.accessDenied': "You don't have access to this group.",
+	'group.playerNotFound': 'Player not found in this group.',
 	'group.refreshFailed': 'Could not refresh the data: {message}',
 	'group.matchdayCount': { one: '{count} matchday', other: '{count} matchdays' },
 	'group.playerCount': { one: '{count} player', other: '{count} players' },

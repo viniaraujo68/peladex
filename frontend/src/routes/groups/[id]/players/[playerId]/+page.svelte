@@ -3,7 +3,7 @@
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { get, errorMessage, errorStatus } from '$lib/http.js';
+	import { ApiError, get, errorMessage, errorStatus } from '$lib/http.js';
 	import { auth } from '$lib/stores/auth.svelte.js';
 	import { loginUrl } from '@viniaraujo68/plinth/routing';
 	import { revealActiveTab } from '$lib/scroll.js';
@@ -59,18 +59,28 @@
 		const query = filterQuery;
 		const group_ = groupId;
 		const player_ = playerId;
-		if (group_ && player_ && auth.user) load(days, query);
+		if (group_ && player_ && auth.user) untrack(() => load(days, query));
 	});
+
+	/** @param {unknown} e */
+	function loadError(e) {
+		const status = errorStatus(e);
+		if (status === 403) return t('group.accessDenied');
+		if (status === 422 || (status === 404 && !(e instanceof ApiError && e.code))) {
+			return t('group.playerNotFound');
+		}
+		return errorMessage(e);
+	}
 
 	/** @param {number} days @param {string} query */
 	async function load(days, query) {
 		const request = ++requests;
-		loading = untrack(() => detail === null);
+		loading = detail === null;
 		refreshing = !loading;
 		error = '';
 		try {
 			const loaded = await Promise.all([
-				get(`/groups/${groupId}`),
+				group?.id === Number(groupId) ? group : get(`/groups/${groupId}`),
 				get(`/groups/${groupId}/players/${playerId}/detail?${[`min_matchdays=${days}`, query].filter(Boolean).join('&')}`),
 				get(`/groups/${groupId}/evolution${query ? `?${query}` : ''}`)
 			]);
@@ -79,7 +89,7 @@
 			shownQuery = query;
 		} catch (e) {
 			if (request !== requests) return;
-			error = errorStatus(e) === 403 ? t('group.accessDenied') : errorMessage(e);
+			error = loadError(e);
 		} finally {
 			if (request === requests) loading = refreshing = false;
 		}
@@ -129,6 +139,9 @@
 		</div>
 	{:else if error}
 		<div class="alert alert-soft alert-error">{error}</div>
+		<a href={group ? tabHref('players') : '/'} class="btn mt-4">
+			{group ? `← ${group.name}` : t('group.back')}
+		</a>
 	{:else if detail && evolution}
 		<PlayerTitle
 			name={detail.name}
