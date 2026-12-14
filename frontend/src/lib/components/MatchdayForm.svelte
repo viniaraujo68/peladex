@@ -103,7 +103,7 @@
 				.sort((a, b) => a.team_id - b.team_id)
 				.map((s) => ({
 					key: nextTeamKey(),
-					name: teamName(s.name),
+					name: s.name,
 					color: explicitTeamColor(s.color),
 					playerIds: s.members.map((m) => m.player_id)
 				}));
@@ -198,7 +198,7 @@
 	const dateInRange = $derived(date >= MIN_DATE && date <= maxDate);
 
 	const freePresets = $derived.by(() => {
-		const taken = new Set(teams.map((team) => tidyName(team.name)));
+		const taken = new Set(teams.map((team) => teamName(tidyName(team.name))));
 		return TEAM_COLORS.map(colorName).filter((preset) => !taken.has(preset));
 	});
 
@@ -239,7 +239,7 @@
 
 	/** @param {number} index */
 	function teamLabel(index) {
-		return tidyName(teams[index]?.name ?? '') || `#${index + 1}`;
+		return teamName(tidyName(teams[index]?.name ?? '')) || `#${index + 1}`;
 	}
 
 	/** @param {number} index */
@@ -510,7 +510,7 @@
 		if (sameDay) found.push(t('day.dateTaken', { date: formatMatchdayDate(sameDay.date) }));
 		if (teams.length < 2) found.push(t('day.needTwoTeams'));
 		if (teams.some((team) => !team.name.trim())) found.push(t('day.needTeamName'));
-		const names = teams.map((team) => tidyName(team.name)).filter(Boolean);
+		const names = teams.map((team) => teamName(tidyName(team.name))).filter(Boolean);
 		if (new Set(names).size !== names.length) found.push(t('day.duplicateTeamName'));
 		if (matches.some((m) => m.home === m.away)) found.push(t('day.sameTeamTwice'));
 		if (teams.length > MAX_TEAMS) found.push(t('day.tooManyTeams', { max: MAX_TEAMS }));
@@ -578,6 +578,7 @@
 		const locale = i18n.locale;
 		if (locale === formLocale) return;
 		formLocale = locale;
+		if (editing) return;
 		teams = teams.map((team) => ({ ...team, name: teamName(team.name) }));
 		const pristine = JSON.parse(pristineJson);
 		pristine.teams = pristine.teams.map((/** @type {TeamDraft} */ team) => ({
