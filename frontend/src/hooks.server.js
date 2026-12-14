@@ -1,14 +1,33 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { dev } from '$app/environment';
 import { env } from '$env/dynamic/private';
+import { LOCALE_COOKIE, matchLocale, parseAcceptLanguage } from '@viniaraujo68/plinth/i18n';
 import {
 	DARK_THEME,
 	LIGHT_THEME,
 	parseThemePreference,
 	THEME_COOKIE
 } from '@viniaraujo68/plinth/theme';
+import { LOCALE_TAGS } from '$lib/i18n.svelte.js';
 
 const SESSION_COOKIE = 'peladex_session';
 const SHARE_TOKEN_PARAM = 't';
+
+const requestLocale = (globalThis.peladexRequestLocale = new AsyncLocalStorage());
+
+/**
+ * @param {import('@sveltejs/kit').RequestEvent} event
+ * @returns {import('$lib/i18n.svelte.js').Locale}
+ */
+function localeOf(event) {
+	const saved = /** @type {import('$lib/i18n.svelte.js').Locale|undefined} */ (
+		event.cookies.get(LOCALE_COOKIE)
+	);
+	if (saved && Object.hasOwn(LOCALE_TAGS, saved)) return saved;
+	const languages = parseAcceptLanguage(event.request.headers.get('accept-language'));
+	if (!languages.length) return 'pt';
+	return matchLocale(languages, LOCALE_TAGS) ?? 'en';
+}
 
 /** @type {import('@sveltejs/kit').Handle} */
 export async function handle({ event, resolve }) {
@@ -22,9 +41,13 @@ export async function handle({ event, resolve }) {
 	const session = event.cookies.get(SESSION_COOKIE) ? 'data-session' : '';
 	const attributes = [theme, session].filter(Boolean).join(' ');
 
-	const response = await resolve(event, {
-		transformPageChunk: ({ html }) => html.replace('%peladex.theme%', attributes)
-	});
+	const locale = localeOf(event);
+	const response = await requestLocale.run(locale, () =>
+		resolve(event, {
+			transformPageChunk: ({ html }) =>
+				html.replace('%peladex.lang%', LOCALE_TAGS[locale]).replace('%peladex.theme%', attributes)
+		})
+	);
 	response.headers.set('X-Content-Type-Options', 'nosniff');
 	response.headers.set('X-Frame-Options', 'DENY');
 	response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
