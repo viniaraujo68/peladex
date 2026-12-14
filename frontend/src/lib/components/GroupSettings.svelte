@@ -127,6 +127,12 @@
 		tick().then(() => document.getElementById(`${idPrefix}-${next}`)?.focus());
 	}
 
+	/** @param {boolean} value */
+	function setTrackScorers(value) {
+		form.track_scorers = value;
+		if (!value) form.track_assists = false;
+	}
+
 	async function save() {
 		if (invalid) return;
 		saving = true;
@@ -138,6 +144,7 @@
 				track_assists: form.track_assists && form.track_scorers,
 				default_venue_id: form.default_venue_id ? Number(form.default_venue_id) : null
 			});
+			form = formOf(updated);
 			toast.success(t('toast.settingsSaved'));
 			onchange(updated);
 		} catch (e) {
@@ -374,7 +381,11 @@
 			<div class="block">
 				<span class="blabel">{t('settings.tracking')}</span>
 				<label class="check">
-					<input type="checkbox" class="checkbox checkbox-sm" bind:checked={form.track_scorers} />
+					<input
+						type="checkbox"
+						class="checkbox checkbox-sm"
+						bind:checked={() => form.track_scorers, setTrackScorers}
+					/>
 					<span>{t('settings.trackScorers')}</span>
 				</label>
 				<label class="check" class:disabled={!form.track_scorers}>
