@@ -192,6 +192,8 @@ export function unitLabel(unit) {
 
 /** @param {PlayerRow} row @param {Metric} metric */
 export function metricDetail(row, metric) {
+	const matches = t('common.matches', { count: row.matches });
+	const days = t('common.days', { count: row.matchdays });
 	if (metric.id === 'win_rate') {
 		return t('metric.detailRate', { wins: row.wins, draws: row.draws, losses: row.losses });
 	}
@@ -201,8 +203,8 @@ export function metricDetail(row, metric) {
 	if (metric.id === 'goal_difference') {
 		return t('metric.detailDifference', {
 			scored: row.team_goals,
-			conceded: row.goals_conceded,
-			matches: row.matches
+			count: row.goals_conceded,
+			matches
 		});
 	}
 	if (metric.id === 'assist_share') {
@@ -210,24 +212,24 @@ export function metricDetail(row, metric) {
 	}
 	if (metric.perUnit) {
 		const total = /** @type {number} */ (row[UNIT_FIELDS[/** @type {'goals'} */ (metric.id)].total]);
-		return t(`metric.detail.${metric.id}`, { count: total, matches: row.matches, days: row.matchdays });
+		return t(`metric.detail.${metric.id}`, { count: total, matches, days });
 	}
 	if (
 		metric.id === 'top_scorer_matchdays' ||
 		metric.id === 'top_assister_matchdays' ||
 		metric.id === 'top_contributor_matchdays'
 	) {
-		return t('metric.detailDayLeader', { count: row[metric.id], days: row.matchdays });
+		return t('metric.detailDayLeader', { count: row[metric.id], days });
 	}
 	if (metric.id === 'titles') {
-		return t('metric.detailTitles', { rate: formatRate(row.title_rate), days: row.matchdays });
+		return t('metric.detailTitles', { rate: formatRate(row.title_rate), days });
 	}
 	if (metric.id === 'title_rate') {
-		return t('metric.detailTitleRate', { count: row.titles, days: row.matchdays });
+		return t('metric.detailTitleRate', { count: row.titles, days });
 	}
 	if (metric.id === 'matchdays') return t('metric.detailPresence', { rate: formatRate(row.presence) });
 	if (metric.id === 'matches_per_matchday' || metric.id === 'matches') {
-		return t('metric.detailMatches', { count: row.matches, days: row.matchdays });
+		return t('metric.detailMatches', { count: row.matches, days });
 	}
 	return t('metric.detailDays', { count: row.matchdays });
 }

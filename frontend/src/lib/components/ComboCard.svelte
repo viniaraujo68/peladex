@@ -58,15 +58,15 @@
 			<div class="h2h">
 				<span class="h2hside" class:lead={result.wins > result.losses}>
 					<b>{result.wins}</b>
-					<span class="hint">{t('compare.winsOf', { name: listNames(together) })}</span>
+					<span class="hint">{t('compare.winsOf', { name: listNames(together), count: result.wins })}</span>
 				</span>
 				<span class="h2hside">
 					<b>{result.draws}</b>
-					<span class="hint">{t('compare.draws')}</span>
+					<span class="hint">{t('compare.draws', { count: result.draws })}</span>
 				</span>
 				<span class="h2hside" class:lead={result.losses > result.wins}>
 					<b>{result.losses}</b>
-					<span class="hint">{t('compare.winsOf', { name: listNames(against) })}</span>
+					<span class="hint">{t('compare.winsOf', { name: listNames(against), count: result.losses })}</span>
 				</span>
 			</div>
 		{:else}
@@ -139,7 +139,7 @@
 				<span class="tl">{t('compare.overallLead')}</span>
 				<div class="rateline together">
 					<span class="pname">{t('compare.togetherShort')}</span>
-					<span class="rbar"><i style="width: {result.win_rate * 100}%"></i></span>
+					<span class="rbar"><i style="width: {(result.win_rate ?? 0) * 100}%"></i></span>
 					<span class="rval">{formatRate(result.win_rate)}</span>
 				</div>
 				{#each overall as row (row.player_id)}
@@ -148,7 +148,7 @@
 							<SideDot side={sideOf(row.player_id)} />
 							{row.name}
 						</span>
-						<span class="rbar"><i style="width: {row.win_rate * 100}%"></i></span>
+						<span class="rbar"><i style="width: {(row.win_rate ?? 0) * 100}%"></i></span>
 						<span class="rval">{formatRate(row.win_rate)}</span>
 					</div>
 				{/each}

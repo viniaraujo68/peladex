@@ -41,6 +41,17 @@ export function viewFilterQuery(params, defaultMatchdayType = null) {
 		.join('&');
 }
 
+/**
+ * @param {URLSearchParams} params
+ * @param {import('./types.js').MatchdayType|null} [defaultMatchdayType]
+ */
+export function viewLinkQuery(params, defaultMatchdayType = null) {
+	const unit = params.get('per');
+	return [viewFilterQuery(params, defaultMatchdayType), unit && `per=${encodeURIComponent(unit)}`]
+		.filter(Boolean)
+		.join('&');
+}
+
 /** @param {Period} range */
 export function periodUpdates(range) {
 	return { date_from: range.from || null, date_to: range.to || null };

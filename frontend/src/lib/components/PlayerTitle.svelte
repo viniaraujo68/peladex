@@ -19,27 +19,29 @@
 <div class="head">
 	<div class="title">
 		<PlayerCard {name} {age} {positions} {photoUrl} />
-		<dl class="strip">
-			<div class="cell">
-				<dt>{t('ranking.winRate')}</dt>
-				<dd class="primary">{formatRate(summary.win_rate)}</dd>
-			</div>
-			{#if summary.rank !== null}
+		{#if summary.matchdays > 0}
+			<dl class="strip">
 				<div class="cell">
-					<dt>{t('tab.ranking')}</dt>
-					<dd>
-						{t('player.rankShort', { rank: summary.rank })}
-						<RankMove rank={summary.rank} previous={summary.previous_rank} />
-					</dd>
+					<dt>{t('ranking.winRate')}</dt>
+					<dd class="primary">{formatRate(summary.win_rate)}</dd>
 				</div>
-			{/if}
-			<div class="cell">
-				<dt>{t('ranking.matchdays')}</dt>
-				<dd>{summary.matchdays}</dd>
-			</div>
-		</dl>
+				{#if summary.rank !== null}
+					<div class="cell">
+						<dt>{t('tab.ranking')}</dt>
+						<dd>
+							{t('player.rankShort', { rank: summary.rank })}
+							<RankMove rank={summary.rank} previous={summary.previous_rank} />
+						</dd>
+					</div>
+				{/if}
+				<div class="cell">
+					<dt>{t('ranking.matchdays')}</dt>
+					<dd>{summary.matchdays}</dd>
+				</div>
+			</dl>
+		{/if}
 	</div>
-	{#if !summary.qualified}
+	{#if summary.matchdays > 0 && !summary.qualified}
 		<p class="note">{t('player.notQualified')}</p>
 	{/if}
 </div>

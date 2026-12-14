@@ -11,7 +11,7 @@
 	import { Tabs } from '@viniaraujo68/plinth/components';
 	import { publicTabs } from '$lib/groupTabs.js';
 	import { setMatchdayTypeContext } from '$lib/matchdayType.js';
-	import { viewFilterQuery } from '$lib/period.js';
+	import { viewFilterQuery, viewLinkQuery } from '$lib/period.js';
 	import { publicPhotoUrl } from '$lib/photo.js';
 
 	/**
@@ -37,7 +37,9 @@
 
 	const tokenQuery = $derived(token ? `t=${encodeURIComponent(token)}` : '');
 	const viewQuery = $derived(viewFilterQuery(page.url.searchParams));
-	const filterQuery = $derived([tokenQuery, viewQuery].filter(Boolean).join('&'));
+	const filterQuery = $derived(
+		[tokenQuery, viewLinkQuery(page.url.searchParams)].filter(Boolean).join('&')
+	);
 
 	/** @param {number} playerId */
 	const playerHref = (playerId) =>

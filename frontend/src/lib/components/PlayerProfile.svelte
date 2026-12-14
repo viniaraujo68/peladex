@@ -33,134 +33,142 @@
 </script>
 
 <div class="profile">
-	<section class="sgroup form">
-		<div class="fcell">
-			<span class="tl">{t('ranking.form')}</span>
-			<span class="fline">
-				<span class="tv">{formatRate(summary.recent_win_rate)}</span>
-				<FormDots form={summary.recent_form} />
-			</span>
-		</div>
-		<div class="fcell">
-			<span class="tl">{t('ranking.presence')}</span>
-			<span class="tv">{formatRate(summary.presence)}</span>
-		</div>
-		<div class="fcell">
-			<span class="tl">{t('player.runs')}</span>
-			{#if showGoals}
-				<span class="ts strong">
-					{summary.goal_streak > 0
-						? t('player.scoringRun', { count: summary.goal_streak })
-						: t('player.droughtRun', { count: summary.goal_drought })}
-				</span>
-			{/if}
-			<span class="ts strong">
-				{summary.absent_matchdays > 0
-					? t('player.awayRun', { count: summary.absent_matchdays })
-					: t('player.presenceRun', { count: summary.presence_streak })}
-			</span>
-		</div>
-	</section>
-
-	<div class="groups">
-		<section class="sgroup" style:--cols={3}>
-			<h3 class="gtitle">{t('player.performance')}</h3>
-			<div class="pstat">
-				<span class="tl">{t('ranking.matches')}</span>
-				<span class="tv">{summary.matches}</span>
-				<span class="ts">
-					{t('player.matchesPerDay', { value: formatNumber(summary.matches_per_matchday) })}
-				</span>
-			</div>
-			<div class="pstat">
-				<span class="tl">{t('player.points')}</span>
-				<span class="tv">{summary.points}</span>
-			</div>
-			<div class="pstat">
-				<span class="tl">{t('player.record')}</span>
-				<span class="tv record">
-					{t('player.recordValue', {
-						wins: summary.wins,
-						draws: summary.draws,
-						losses: summary.losses
-					})}
-				</span>
-			</div>
-		</section>
-		{#if showGoals}
-			<section class="sgroup" style:--cols={2}>
-				<h3 class="gtitle">{t('ranking.goals')}</h3>
-				<div class="pstat">
-					<span class="tl">{t('ranking.goals')}</span>
-					<span class="tv">{summary.goals}</span>
-					<span class="ts">
-						{t('player.perMatch', { value: formatNumber(summary.goals_per_match) })}
-					</span>
-					<span class="ts">
-						{t('player.perDay', { value: formatNumber(summary.goals_per_matchday) })}
-					</span>
-					{#if summary.goals > 0}
-						<span class="ts">
-							{t('player.goalEvery', { value: formatNumber(summary.matches / summary.goals) })}
-						</span>
-					{/if}
-				</div>
-				<div class="pstat">
-					<span class="tl">{t('player.goalShare')}</span>
-					<span class="tv">{formatRate(summary.goal_share)}</span>
-					<span class="ts">
-						{t('player.shareOf', { value: summary.goals, total: summary.team_goals })}
-					</span>
-				</div>
-				{#if showAssists}
-					<div class="pstat">
-						<span class="tl">{t('ranking.assists')}</span>
-						<span class="tv">{summary.assists}</span>
-						<span class="ts">
-							{t('player.perMatch', { value: formatNumber(summary.assists_per_match) })}
-						</span>
-						<span class="ts">{t('player.contributions')}: {summary.contributions}</span>
-					</div>
-					<div class="pstat">
-						<span class="tl">{t('player.assistShare')}</span>
-						<span class="tv">{formatRate(summary.assist_share)}</span>
-						<span class="ts">
-							{t('player.shareOf', { value: summary.assists, total: summary.team_goals })}
-						</span>
-					</div>
-				{/if}
-			</section>
-		{/if}
-		<section class="sgroup" style:--cols={3}>
-			<h3 class="gtitle">{t('player.honours')}</h3>
-			<div class="pstat">
-				<span class="tl">{t('ranking.titles')}</span>
-				<span class="tv">{summary.titles}</span>
-				<span class="ts">{formatRate(summary.title_rate)}</span>
-			</div>
-			<div class="pstat">
-				<span class="tl">{t('ranking.streak')}</span>
-				<span class="tv">{summary.title_streak}</span>
-				<span class="ts">
-					{t('records.most_titles')}: {t('ranking.streakValue', {
-						count: summary.best_title_streak
-					})}
-				</span>
-			</div>
-			<div class="pstat">
-				<span class="tl">{t('ranking.mvp')}</span>
-				<span class="tv">{summary.mvp_count}</span>
-			</div>
-		</section>
-	</div>
-
-
-
 	{#if summary.matchdays === 0}
 		<div class="card bg-base-100 px-5 py-12 text-center text-base-content/65">
-			{t('player.noHistory')}
+			{t('player.noMatchdaysInFilter')}
 		</div>
 	{:else}
+		<section class="sgroup form">
+			<div class="fcell">
+				<span class="tl">{t('ranking.form')}</span>
+				<span class="fline">
+					<span class="tv">{formatRate(summary.recent_win_rate)}</span>
+					<FormDots form={summary.recent_form} />
+				</span>
+			</div>
+			<div class="fcell">
+				<span class="tl">{t('ranking.presence')}</span>
+				<span class="tv">{formatRate(summary.presence)}</span>
+			</div>
+			<div class="fcell">
+				<span class="tl">{t('player.runs')}</span>
+				{#if showGoals}
+					<span class="ts strong">
+						{summary.goal_streak > 0
+							? t(summary.absent_matchdays > 0 ? 'player.scoringRunPlayed' : 'player.scoringRun', {
+									count: summary.goal_streak
+								})
+							: t('player.droughtRun', { count: summary.goal_drought })}
+					</span>
+				{/if}
+				<span class="ts strong">
+					{summary.absent_matchdays > 0
+						? t('player.awayRun', { count: summary.absent_matchdays })
+						: t('player.presenceRun', { count: summary.presence_streak })}
+				</span>
+			</div>
+		</section>
+
+		<div class="groups">
+			<section class="sgroup" style:--cols={3}>
+				<h3 class="gtitle">{t('player.performance')}</h3>
+				<div class="pstat">
+					<span class="tl">{t('ranking.matches')}</span>
+					<span class="tv">{summary.matches}</span>
+					<span class="ts">
+						{t('player.matchesPerDay', {
+							value: formatNumber(summary.matches_per_matchday),
+							count: summary.matches_per_matchday
+						})}
+					</span>
+				</div>
+				<div class="pstat">
+					<span class="tl">{t('player.points')}</span>
+					<span class="tv">{summary.points}</span>
+				</div>
+				<div class="pstat">
+					<span class="tl">{t('player.record')}</span>
+					<span class="tv record">
+						{t('player.recordValue', {
+							wins: summary.wins,
+							draws: summary.draws,
+							losses: summary.losses
+						})}
+					</span>
+				</div>
+			</section>
+			{#if showGoals}
+				<section class="sgroup" style:--cols={2}>
+					<h3 class="gtitle">{t('ranking.goals')}</h3>
+					<div class="pstat">
+						<span class="tl">{t('ranking.goals')}</span>
+						<span class="tv">{summary.goals}</span>
+						<span class="ts">
+							{t('player.perMatch', { value: formatNumber(summary.goals_per_match) })}
+						</span>
+						<span class="ts">
+							{t('player.perDay', { value: formatNumber(summary.goals_per_matchday) })}
+						</span>
+						{#if summary.goals >= summary.matches && summary.matches > 0}
+							<span class="ts">
+								{t('player.goalsPerMatchValue', {
+									value: formatNumber(summary.goals / summary.matches),
+									count: summary.goals / summary.matches
+								})}
+							</span>
+						{:else if summary.goals > 0}
+							<span class="ts">
+								{t('player.goalEvery', { value: formatNumber(summary.matches / summary.goals) })}
+							</span>
+						{/if}
+					</div>
+					<div class="pstat">
+						<span class="tl">{t('player.goalShare')}</span>
+						<span class="tv">{formatRate(summary.goal_share)}</span>
+						<span class="ts">
+							{t('player.shareOf', { value: summary.goals, total: summary.team_goals })}
+						</span>
+					</div>
+					{#if showAssists}
+						<div class="pstat">
+							<span class="tl">{t('ranking.assists')}</span>
+							<span class="tv">{summary.assists}</span>
+							<span class="ts">
+								{t('player.perMatch', { value: formatNumber(summary.assists_per_match) })}
+							</span>
+							<span class="ts">{t('player.contributions')}: {summary.contributions}</span>
+						</div>
+						<div class="pstat">
+							<span class="tl">{t('player.assistShare')}</span>
+							<span class="tv">{formatRate(summary.assist_share)}</span>
+							<span class="ts">
+								{t('player.shareOf', { value: summary.assists, total: summary.team_goals })}
+							</span>
+						</div>
+					{/if}
+				</section>
+			{/if}
+			<section class="sgroup" style:--cols={3}>
+				<h3 class="gtitle">{t('player.honours')}</h3>
+				<div class="pstat">
+					<span class="tl">{t('ranking.titles')}</span>
+					<span class="tv">{summary.titles}</span>
+					<span class="ts">{formatRate(summary.title_rate)}</span>
+				</div>
+				<div class="pstat">
+					<span class="tl">{t('ranking.streak')}</span>
+					<span class="tv">{summary.title_streak}</span>
+					<span class="ts">
+						{t('player.bestStreak', { count: summary.best_title_streak })}
+					</span>
+				</div>
+				<div class="pstat">
+					<span class="tl">{t('ranking.mvp')}</span>
+					<span class="tv">{summary.mvp_count}</span>
+				</div>
+			</section>
+		</div>
+
 		<PlayerCharts
 			playerId={detail.player_id}
 			playerName={detail.name}

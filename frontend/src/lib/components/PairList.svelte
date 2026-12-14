@@ -35,13 +35,13 @@
 	const deltaClass = (row) => (row.delta === null ? 'muted' : rateClass(row.delta));
 
 	const comparable = $derived(rows.filter((r) => r.delta !== null));
-	const shown = $derived.by(() => {
-		if (expanded) return rows;
-		const best = comparable.slice(0, limit);
-		const worst = comparable.slice(-limit).filter((r) => !best.includes(r));
-		const rest = rows.filter((r) => r.delta === null).slice(0, 3);
-		return [...best, ...worst.reverse(), ...rest];
-	});
+	const best = $derived(expanded ? rows : comparable.slice(0, limit));
+	const worst = $derived(
+		expanded ? [] : comparable.slice(Math.max(limit, comparable.length - limit))
+	);
+	const rest = $derived(expanded ? [] : rows.filter((r) => r.delta === null).slice(0, 3));
+	const hiddenMiddle = $derived(comparable.length - best.length - worst.length);
+	const shownCount = $derived(best.length + worst.length + rest.length);
 </script>
 
 {#snippet delta(/** @type {import('$lib/types.js').PairRow} */ row)}
@@ -50,6 +50,30 @@
 	{:else}
 		{formatRateDelta(row.delta)}
 	{/if}
+{/snippet}
+
+{#snippet pairRow(/** @type {import('$lib/types.js').PairRow} */ row)}
+	<tr class:linked={playerHref}>
+		<td class="pin">
+			{#if playerHref}
+				<a class="link-hover font-medium" href={playerHref(row.player_id)}>{row.name}</a>
+			{:else}
+				<span class="font-medium">{row.name}</span>
+			{/if}
+		</td>
+		<td class="num early {deltaClass(row)}">{@render delta(row)}</td>
+		<td class="num muted">{row.matchdays}</td>
+		<td class="num">{formatRate(row.win_rate)}</td>
+		<td class="num muted">
+			{#if row.win_rate_without === null}
+				<span title={t('player.neverApart')}>—</span>
+			{:else}
+				{formatRate(row.win_rate_without)}
+				<span class="sub">({row.matchdays_without})</span>
+			{/if}
+		</td>
+		<td class="num late {deltaClass(row)}">{@render delta(row)}</td>
+	</tr>
 {/snippet}
 
 <section class="card flex flex-col gap-3 bg-base-100 p-5">
@@ -74,33 +98,28 @@
 					</tr>
 				</thead>
 				<tbody {@attach rowLinks}>
-					{#each shown as row (row.player_id)}
-						<tr class:linked={playerHref}>
-							<td class="pin">
-								{#if playerHref}
-									<a class="link-hover font-medium" href={playerHref(row.player_id)}>{row.name}</a>
-								{:else}
-									<span class="font-medium">{row.name}</span>
-								{/if}
+					{#each best as row (row.player_id)}
+						{@render pairRow(row)}
+					{/each}
+					{#if !expanded && hiddenMiddle > 0}
+						<tr class="gap">
+							<td colspan="6">
+								<button
+									type="button"
+									class="btn btn-ghost btn-xs"
+									aria-label={`${t('common.all')} (${rows.length})`}
+									onclick={() => (expanded = true)}>⋯ +{hiddenMiddle}</button
+								>
 							</td>
-							<td class="num early {deltaClass(row)}">{@render delta(row)}</td>
-							<td class="num muted">{row.matchdays}</td>
-							<td class="num">{formatRate(row.win_rate)}</td>
-							<td class="num muted">
-								{#if row.win_rate_without === null}
-									<span title={t('player.neverApart')}>—</span>
-								{:else}
-									{formatRate(row.win_rate_without)}
-									<span class="sub">({row.matchdays_without})</span>
-								{/if}
-							</td>
-							<td class="num late {deltaClass(row)}">{@render delta(row)}</td>
 						</tr>
+					{/if}
+					{#each [...worst, ...rest] as row (row.player_id)}
+						{@render pairRow(row)}
 					{/each}
 				</tbody>
 			</table>
 		</div>
-		{#if rows.length > shown.length || expanded}
+		{#if rows.length > shownCount || expanded}
 			<button
 				type="button"
 				class="btn btn-ghost btn-xs self-start"
@@ -136,6 +155,15 @@
 	}
 	.linked {
 		cursor: pointer;
+	}
+	tr.gap td {
+		padding-block: 0;
+		text-align: center;
+		border-bottom: 1px dashed color-mix(in oklch, var(--color-base-content) 18%, transparent);
+	}
+	tr.gap .btn {
+		color: var(--ink-muted);
+		font-variant-numeric: tabular-nums;
 	}
 	.early {
 		display: none;
