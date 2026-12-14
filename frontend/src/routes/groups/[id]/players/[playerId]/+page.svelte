@@ -65,7 +65,9 @@
 	/** @param {unknown} e */
 	function loadError(e) {
 		const status = errorStatus(e);
-		if (status === 403) return t('group.accessDenied');
+		if (status === 403 || (e instanceof ApiError && e.code === 'group_not_found')) {
+			return t('group.accessDenied');
+		}
 		if (status === 422 || (status === 404 && !(e instanceof ApiError && e.code))) {
 			return t('group.playerNotFound');
 		}
