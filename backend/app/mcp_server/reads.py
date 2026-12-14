@@ -125,6 +125,9 @@ def _player_line(row: schemas.PlayerRow, group: models.Group) -> dict[str, Any]:
         "qualified": row.qualified,
         "titles": row.titles,
         "mvp_count": row.mvp_count,
+        "team_goals_per_match": _rate(row.team_goals_per_match),
+        "goals_conceded_per_match": _rate(row.goals_conceded_per_match),
+        "goal_difference_per_match": _rate(row.goal_difference_per_match),
     }
     if group.track_scorers:
         line["goals"] = row.goals
