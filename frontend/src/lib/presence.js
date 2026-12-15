@@ -1,23 +1,57 @@
-/** @typedef {'any'|'quarter'|'third'|'half'} Presence */
+/** @typedef {[number, number]} Share */
 
-/** @type {Record<Presence, [number, number]>} */
-const SHARES = { any: [0, 1], quarter: [1, 4], third: [1, 3], half: [1, 2] };
+/** @type {Share} */
+export const DEFAULT_SHARE = [1, 3];
+/** @type {Share} */
+const NO_MINIMUM = [0, 1];
+const MAX_DENOMINATOR = 1000;
 
-/** @type {Presence[]} */
-export const PRESENCES = ['any', 'quarter', 'third', 'half'];
-/** @type {Presence} */
-export const DEFAULT_PRESENCE = 'third';
+/** @param {number} a @param {number} b @returns {number} */
+const gcd = (a, b) => (b === 0 ? a : gcd(b, a % b));
 
-/** @param {URLSearchParams} params @returns {Presence} */
-export function presenceParam(params) {
-	const value = /** @type {Presence} */ (params.get('presence'));
-	return PRESENCES.includes(value) ? value : DEFAULT_PRESENCE;
+/** @param {Share} share */
+export function isDefaultShare([numerator, denominator]) {
+	return numerator === DEFAULT_SHARE[0] && denominator === DEFAULT_SHARE[1];
 }
 
-/** @param {number} totalMatchdays @param {Presence} presence */
-export function minimumMatchdays(totalMatchdays, presence) {
-	const [numerator, denominator] = SHARES[presence];
+/** @param {URLSearchParams} params @returns {Share} */
+export function presenceParam(params) {
+	const value = params.get('presence');
+	if (value === '0') return NO_MINIMUM;
+	const match = /^(\d{1,4})\/(\d{1,4})$/.exec(value ?? '');
+	if (!match) return DEFAULT_SHARE;
+	const numerator = Number(match[1]);
+	const denominator = Number(match[2]);
+	if (numerator < 1 || numerator > denominator || denominator > MAX_DENOMINATOR) return DEFAULT_SHARE;
+	const divisor = gcd(numerator, denominator);
+	return [numerator / divisor, denominator / divisor];
+}
+
+/** @param {Share} share */
+export function presenceUpdate(share) {
+	if (isDefaultShare(share)) return null;
+	return share[0] === 0 ? '0' : `${share[0]}/${share[1]}`;
+}
+
+/** @param {number} totalMatchdays @param {Share} share */
+export function minimumMatchdays(totalMatchdays, [numerator, denominator]) {
 	return Math.max(1, Math.ceil((totalMatchdays * numerator) / denominator));
+}
+
+/**
+ * The simplest share whose minimum over `totalMatchdays` is `minimum`, so 3 of 9 reads as a third
+ * and keeps meaning a third when the period changes.
+ *
+ * @param {number} minimum
+ * @param {number} totalMatchdays
+ * @returns {Share}
+ */
+export function shareFor(minimum, totalMatchdays) {
+	if (minimum <= 1) return NO_MINIMUM;
+	for (let denominator = 1; ; denominator++) {
+		const numerator = Math.floor((denominator * (minimum - 1)) / totalMatchdays) + 1;
+		if (numerator * totalMatchdays <= minimum * denominator) return [numerator, denominator];
+	}
 }
 
 /** @param {import('./types.js').PlayerRow[]} rows @param {number} minimum */
@@ -27,18 +61,18 @@ function requalify(rows, minimum) {
 
 /**
  * @param {import('./types.js').Stats} stats
- * @param {Presence} presence
+ * @param {Share} share
  * @returns {import('./types.js').Stats}
  */
-export function withPresence(stats, presence) {
-	if (presence === DEFAULT_PRESENCE) return stats;
-	const minimum = minimumMatchdays(stats.total_matchdays, presence);
+export function withPresence(stats, share) {
+	if (isDefaultShare(share)) return stats;
+	const minimum = minimumMatchdays(stats.total_matchdays, share);
 	return {
 		...stats,
 		ranking: requalify(stats.ranking, minimum),
 		previous_ranking: requalify(
 			stats.previous_ranking,
-			minimumMatchdays(stats.total_matchdays - 1, presence),
+			minimumMatchdays(stats.total_matchdays - 1, share),
 		),
 		min_qualifying_matchdays: minimum
 	};

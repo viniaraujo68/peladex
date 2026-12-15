@@ -215,7 +215,7 @@
 			defaultMatchdayType={tabDefaultMatchdayType(view.tab) ?? undefined}
 			unit={hasUnitFilter(view.tab, group.track_scorers)}
 			unitTitle={unitFilterTitle(view.tab, group.track_scorers && group.track_assists)}
-			presenceTotal={hasPresenceFilter(view.tab) ? stats.total_matchdays : undefined}
+			presenceStats={hasPresenceFilter(view.tab) ? stats : undefined}
 		/>
 	{/if}
 
