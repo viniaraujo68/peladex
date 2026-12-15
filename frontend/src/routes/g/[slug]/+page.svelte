@@ -20,6 +20,7 @@
 	import {
 		DEFAULT_TAB,
 		PUBLIC_TAB_IDS,
+		hasPresenceFilter,
 		hasUnitFilter,
 		hasViewFilters,
 		tabDefaultMatchdayType,
@@ -236,6 +237,7 @@
 			defaultMatchdayType={tabDefaultMatchdayType(view.tab) ?? undefined}
 			unit={hasUnitFilter(view.tab, group.track_scorers)}
 			unitTitle={unitFilterTitle(view.tab, group.track_scorers && group.track_assists)}
+			presenceTotal={hasPresenceFilter(view.tab) ? group.stats.total_matchdays : undefined}
 		/>
 	{/if}
 

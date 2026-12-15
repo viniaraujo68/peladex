@@ -1,4 +1,5 @@
 <script>
+	import { withPresence } from '$lib/presence.js';
 	import CombosTab from './CombosTab.svelte';
 	import GroupStats from './GroupStats.svelte';
 	import PlayersTab from './PlayersTab.svelte';
@@ -31,17 +32,19 @@
 		matchdayType,
 		playerHref
 	} = $props();
+
+	const ranked = $derived(withPresence(stats, view.presence));
 </script>
 
 {#if view.tab === 'ranking'}
-	<RankingTab {stats} {view} {playerHref} />
+	<RankingTab stats={ranked} {view} {playerHref} />
 {:else if view.tab === 'players'}
-	<PlayersTab {stats} {evolution} {view} {playerHref} />
+	<PlayersTab stats={ranked} {evolution} {view} {playerHref} />
 {:else if view.tab === 'combos'}
 	<CombosTab
 		root={comboRoot}
 		access={comboAccess}
-		ranking={stats.ranking}
+		ranking={ranked.ranking}
 		{players}
 		{period}
 		{matchdayType}

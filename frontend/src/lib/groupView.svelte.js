@@ -9,6 +9,7 @@ import {
 	sortToParams
 } from '@viniaraujo68/plinth/table';
 import { parseUnit } from './metrics.js';
+import { presenceParam } from './presence.js';
 import { revealPanelStart, scrollParent } from './scroll.js';
 
 /** @type {import('@viniaraujo68/plinth/table').SortState} */
@@ -63,6 +64,9 @@ export function createGroupView({ tabIds, defaultTab }) {
 		},
 		get unit() {
 			return parseUnit(params().get('per'));
+		},
+		get presence() {
+			return presenceParam(params());
 		},
 		get sort() {
 			return sortFromParams(params(), DEFAULT_SORT);
