@@ -14,8 +14,8 @@
 	import { t } from '$lib/i18n.svelte.js';
 	import FilterMenu from './FilterMenu.svelte';
 	import { DEFAULT_UNIT, parseUnit, unitLabel, unitOptions } from '$lib/metrics.js';
-	import { minimumMatchdays, presenceParam, presenceUpdate } from '$lib/presence.js';
-	import PresenceFilter from './PresenceFilter.svelte';
+	import { minimumMatchdays, presenceParam, presenceUpdate, shareFor } from '$lib/presence.js';
+	import StepSlider from './StepSlider.svelte';
 	import {
 		periodLabel,
 		periodParam,
@@ -60,7 +60,16 @@
 	const presence = $derived(presenceParam(params));
 	const presenceTotal = $derived(presenceStats?.total_matchdays ?? 0);
 	const presenceMinimum = $derived(minimumMatchdays(presenceTotal, presence));
-	const presencePlayers = $derived(presenceStats?.ranking ?? []);
+	const attendance = $derived(presenceStats?.ranking.map((row) => row.matchdays) ?? []);
+
+	/** @param {number} minimum */
+	const presenceLabel = (minimum) => (minimum === 1 ? t('presence.any') : t('common.days', { count: minimum }));
+	/** @param {number} minimum */
+	const presenceNote = (minimum) =>
+		t('minimum.of', {
+			count: attendance.filter((days) => days >= minimum).length,
+			total: t('common.players', { count: attendance.length })
+		});
 
 	const showMatchdayType = $derived(mixedDays || matchdayTypeParam(params) !== null);
 	const matchdayType = $derived(
@@ -146,9 +155,9 @@
 		replaceParams({ per: option.value === DEFAULT_UNIT ? null : option.value });
 	}
 
-	/** @param {import('$lib/presence.js').Share} share */
-	function pickPresence(share) {
-		replaceParams({ presence: presenceUpdate(share) });
+	/** @param {number} minimum */
+	function pickPresence(minimum) {
+		replaceParams({ presence: presenceUpdate(shareFor(minimum, presenceTotal)) });
 	}
 
 	/** @param {Option} option */
@@ -261,12 +270,13 @@
 			value={presenceMinimum === 1 ? t('presence.any') : t('presence.minimum', { count: presenceMinimum })}
 		>
 			{#snippet children(/** @type {string} */ titleId)}
-				<PresenceFilter
-					total={presenceTotal}
-					players={presencePlayers}
-					share={presence}
+				<StepSlider
+					value={presenceMinimum}
+					max={presenceTotal}
 					labelledby={titleId}
-					onpick={pickPresence}
+					label={presenceLabel}
+					note={presenceNote}
+					oncommit={pickPresence}
 				/>
 			{/snippet}
 		</FilterMenu>
