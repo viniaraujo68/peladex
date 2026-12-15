@@ -26,7 +26,7 @@ from .standings import (
 )
 
 RECENT_MATCHDAYS = 5
-QUALIFYING_SHARE = Fraction(2, 5)
+QUALIFYING_SHARE = Fraction(1, 3)
 
 
 @dataclass(slots=True)
