@@ -49,7 +49,14 @@
 	{empty}
 >
 	{#snippet controls()}
-		{#if shown !== 'assists'}<MinMatchdaysField value={board.min_matchdays} onchange={onMinMatchdays} />{/if}
+		{#if shown !== 'assists'}
+			<MinMatchdaysField
+				value={board.min_matchdays}
+				counts={board.by_matchdays}
+				noun="pairs"
+				onchange={onMinMatchdays}
+			/>
+		{/if}
 	{/snippet}
 	{#if shown === 'assists'}
 		<thead>

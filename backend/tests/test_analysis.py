@@ -465,3 +465,38 @@ def test_players_tied_in_the_profile_are_listed_by_name(api):
     partners = [p["name"] for p in detail["partners"] if p["name"] in ("beto", "zeca")]
     opponents = [p["name"] for p in detail["opponents"] if p["name"] in ("beto", "zeca")]
     assert partners == opponents == ["beto", "zeca"]
+
+
+def _counted(rows):
+    days = [row["matchdays"] for row in rows]
+    return [days.count(n) for n in range(1, max(days) + 1)]
+
+
+def test_the_pair_board_counts_every_pair_by_matchdays_together(api):
+    group = seeded(api)
+    loose = api.get(f"/api/groups/{group}/pairs?min_matchdays=1&limit=50").json()
+    strict = api.get(f"/api/groups/{group}/pairs?min_matchdays=4").json()
+    assert loose["by_matchdays"] == _counted(loose["together"])
+    assert strict["by_matchdays"] == loose["by_matchdays"]
+    assert strict["by_matchdays"][3] == len(strict["together"]) == 1
+
+
+def test_the_rivalry_board_counts_every_rivalry_by_matchdays(api):
+    group = seeded(api)
+    loose = api.get(f"/api/groups/{group}/rivalries?min_matchdays=1&limit=50").json()
+    strict = api.get(f"/api/groups/{group}/rivalries?min_matchdays=3").json()
+    assert loose["by_matchdays"] == _counted(loose["lopsided"])
+    assert strict["by_matchdays"] == loose["by_matchdays"]
+    assert sum(strict["by_matchdays"][2:]) == len(strict["lopsided"])
+
+
+def test_the_profile_counts_partners_and_opponents_by_matchdays(api):
+    group = seeded(api)
+    ids = players_of(api, group)
+    url = f"/api/groups/{group}/players/{ids['ana']}/detail"
+    loose = api.get(f"{url}?min_matchdays=1").json()
+    strict = api.get(f"{url}?min_matchdays=4").json()
+    assert loose["partners_by_matchdays"] == _counted(loose["partners"])
+    assert loose["opponents_by_matchdays"] == _counted(loose["opponents"])
+    assert strict["partners_by_matchdays"] == loose["partners_by_matchdays"]
+    assert strict["opponents_by_matchdays"] == loose["opponents_by_matchdays"]

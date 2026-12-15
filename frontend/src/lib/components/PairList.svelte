@@ -12,6 +12,8 @@
 	 *   rateWithoutLabel: string,
 	 *   peerLabel: string,
 	 *   minMatchdays: number,
+	 *   counts: number[],
+	 *   noun: 'partners'|'opponents',
 	 *   onMinMatchdays: (value: number) => void,
 	 *   playerHref?: (playerId: number) => string,
 	 *   limit?: number
@@ -24,6 +26,8 @@
 		rateWithoutLabel,
 		peerLabel,
 		minMatchdays,
+		counts,
+		noun,
 		onMinMatchdays,
 		playerHref,
 		limit = 6
@@ -79,7 +83,7 @@
 <section class="card flex flex-col gap-3 bg-base-100 p-5">
 	<div class="head">
 		<h3 class="font-semibold">{title}</h3>
-		<MinMatchdaysField value={minMatchdays} onchange={onMinMatchdays} />
+		<MinMatchdaysField value={minMatchdays} {counts} {noun} onchange={onMinMatchdays} />
 	</div>
 
 	{#if rows.length === 0}

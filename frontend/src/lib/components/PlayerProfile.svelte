@@ -180,6 +180,8 @@
 			<div class="pairs">
 				<PairList
 					rows={detail.partners}
+					counts={detail.partners_by_matchdays}
+					noun="partners"
 					title={t('player.partners')}
 					rateLabel={t('player.rateTogether')}
 					rateWithoutLabel={t('player.rateWithout')}
@@ -190,6 +192,8 @@
 				/>
 				<PairList
 					rows={detail.opponents}
+					counts={detail.opponents_by_matchdays}
+					noun="opponents"
 					title={t('player.opponents')}
 					rateLabel={t('player.rateAgainst')}
 					rateWithoutLabel={t('player.rateAgainstWithout')}

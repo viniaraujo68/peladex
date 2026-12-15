@@ -414,6 +414,7 @@ class PairLeaderboard(BaseModel):
     apart: list[PairLeaderRow]
     assists: list[AssistLink]
     min_matchdays: int
+    by_matchdays: list[int]
 
 
 class RivalryRow(BaseModel):
@@ -434,6 +435,7 @@ class RivalryBoard(BaseModel):
     classics: list[RivalryRow]
     balanced: list[RivalryRow]
     min_matchdays: int
+    by_matchdays: list[int]
 
 
 class ComboIn(BaseModel):
@@ -520,6 +522,8 @@ class PlayerDetailOut(BaseModel):
     partners: list[PairRow]
     opponents: list[PairRow]
     min_matchdays: int
+    partners_by_matchdays: list[int]
+    opponents_by_matchdays: list[int]
 
 
 class ImportIssueOut(BaseModel):

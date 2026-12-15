@@ -38,7 +38,12 @@
 	{empty}
 >
 	{#snippet controls()}
-		<MinMatchdaysField value={board.min_matchdays} onchange={onMinMatchdays} />
+		<MinMatchdaysField
+			value={board.min_matchdays}
+			counts={board.by_matchdays}
+			noun="rivalries"
+			onchange={onMinMatchdays}
+		/>
 	{/snippet}
 	<thead>
 		<tr>

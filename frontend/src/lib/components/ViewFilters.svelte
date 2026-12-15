@@ -60,7 +60,7 @@
 	const presence = $derived(presenceParam(params));
 	const presenceTotal = $derived(presenceStats?.total_matchdays ?? 0);
 	const presenceMinimum = $derived(minimumMatchdays(presenceTotal, presence));
-	const attendance = $derived(presenceStats?.ranking.map((row) => row.matchdays) ?? []);
+	const presencePlayers = $derived(presenceStats?.ranking ?? []);
 
 	const showMatchdayType = $derived(mixedDays || matchdayTypeParam(params) !== null);
 	const matchdayType = $derived(
@@ -263,7 +263,7 @@
 			{#snippet children(/** @type {string} */ titleId)}
 				<PresenceFilter
 					total={presenceTotal}
-					{attendance}
+					players={presencePlayers}
 					share={presence}
 					labelledby={titleId}
 					onpick={pickPresence}

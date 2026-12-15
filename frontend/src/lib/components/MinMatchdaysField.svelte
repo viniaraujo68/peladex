@@ -13,38 +13,48 @@
 
 <script>
 	import { t } from '$lib/i18n.svelte.js';
+	import FilterMenu from './FilterMenu.svelte';
+	import StepSlider from './StepSlider.svelte';
 
-	/** @type {{ value: number, onchange: (value: number) => void }} */
-	let { value, onchange } = $props();
+	/**
+	 * @type {{
+	 *   value: number,
+	 *   counts: number[],
+	 *   noun: 'pairs'|'rivalries'|'partners'|'opponents',
+	 *   onchange: (value: number) => void
+	 * }}
+	 */
+	let { value, counts, noun, onchange } = $props();
+
+	const total = $derived(counts.reduce((sum, count) => sum + count, 0));
+	const max = $derived(Math.min(MIN_MATCHDAYS_LIMIT, Math.max(2, value, counts.length)));
+
+	/** @param {number} minimum */
+	const label = (minimum) => t('common.days', { count: minimum });
+	/** @param {number} minimum */
+	const shown = (minimum) => counts.slice(minimum - 1).reduce((sum, count) => sum + count, 0);
 </script>
 
-<label class="mindays">
-	<span>{t('player.minMatchdays')}</span>
-	<input
-		class="input input-sm"
-		type="number"
-		inputmode="numeric"
-		min="1"
-		max={MIN_MATCHDAYS_LIMIT}
-		{value}
-		onchange={(e) => {
-			const next = clampMinMatchdays(e.currentTarget.value, value);
-			e.currentTarget.value = String(next);
-			if (next !== value) onchange(next);
-		}}
-	/>
-</label>
-
-<style>
-	.mindays {
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
-		font-size: 0.76rem;
-		white-space: nowrap;
-		color: var(--ink-muted);
-	}
-	.mindays input {
-		width: 4.2rem;
-	}
-</style>
+<FilterMenu title={t('player.minMatchdays')} value={t('presence.minimum', { count: value })}>
+	{#snippet children(/** @type {string} */ titleId)}
+		<StepSlider
+			{value}
+			{max}
+			labelledby={titleId}
+			valuetext={label}
+			oncommit={(minimum) => minimum !== value && onchange(minimum)}
+		>
+			{#snippet below(/** @type {number} */ minimum)}
+				<p class="step-summary">
+					<span class="step-value">{label(minimum)}</span>
+					<span class="step-note">
+						{t('minimum.of', {
+							count: shown(minimum),
+							total: t(`minimum.noun.${noun}`, { count: total })
+						})}
+					</span>
+				</p>
+			{/snippet}
+		</StepSlider>
+	{/snippet}
+</FilterMenu>
