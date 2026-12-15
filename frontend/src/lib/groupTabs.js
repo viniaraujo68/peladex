@@ -27,6 +27,11 @@ export function hasUnitFilter(tab, trackScorers) {
 	return tab === 'ranking' || (tab === 'players' && trackScorers);
 }
 
+/** @param {string} tab */
+export function hasPresenceFilter(tab) {
+	return tab === 'ranking' || tab === 'players';
+}
+
 /** @param {string} tab @param {boolean} trackAssists */
 export function unitFilterTitle(tab, trackAssists) {
 	if (tab !== 'players') return undefined;
