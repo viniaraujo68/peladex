@@ -4,20 +4,18 @@
 	 *   value: number,
 	 *   max: number,
 	 *   labelledby: string,
-	 *   valuetext: (value: number) => string,
-	 *   oncommit: (value: number) => void,
-	 *   above?: import('svelte').Snippet<[number]>,
-	 *   below?: import('svelte').Snippet<[number]>
+	 *   label: (value: number) => string,
+	 *   note: (value: number) => string,
+	 *   oncommit: (value: number) => void
 	 * }}
 	 */
-	let { value, max, labelledby, valuetext, oncommit, above, below } = $props();
+	let { value, max, labelledby, label, note, oncommit } = $props();
 
 	let draft = $state(/** @type {{ from: number, value: number }|null} */ (null));
 	const live = $derived(draft?.from === value ? draft.value : value);
 </script>
 
 <div class="step" style:--pos={(live - 1) / (max - 1)}>
-	{@render above?.(live)}
 	<!-- svelte-ignore a11y_autofocus -->
 	<input
 		class="slider"
@@ -28,7 +26,7 @@
 		step="1"
 		value={live}
 		aria-labelledby={labelledby}
-		aria-valuetext={valuetext(live)}
+		aria-valuetext={label(live)}
 		oninput={(event) => (draft = { from: value, value: Number(event.currentTarget.value) })}
 		onchange={(event) => oncommit(Number(event.currentTarget.value))}
 	/>
@@ -36,7 +34,10 @@
 		<span>1</span>
 		<span>{max}</span>
 	</div>
-	{@render below?.(live)}
+	<p class="summary">
+		<span class="value">{label(live)}</span>
+		<span class="note">{note(live)}</span>
+	</p>
 </div>
 
 <style>
@@ -113,19 +114,19 @@
 		font-size: 0.7rem;
 		font-variant-numeric: tabular-nums;
 	}
-	.step :global(.step-summary) {
+	.summary {
 		display: flex;
 		align-items: baseline;
 		justify-content: space-between;
 		gap: 12px;
 		margin-top: 10px;
 	}
-	.step :global(.step-value) {
+	.value {
 		font-size: 0.95rem;
 		font-weight: 600;
 		font-variant-numeric: tabular-nums;
 	}
-	.step :global(.step-note) {
+	.note {
 		color: var(--ink-muted);
 		font-size: 0.78rem;
 		font-variant-numeric: tabular-nums;

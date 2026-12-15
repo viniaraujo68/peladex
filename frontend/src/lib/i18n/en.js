@@ -726,8 +726,6 @@ export default {
 	'presence.label': 'Minimum attendance',
 	'presence.minimum': { one: 'Min. {count} matchday', other: 'Min. {count} matchdays' },
 	'presence.any': 'No minimum',
-	'presence.share': '{percent} of the period',
-	'presence.included': '{count} of {total} in the ranking',
 	'minimum.of': '{count} of {total}',
 	'minimum.noun.pairs': { one: '{count} duo', other: '{count} duos' },
 	'minimum.noun.rivalries': { one: '{count} rivalry', other: '{count} rivalries' },

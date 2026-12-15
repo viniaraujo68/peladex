@@ -30,8 +30,6 @@
 	const max = $derived(Math.min(MIN_MATCHDAYS_LIMIT, Math.max(2, value, counts.length)));
 
 	/** @param {number} minimum */
-	const label = (minimum) => t('common.days', { count: minimum });
-	/** @param {number} minimum */
 	const shown = (minimum) => counts.slice(minimum - 1).reduce((sum, count) => sum + count, 0);
 </script>
 
@@ -41,20 +39,10 @@
 			{value}
 			{max}
 			labelledby={titleId}
-			valuetext={label}
+			label={(minimum) => t('common.days', { count: minimum })}
+			note={(minimum) =>
+				t('minimum.of', { count: shown(minimum), total: t(`minimum.noun.${noun}`, { count: total }) })}
 			oncommit={(minimum) => minimum !== value && onchange(minimum)}
-		>
-			{#snippet below(/** @type {number} */ minimum)}
-				<p class="step-summary">
-					<span class="step-value">{label(minimum)}</span>
-					<span class="step-note">
-						{t('minimum.of', {
-							count: shown(minimum),
-							total: t(`minimum.noun.${noun}`, { count: total })
-						})}
-					</span>
-				</p>
-			{/snippet}
-		</StepSlider>
+		/>
 	{/snippet}
 </FilterMenu>

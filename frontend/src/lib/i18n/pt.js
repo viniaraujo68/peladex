@@ -723,8 +723,6 @@ export default {
 	'presence.label': 'Presença mínima',
 	'presence.minimum': { one: 'Mín. {count} pelada', other: 'Mín. {count} peladas' },
 	'presence.any': 'Sem mínimo',
-	'presence.share': '{percent} do período',
-	'presence.included': '{count} de {total} no ranking',
 	'minimum.of': '{count} de {total}',
 	'minimum.noun.pairs': { one: '{count} dupla', other: '{count} duplas' },
 	'minimum.noun.rivalries': { one: '{count} rivalidade', other: '{count} rivalidades' },
