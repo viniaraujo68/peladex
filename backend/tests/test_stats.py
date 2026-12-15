@@ -47,6 +47,14 @@ BRANCO 1x0 AZUL: zeca
 BRANCO 2x0 AZUL: zeca, ana
 """
 
+GUEST_ON_ONE_OF_FOUR_DAYS = """2026-08-27
+BRANCO: ana, bia
+AZUL: caio, davi
+BRANCO 0x0 AZUL
+AZUL 1x0 BRANCO: caio
+---
+""" + GUEST_ON_THE_LAST_DAY
+
 
 def test_the_real_matchday_produces_the_expected_table(api, group):
     api.import_text(group, PELADA_TEXT)
@@ -145,14 +153,14 @@ def test_a_group_with_no_matchdays_reports_empty_stats(api, group):
 
 @pytest.mark.parametrize(
     ("total", "expected"),
-    [(0, 0), (1, 1), (2, 1), (3, 2), (5, 2), (8, 4), (9, 4), (15, 6), (40, 16)],
+    [(0, 0), (1, 1), (2, 1), (3, 1), (4, 2), (6, 2), (7, 3), (9, 3), (10, 4), (15, 5), (40, 14)],
 )
-def test_the_qualifying_minimum_is_forty_percent_of_the_days(total, expected):
+def test_the_qualifying_minimum_is_a_third_of_the_days(total, expected):
     assert min_qualifying_matchdays(total) == expected
 
 
 def test_players_below_the_minimum_rank_after_the_qualified_ones(api, group):
-    api.import_text(group, GUEST_ON_THE_LAST_DAY)
+    api.import_text(group, GUEST_ON_ONE_OF_FOUR_DAYS)
     stats = api.get(f"/api/groups/{group}/stats").json()
     assert stats["min_qualifying_matchdays"] == 2
 
@@ -218,10 +226,10 @@ def test_ranks_follow_the_win_rate_and_report_the_rank_before_the_last_day(api, 
     by_name = {
         row["name"]: row for row in api.get(f"/api/groups/{group}/stats").json()["ranking"]
     }
-    assert (by_name["ana"]["rank"], by_name["ana"]["previous_rank"]) == (1, 1)
-    assert (by_name["bia"]["rank"], by_name["bia"]["previous_rank"]) == (2, 1)
-    assert (by_name["caio"]["rank"], by_name["davi"]["rank"]) == (3, 3)
-    assert (by_name["zeca"]["rank"], by_name["zeca"]["previous_rank"]) == (None, None)
+    assert (by_name["zeca"]["rank"], by_name["zeca"]["previous_rank"]) == (1, None)
+    assert (by_name["ana"]["rank"], by_name["ana"]["previous_rank"]) == (2, 1)
+    assert (by_name["bia"]["rank"], by_name["bia"]["previous_rank"]) == (3, 1)
+    assert (by_name["caio"]["rank"], by_name["davi"]["rank"]) == (4, 4)
 
 
 def test_recent_form_lists_the_team_position_of_each_day(api, group):
@@ -282,7 +290,7 @@ def test_the_player_detail_carries_the_rank_movement(api, group):
     api.import_text(group, GUEST_ON_THE_LAST_DAY)
     players = {p["name"]: p["id"] for p in api.get(f"/api/groups/{group}/players").json()}
     summary = api.get(f"/api/groups/{group}/players/{players['bia']}/detail").json()["summary"]
-    assert (summary["rank"], summary["previous_rank"]) == (2, 1)
+    assert (summary["rank"], summary["previous_rank"]) == (3, 1)
 
 
 def test_stats_carry_the_ranking_before_the_last_day(api, group):
