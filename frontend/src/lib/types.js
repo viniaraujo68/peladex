@@ -254,6 +254,7 @@
  * @property {PairLeaderRow[]} apart
  * @property {AssistLink[]} assists
  * @property {number} min_matchdays
+ * @property {number[]} by_matchdays
  */
 
 /**
@@ -276,6 +277,7 @@
  * @property {RivalryRow[]} classics
  * @property {RivalryRow[]} balanced
  * @property {number} min_matchdays
+ * @property {number[]} by_matchdays
  */
 
 /**
@@ -405,6 +407,8 @@
  * @property {PairRow[]} partners
  * @property {PairRow[]} opponents
  * @property {number} min_matchdays
+ * @property {number[]} partners_by_matchdays
+ * @property {number[]} opponents_by_matchdays
  */
 
 /**

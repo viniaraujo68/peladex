@@ -1,5 +1,6 @@
 import math
 from collections import Counter, defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 from fractions import Fraction
@@ -564,6 +565,11 @@ def _opponents(matchdays: list[models.Matchday], group: models.Group,
     return opponents
 
 
+def count_by_matchdays(days: Iterable[int]) -> list[int]:
+    counts = Counter(days)
+    return [counts[n] for n in range(1, max(counts, default=0) + 1)]
+
+
 def _pair_rows(together: dict[int, _PairRecord], total: _PairRecord,
                matchdays_without: dict[int, int], names: dict[int, str],
                group: models.Group, min_matchdays: int) -> list[schemas.PairRow]:
@@ -627,4 +633,6 @@ def compute_player_detail(db: DBSession, group: models.Group, player_id: int,
             names, group, min_matchdays,
         ),
         min_matchdays=min_matchdays,
+        partners_by_matchdays=count_by_matchdays(r.days for r in partners.values()),
+        opponents_by_matchdays=count_by_matchdays(r.days for r in opponents.values()),
     )

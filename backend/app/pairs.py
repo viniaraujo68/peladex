@@ -11,6 +11,7 @@ from .player_stats import (
     SideRecord,
     aggregate,
     bucket_rate,
+    count_by_matchdays,
     day_team_map,
     is_single_match,
     player_names,
@@ -64,8 +65,9 @@ def compute_pair_leaderboard(db: DBSession, group: models.Group, min_matchdays: 
     overall = {pid: bucket_rate(bucket, group) for pid, bucket in agg.items()}
     assists = _assist_counts(match for matchday in matchdays for match in matchday.matches)
 
+    records = partner_records(matchdays, group)
     rows: list[schemas.PairLeaderRow] = []
-    for (a, b), record in partner_records(matchdays, group).items():
+    for (a, b), record in records.items():
         if record["days"] < min_matchdays:
             continue
         rate = win_rate(record["points"], record["matches"], group) or 0.0
@@ -83,6 +85,7 @@ def compute_pair_leaderboard(db: DBSession, group: models.Group, min_matchdays: 
         apart=apart[:limit],
         assists=_assist_links(assists, names)[:limit],
         min_matchdays=min_matchdays,
+        by_matchdays=count_by_matchdays(record["days"] for record in records.values()),
     )
 
 
@@ -105,9 +108,10 @@ def compute_rivalries(db: DBSession, group: models.Group, min_matchdays: int, li
                       period: schemas.Period) -> schemas.RivalryBoard:
     matchdays = selected_matchdays(db, group.id, period).matchdays
     names = player_names(db, group.id)
+    meetings = head_to_heads(matchdays)
     rows = [
         _rivalry_row(pair, row, names, group)
-        for pair, row in head_to_heads(matchdays).items()
+        for pair, row in meetings.items()
         if len(row.days) >= min_matchdays
     ]
     lopsided = sorted(rows, key=lambda r: (-r.win_rate, -r.matches, r.leader, r.trailer))
@@ -119,6 +123,7 @@ def compute_rivalries(db: DBSession, group: models.Group, min_matchdays: int, li
     return schemas.RivalryBoard(
         lopsided=lopsided[:limit], classics=classics[:limit], balanced=balanced[:limit],
         min_matchdays=min_matchdays,
+        by_matchdays=count_by_matchdays(len(row.days) for row in meetings.values()),
     )
 
 
