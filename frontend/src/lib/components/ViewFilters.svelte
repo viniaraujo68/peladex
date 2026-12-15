@@ -14,12 +14,8 @@
 	import { t } from '$lib/i18n.svelte.js';
 	import FilterMenu from './FilterMenu.svelte';
 	import { DEFAULT_UNIT, parseUnit, unitLabel, unitOptions } from '$lib/metrics.js';
-	import {
-		DEFAULT_PRESENCE,
-		PRESENCES,
-		minimumMatchdays,
-		presenceParam
-	} from '$lib/presence.js';
+	import { minimumMatchdays, presenceParam, presenceUpdate } from '$lib/presence.js';
+	import PresenceFilter from './PresenceFilter.svelte';
 	import {
 		periodLabel,
 		periodParam,
@@ -36,7 +32,7 @@
 	 *   defaultMatchdayType?: import('$lib/types.js').MatchdayType,
 	 *   unit?: boolean,
 	 *   unitTitle?: string,
-	 *   presenceTotal?: number
+	 *   presenceStats?: import('$lib/types.js').Stats
 	 * }}
 	 */
 	let {
@@ -46,7 +42,7 @@
 		defaultMatchdayType,
 		unit: withUnit = false,
 		unitTitle,
-		presenceTotal
+		presenceStats
 	} = $props();
 
 	/** @typedef {import('@viniaraujo68/plinth/components').SelectOption} Option */
@@ -62,7 +58,9 @@
 	const unit = $derived(visibleUnit(parseUnit(params.get('per')), single));
 	const unitHeading = $derived(unitTitle ?? t('unit.label'));
 	const presence = $derived(presenceParam(params));
-	const presenceOptions = $derived(PRESENCES.map((id) => ({ value: id, label: t(`presence.${id}`) })));
+	const presenceTotal = $derived(presenceStats?.total_matchdays ?? 0);
+	const presenceMinimum = $derived(minimumMatchdays(presenceTotal, presence));
+	const attendance = $derived(presenceStats?.ranking.map((row) => row.matchdays) ?? []);
 
 	const showMatchdayType = $derived(mixedDays || matchdayTypeParam(params) !== null);
 	const matchdayType = $derived(
@@ -88,7 +86,6 @@
 	let dayMenu = $state(/** @type {FilterMenu|undefined} */ (undefined));
 	let periodMenu = $state(/** @type {FilterMenu|undefined} */ (undefined));
 	let unitMenu = $state(/** @type {FilterMenu|undefined} */ (undefined));
-	let presenceMenu = $state(/** @type {FilterMenu|undefined} */ (undefined));
 	let fromField = $state(/** @type {HTMLInputElement|undefined} */ (undefined));
 
 	let barHeight = $state(0);
@@ -149,10 +146,9 @@
 		replaceParams({ per: option.value === DEFAULT_UNIT ? null : option.value });
 	}
 
-	/** @param {Option} option */
-	function pickPresence(option) {
-		presenceMenu?.close();
-		replaceParams({ presence: option.value === DEFAULT_PRESENCE ? null : option.value });
+	/** @param {import('$lib/presence.js').Share} share */
+	function pickPresence(share) {
+		replaceParams({ presence: presenceUpdate(share) });
 	}
 
 	/** @param {Option} option */
@@ -259,38 +255,19 @@
 		</FilterMenu>
 	{/if}
 
-	{#if presenceTotal}
+	{#if presenceTotal > 1}
 		<FilterMenu
-			bind:this={presenceMenu}
 			title={t('presence.label')}
-			value={presence === 'any'
-				? t('presence.any')
-				: t('presence.minimum', { count: minimumMatchdays(presenceTotal, presence) })}
+			value={presenceMinimum === 1 ? t('presence.any') : t('presence.minimum', { count: presenceMinimum })}
 		>
 			{#snippet children(/** @type {string} */ titleId)}
-				<Listbox
-					options={presenceOptions}
-					value={presence}
+				<PresenceFilter
+					total={presenceTotal}
+					{attendance}
+					share={presence}
+					labelledby={titleId}
 					onpick={pickPresence}
-					autofocus
-					aria-labelledby={titleId}
-				>
-					{#snippet option(/** @type {Option} */ row)}
-						<span class="vf-row">
-							<span>{row.label}</span>
-							{#if row.value !== 'any'}
-								<span class="vf-count">
-									{t('common.days', {
-										count: minimumMatchdays(
-											presenceTotal,
-											/** @type {import('$lib/presence.js').Presence} */ (row.value),
-										)
-									})}
-								</span>
-							{/if}
-						</span>
-					{/snippet}
-				</Listbox>
+				/>
 			{/snippet}
 		</FilterMenu>
 	{/if}
