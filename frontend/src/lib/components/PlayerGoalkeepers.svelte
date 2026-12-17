@@ -135,7 +135,6 @@
 		bind:query
 		onBack={() => openFocus(null)}
 		title={t(sort.label)}
-		hint={t('goalkeepers.hint')}
 	>
 		{#snippet controls()}
 			<Select
@@ -157,7 +156,6 @@
 		<h3 class="font-semibold">{t('goalkeepers.title')}</h3>
 		<LeaderBoardCard
 			title={t('goalkeepers.board')}
-			hint={t('goalkeepers.hint')}
 			onMore={() => openFocus(GOALKEEPERS_FOCUS)}
 		>
 			{@render keeperTable(board)}

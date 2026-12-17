@@ -895,7 +895,6 @@ export default {
 	'compare.duel.contributions': 'G+A',
 	'goalkeepers.title': 'Goalkeepers',
 	'goalkeepers.board': 'Fewest goals conceded per match',
-	'goalkeepers.hint': 'Only the matches each one played in goal.',
 	'goalkeepers.matches': 'Matches in goal',
 	'goalkeepers.conceded': 'Conceded per match',
 	'goalkeepers.cleanSheets': 'Clean sheets',
