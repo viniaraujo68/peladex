@@ -7,8 +7,7 @@ import { localeTag } from './i18n.svelte.js';
  * @property {string} mvpId
  * @property {string} notes
  * @property {{ name: string, color: string, playerIds: number[] }[]} teams
- * @property {{ home: number, away: number, homeScore: number, awayScore: number,
- *   goals: { playerId: number, ownGoal: boolean, assistId: number|null }[] }[]} matches
+ * @property {import('./matchDraft.js').MatchDraft[]} matches
  * @property {any} picker
  */
 
@@ -52,6 +51,11 @@ function normalized(state, fallbackDate) {
 				playerId: goal.playerId,
 				ownGoal: !!goal.ownGoal,
 				assistId: goal.assistId ?? null
+			})),
+			lineupChanges: (match.lineupChanges ?? []).map((/** @type {any} */ change) => ({
+				playerId: change.playerId,
+				team: change.team ?? 0,
+				kind: change.kind === 'out' ? 'out' : 'in'
 			}))
 		})),
 		picker: state.picker

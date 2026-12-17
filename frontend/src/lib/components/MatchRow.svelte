@@ -1,10 +1,11 @@
 <script>
-	import { teamName } from '$lib/i18n.svelte.js';
+	import { t, teamName } from '$lib/i18n.svelte.js';
 	import GoalMark from './GoalMark.svelte';
 	import TeamCrest from './TeamCrest.svelte';
 
 	/**
 	 * @typedef {{ key: string|number, player: string, assist?: string|null, ownGoal?: boolean }} RowGoal
+	 * @typedef {{ key: string|number, player: string, kind: 'in'|'out' }} RowChange
 	 */
 
 	/**
@@ -17,6 +18,8 @@
 	 *   awayColor?: string,
 	 *   homeGoals?: RowGoal[],
 	 *   awayGoals?: RowGoal[],
+	 *   homeChanges?: RowChange[],
+	 *   awayChanges?: RowChange[],
 	 *   showGoals?: boolean,
 	 *   showAssist?: boolean
 	 * }}
@@ -30,6 +33,8 @@
 		awayColor = '',
 		homeGoals = [],
 		awayGoals = [],
+		homeChanges = [],
+		awayChanges = [],
 		showGoals = true,
 		showAssist = false
 	} = $props();
@@ -45,6 +50,28 @@
 		<span class="tname">{teamName(awayName)}</span>
 		<TeamCrest name={teamName(awayName)} color={awayColor} />
 	</span>
+	{#snippet changeChip(/** @type {RowChange} */ change)}
+		<span
+			class="badge badge-soft badge-xs change"
+			class:out={change.kind === 'out'}
+			title={t(change.kind === 'in' ? 'day.completedTeam' : 'day.satOut', { name: change.player })}
+		>
+			{change.kind === 'in' ? '+' : '−'}{change.player}
+		</span>
+	{/snippet}
+	{#if homeChanges.length + awayChanges.length > 0}
+		<span class="ccol home">
+			{#each homeChanges as change (change.key)}
+				{@render changeChip(change)}
+			{/each}
+		</span>
+		<span></span>
+		<span class="ccol away">
+			{#each awayChanges as change (change.key)}
+				{@render changeChip(change)}
+			{/each}
+		</span>
+	{/if}
 	{#if showGoals && homeGoals.length + awayGoals.length > 0}
 		<span class="gcol home">
 			{#each homeGoals as goal (goal.key)}
@@ -117,6 +144,22 @@
 		font-style: normal;
 		opacity: 0.4;
 		font-weight: 400;
+	}
+	.ccol {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 3px;
+		min-width: 0;
+		margin-top: -4px;
+	}
+	.ccol.home {
+		justify-content: flex-end;
+	}
+	.change {
+		font-weight: 600;
+	}
+	.change.out {
+		color: var(--ink-muted);
 	}
 	.gcol {
 		display: flex;

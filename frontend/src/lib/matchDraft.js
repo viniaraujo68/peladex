@@ -1,5 +1,10 @@
 /** @typedef {{ playerId: number, ownGoal: boolean, assistId: number|null }} GoalDraft */
-/** @typedef {{ home: number, away: number, homeScore: number, awayScore: number, goals: GoalDraft[] }} MatchDraft */
+/** @typedef {'in'|'out'} LineupChangeKind */
+/** @typedef {{ playerId: number, team: number, kind: LineupChangeKind }} LineupChangeDraft */
+/**
+ * @typedef {{ home: number, away: number, homeScore: number, awayScore: number, goals: GoalDraft[],
+ *   lineupChanges: LineupChangeDraft[] }} MatchDraft
+ */
 /** @typedef {'home'|'away'} Side */
 /** @typedef {(playerId: number) => number|undefined} TeamOf */
 
@@ -26,9 +31,16 @@ export function shiftScore(match, side, delta) {
 	if (side) setScore(match, side, scoreOf(match, side) + delta);
 }
 
+/** @param {MatchDraft} match @param {number} playerId @param {TeamOf} teamOf */
+export function matchTeamOf(match, playerId, teamOf) {
+	const change = match.lineupChanges.find((c) => c.playerId === playerId);
+	if (!change) return teamOf(playerId);
+	return change.kind === 'in' ? change.team : undefined;
+}
+
 /** @param {MatchDraft} match @param {GoalDraft} goal @param {TeamOf} teamOf @returns {Side|null} */
 export function creditedSide(match, goal, teamOf) {
-	const team = teamOf(goal.playerId);
+	const team = matchTeamOf(match, goal.playerId, teamOf);
 	if (team === match.home) return goal.ownGoal ? 'away' : 'home';
 	if (team === match.away) return goal.ownGoal ? 'home' : 'away';
 	return null;
