@@ -571,8 +571,9 @@
 				goalkeeperId: t.goalkeeperId === playerId ? null : t.goalkeeperId
 			};
 		});
+		if (left !== -1 && left !== team) dropOutChanges(playerId, left);
 		if (bumped !== null) {
-			dropLineupChanges(bumped, team);
+			dropOutChanges(bumped, team);
 			if (left !== -1 && left !== team) {
 				const target = teams[left];
 				teams[left] = { ...target, playerIds: [...target.playerIds, bumped], goalkeeperId: bumped };
@@ -586,15 +587,15 @@
 	function releaseAutoFixed(playerId) {
 		const team = fixedKeepers.indexOf(playerId);
 		makeRotating(playerId);
-		if (team !== -1) dropLineupChanges(playerId, team);
+		if (team !== -1) dropOutChanges(playerId, team);
 	}
 
 	/** @param {number} playerId @param {number} team */
-	function dropLineupChanges(playerId, team) {
+	function dropOutChanges(playerId, team) {
 		matches = matches.map((m) => ({
 			...m,
 			lineupChanges: m.lineupChanges.filter(
-				(c) => c.kind === GOALKEEPER || c.playerId !== playerId || c.team !== team
+				(c) => c.kind !== 'out' || c.playerId !== playerId || c.team !== team
 			)
 		}));
 	}
