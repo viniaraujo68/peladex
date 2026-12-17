@@ -895,7 +895,7 @@ export default {
 	'goalkeepers.back': '← Todos os goleiros',
 	'goalkeepers.sortConceded': 'Menos gols sofridos por jogo',
 	'goalkeepers.sortMatches': 'Mais jogos no gol',
-	'goalkeepers.sortCleanSheets': 'Mais jogos sem sofrer gol',
+	'goalkeepers.sortCleanSheets': 'Jogos sem sofrer gol (%)',
 	'goalkeepers.detailCleanSheets': '{count} sem sofrer em {matches}',
 	'goalkeepers.sortWinRate': 'Melhor aproveitamento no gol',
 	'player.inGoal': 'No gol',
