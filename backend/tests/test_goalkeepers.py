@@ -387,6 +387,13 @@ def test_the_mcp_preview_names_the_goalkeeper_of_each_side_of_every_match(api, m
                 ],
             },
             {"home": "azul", "away": "verde", "home_score": 0, "away_score": 0},
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 0,
+                "away_score": 0,
+                "lineup_changes": [{"team": "branco", "player": "zeca", "kind": "out"}],
+            },
         ],
     }
 
@@ -397,3 +404,24 @@ def test_the_mcp_preview_names_the_goalkeeper_of_each_side_of_every_match(api, m
     assert shown[0]["goalkeepers"] == {"home": "zeca", "away": None}
     assert shown[1]["goalkeepers"] == {"home": "gil", "away": None}
     assert "goalkeepers" not in shown[2]
+    assert "goalkeepers" not in shown[3]
+
+
+def test_a_preview_with_two_teams_of_the_same_name_keeps_the_first_ones_goalkeeper(
+    api,
+    mcp_account,
+):
+    api.group()
+    group = api.last_group
+    matchday = {
+        **FIXED,
+        "teams": [
+            FIXED["teams"][0],
+            {"name": "branco", "players": ["duda", "lelo"], "goalkeeper": "lelo"},
+        ],
+    }
+
+    preview = mcp_account.ok("preview_matchday", group=group["slug"], matchday=matchday)
+
+    assert [issue["code"] for issue in preview["issues"]] == ["duplicate_team"]
+    assert preview["matchday"]["matches"][0]["goalkeepers"]["home"] == "zeca"
