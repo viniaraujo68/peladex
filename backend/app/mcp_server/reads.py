@@ -9,7 +9,8 @@ from mcp.server.mcpserver.exceptions import ToolError
 from sqlmodel import Session as DBSession
 from sqlmodel import func, select
 
-from .. import matchday_view, models, pairs, parser, player_stats, players, schemas
+from .. import matchday_view, models, pairs, player_stats, players, schemas
+from ..names import normalize
 
 LINK_RE = re.compile(r"/g/(?P<slug>[a-z0-9-]+)[^?#]*(?:\?(?P<query>[^#]*))?")
 BARE_RE = re.compile(r"^(?P<slug>[a-z0-9-]+)(?:\?(?P<query>[^#]*))?$", re.IGNORECASE)
@@ -108,8 +109,8 @@ def _has_winner_stays_on_matchday(db: DBSession, group_id: int, date_from: date 
 
 
 def resolve_player(names: dict[int, str], query: str, exact: bool = False) -> int:
-    key = parser.normalize(query)
-    by_key = {parser.normalize(name): pid for pid, name in names.items()}
+    key = normalize(query)
+    by_key = {normalize(name): pid for pid, name in names.items()}
     if key in by_key:
         return by_key[key]
     partial = [k for k in by_key if key and (k.startswith(key) or key in k.split())]

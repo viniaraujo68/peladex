@@ -1,63 +1,199 @@
 import pytest
 
 from app.services import min_qualifying_matchdays
-from tests.conftest import PELADA_TEXT
+from tests.conftest import PELADA_DAY
 
-FOUR_DAYS = """2026-09-03
-BRANCO: ana, bia, caio
-AZUL: davi, edu, fabio
-BRANCO 1x0 AZUL: ana
-BRANCO 2x0 AZUL: ana, bia
----
-2026-09-10
-BRANCO: ana, bia, davi
-AZUL: caio, edu, fabio
-BRANCO 1x0 AZUL: bia
-BRANCO 3x0 AZUL: ana, ana, bia
----
-2026-09-17
-BRANCO: ana, bia, edu
-AZUL: caio, davi, fabio
-BRANCO 2x1 AZUL: ana, bia, caio
-BRANCO 1x0 AZUL: ana
----
-2026-09-24
-BRANCO: ana, bia, fabio
-AZUL: caio, davi, edu
-AZUL 1x0 BRANCO: caio
-BRANCO 1x0 AZUL: ana
-"""
+FOUR_DAYS = [
+    {
+        "date": "2026-09-03",
+        "teams": [
+            {"name": "branco", "players": ["ana", "bia", "caio"]},
+            {"name": "azul", "players": ["davi", "edu", "fabio"]},
+        ],
+        "matches": [
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 1,
+                "away_score": 0,
+                "goals": [{"player": "ana"}],
+            },
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 2,
+                "away_score": 0,
+                "goals": [{"player": "ana"}, {"player": "bia"}],
+            },
+        ],
+    },
+    {
+        "date": "2026-09-10",
+        "teams": [
+            {"name": "branco", "players": ["ana", "bia", "davi"]},
+            {"name": "azul", "players": ["caio", "edu", "fabio"]},
+        ],
+        "matches": [
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 1,
+                "away_score": 0,
+                "goals": [{"player": "bia"}],
+            },
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 3,
+                "away_score": 0,
+                "goals": [{"player": "ana"}, {"player": "ana"}, {"player": "bia"}],
+            },
+        ],
+    },
+    {
+        "date": "2026-09-17",
+        "teams": [
+            {"name": "branco", "players": ["ana", "bia", "edu"]},
+            {"name": "azul", "players": ["caio", "davi", "fabio"]},
+        ],
+        "matches": [
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 2,
+                "away_score": 1,
+                "goals": [{"player": "ana"}, {"player": "bia"}, {"player": "caio"}],
+            },
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 1,
+                "away_score": 0,
+                "goals": [{"player": "ana"}],
+            },
+        ],
+    },
+    {
+        "date": "2026-09-24",
+        "teams": [
+            {"name": "branco", "players": ["ana", "bia", "fabio"]},
+            {"name": "azul", "players": ["caio", "davi", "edu"]},
+        ],
+        "matches": [
+            {
+                "home": "azul",
+                "away": "branco",
+                "home_score": 1,
+                "away_score": 0,
+                "goals": [{"player": "caio"}],
+            },
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 1,
+                "away_score": 0,
+                "goals": [{"player": "ana"}],
+            },
+        ],
+    },
+]
 
-GUEST_ON_THE_LAST_DAY = """2026-09-03
-BRANCO: ana, bia
-AZUL: caio, davi
-BRANCO 1x0 AZUL: ana
-AZUL 1x0 BRANCO: caio
----
-2026-09-10
-BRANCO: ana, bia
-AZUL: caio, davi
-BRANCO 1x0 AZUL: bia
-AZUL 2x0 BRANCO: caio, davi
----
-2026-09-17
-BRANCO: ana, zeca
-AZUL: caio, davi
-BRANCO 1x0 AZUL: zeca
-BRANCO 2x0 AZUL: zeca, ana
-"""
+GUEST_ON_THE_LAST_DAY = [
+    {
+        "date": "2026-09-03",
+        "teams": [
+            {"name": "branco", "players": ["ana", "bia"]},
+            {"name": "azul", "players": ["caio", "davi"]},
+        ],
+        "matches": [
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 1,
+                "away_score": 0,
+                "goals": [{"player": "ana"}],
+            },
+            {
+                "home": "azul",
+                "away": "branco",
+                "home_score": 1,
+                "away_score": 0,
+                "goals": [{"player": "caio"}],
+            },
+        ],
+    },
+    {
+        "date": "2026-09-10",
+        "teams": [
+            {"name": "branco", "players": ["ana", "bia"]},
+            {"name": "azul", "players": ["caio", "davi"]},
+        ],
+        "matches": [
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 1,
+                "away_score": 0,
+                "goals": [{"player": "bia"}],
+            },
+            {
+                "home": "azul",
+                "away": "branco",
+                "home_score": 2,
+                "away_score": 0,
+                "goals": [{"player": "caio"}, {"player": "davi"}],
+            },
+        ],
+    },
+    {
+        "date": "2026-09-17",
+        "teams": [
+            {"name": "branco", "players": ["ana", "zeca"]},
+            {"name": "azul", "players": ["caio", "davi"]},
+        ],
+        "matches": [
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 1,
+                "away_score": 0,
+                "goals": [{"player": "zeca"}],
+            },
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 2,
+                "away_score": 0,
+                "goals": [{"player": "zeca"}, {"player": "ana"}],
+            },
+        ],
+    },
+]
 
-GUEST_ON_ONE_OF_FOUR_DAYS = """2026-08-27
-BRANCO: ana, bia
-AZUL: caio, davi
-BRANCO 0x0 AZUL
-AZUL 1x0 BRANCO: caio
----
-""" + GUEST_ON_THE_LAST_DAY
+GUEST_ON_ONE_OF_FOUR_DAYS = [
+    {
+        "date": "2026-08-27",
+        "teams": [
+            {"name": "branco", "players": ["ana", "bia"]},
+            {"name": "azul", "players": ["caio", "davi"]},
+        ],
+        "matches": [
+            {"home": "branco", "away": "azul", "home_score": 0, "away_score": 0},
+            {
+                "home": "azul",
+                "away": "branco",
+                "home_score": 1,
+                "away_score": 0,
+                "goals": [{"player": "caio"}],
+            },
+        ],
+    },
+    *GUEST_ON_THE_LAST_DAY,
+]
 
 
 def test_the_real_matchday_produces_the_expected_table(api, group):
-    api.import_text(group, PELADA_TEXT)
+    api.record_day(group, PELADA_DAY)
     stats = api.get(f"/api/groups/{group}/stats").json()
     assert stats["total_matchdays"] == 1
     assert stats["total_matches"] == 8
@@ -84,13 +220,13 @@ def test_the_real_matchday_produces_the_expected_table(api, group):
 
 
 def test_the_stats_report_the_draw_rate(api, group):
-    api.import_text(group, PELADA_TEXT)
+    api.record_day(group, PELADA_DAY)
     stats = api.get(f"/api/groups/{group}/stats").json()
     assert round(stats["draw_rate"], 6) == round(5 / 8, 6)
 
 
 def test_evolution_pads_series_before_a_player_debuts(api, group):
-    api.import_text(group, FOUR_DAYS)
+    api.record_days(group, FOUR_DAYS)
     evolution = api.get(f"/api/groups/{group}/evolution").json()
     assert len(evolution["dates"]) == 4
     for series in evolution["series"]:
@@ -99,7 +235,7 @@ def test_evolution_pads_series_before_a_player_debuts(api, group):
 
 
 def test_partner_stats_need_a_minimum_of_shared_days(api, group):
-    api.import_text(group, FOUR_DAYS)
+    api.record_days(group, FOUR_DAYS)
     players = {p["name"]: p["id"] for p in api.get(f"/api/groups/{group}/players").json()}
 
     tight = api.get(
@@ -124,7 +260,7 @@ def test_partner_stats_need_a_minimum_of_shared_days(api, group):
 
 
 def test_player_history_lists_every_day_they_played(api, group):
-    api.import_text(group, FOUR_DAYS)
+    api.record_days(group, FOUR_DAYS)
     players = {p["name"]: p["id"] for p in api.get(f"/api/groups/{group}/players").json()}
     detail = api.get(f"/api/groups/{group}/players/{players['ana']}/detail").json()
     assert len(detail["history"]) == 4
@@ -135,7 +271,7 @@ def test_player_history_lists_every_day_they_played(api, group):
 
 
 def test_opponent_stats_are_the_head_to_head_of_the_day(api, group):
-    api.import_text(group, FOUR_DAYS)
+    api.record_days(group, FOUR_DAYS)
     players = {p["name"]: p["id"] for p in api.get(f"/api/groups/{group}/players").json()}
     detail = api.get(f"/api/groups/{group}/players/{players['ana']}/detail?min_matchdays=1").json()
     caio = next(o for o in detail["opponents"] if o["name"] == "caio")
@@ -160,7 +296,7 @@ def test_the_qualifying_minimum_is_a_third_of_the_days(total, expected):
 
 
 def test_players_below_the_minimum_rank_after_the_qualified_ones(api, group):
-    api.import_text(group, GUEST_ON_ONE_OF_FOUR_DAYS)
+    api.record_days(group, GUEST_ON_ONE_OF_FOUR_DAYS)
     stats = api.get(f"/api/groups/{group}/stats").json()
     assert stats["min_qualifying_matchdays"] == 2
 
@@ -172,7 +308,7 @@ def test_players_below_the_minimum_rank_after_the_qualified_ones(api, group):
 
 
 def test_goal_rates_are_reported_per_match_and_per_day(api, group):
-    api.import_text(group, FOUR_DAYS)
+    api.record_days(group, FOUR_DAYS)
     ana = next(
         row for row in api.get(f"/api/groups/{group}/stats").json()["ranking"]
         if row["name"] == "ana"
@@ -185,7 +321,7 @@ def test_goal_rates_are_reported_per_match_and_per_day(api, group):
 
 
 def test_goal_share_is_measured_against_the_goals_of_the_players_teams(api, group):
-    api.import_text(group, FOUR_DAYS)
+    api.record_days(group, FOUR_DAYS)
     by_name = {
         row["name"]: row for row in api.get(f"/api/groups/{group}/stats").json()["ranking"]
     }
@@ -197,11 +333,23 @@ def test_goal_share_is_measured_against_the_goals_of_the_players_teams(api, grou
 
 
 def test_goal_share_is_empty_when_the_players_teams_never_scored(api, group):
-    api.import_text(group, """2026-09-24
-BRANCO: ana, bia
-AZUL: caio, gil
-AZUL 1x0 BRANCO: caio
-""")
+    day = {
+        "date": "2026-09-24",
+        "teams": [
+            {"name": "branco", "players": ["ana", "bia"]},
+            {"name": "azul", "players": ["caio", "gil"]},
+        ],
+        "matches": [
+            {
+                "home": "azul",
+                "away": "branco",
+                "home_score": 1,
+                "away_score": 0,
+                "goals": [{"player": "caio"}],
+            },
+        ],
+    }
+    api.record_day(group, day)
     by_name = {
         row["name"]: row for row in api.get(f"/api/groups/{group}/stats").json()["ranking"]
     }
@@ -212,7 +360,7 @@ AZUL 1x0 BRANCO: caio
 
 
 def test_evolution_carries_the_running_matches_and_days(api, group):
-    api.import_text(group, GUEST_ON_THE_LAST_DAY)
+    api.record_days(group, GUEST_ON_THE_LAST_DAY)
     evolution = api.get(f"/api/groups/{group}/evolution").json()
     series = {s["name"]: s["points"] for s in evolution["series"]}
     assert [(p["matches"], p["matchdays"]) for p in series["bia"]] == [(2, 1), (4, 2), (4, 2)]
@@ -222,7 +370,7 @@ def test_evolution_carries_the_running_matches_and_days(api, group):
 
 
 def test_ranks_follow_the_win_rate_and_report_the_rank_before_the_last_day(api, group):
-    api.import_text(group, GUEST_ON_THE_LAST_DAY)
+    api.record_days(group, GUEST_ON_THE_LAST_DAY)
     by_name = {
         row["name"]: row for row in api.get(f"/api/groups/{group}/stats").json()["ranking"]
     }
@@ -233,7 +381,7 @@ def test_ranks_follow_the_win_rate_and_report_the_rank_before_the_last_day(api, 
 
 
 def test_recent_form_lists_the_team_position_of_each_day(api, group):
-    api.import_text(group, GUEST_ON_THE_LAST_DAY)
+    api.record_days(group, GUEST_ON_THE_LAST_DAY)
     ana = next(
         row for row in api.get(f"/api/groups/{group}/stats").json()["ranking"]
         if row["name"] == "ana"
@@ -245,7 +393,7 @@ def test_recent_form_lists_the_team_position_of_each_day(api, group):
 
 
 def test_streaks_count_goals_and_attendance_up_to_the_latest_day(api, group):
-    api.import_text(group, GUEST_ON_THE_LAST_DAY)
+    api.record_days(group, GUEST_ON_THE_LAST_DAY)
     by_name = {
         row["name"]: row for row in api.get(f"/api/groups/{group}/stats").json()["ranking"]
     }
@@ -255,30 +403,77 @@ def test_streaks_count_goals_and_attendance_up_to_the_latest_day(api, group):
     assert (caio["goal_streak"], caio["goal_drought"], caio["absent_matchdays"]) == (0, 1, 0)
 
 
-CLEAN_SHEETS = """2026-09-03
-BRANCO: ana, bia
-AZUL: caio, gil
-BRANCO 1x0 AZUL: ana
-BRANCO 0x0 AZUL
-AZUL 1x0 BRANCO: caio
----
-2026-09-10
-BRANCO: ana, caio
-AZUL: bia, davi
-BRANCO 0x0 AZUL
-BRANCO 2x0 AZUL: ana, caio
-BRANCO 1x0 AZUL: ana
----
-2026-09-17
-BRANCO: ana, davi
-AZUL: caio, gil
-AZUL 1x0 BRANCO: caio
-AZUL 0x0 BRANCO
-"""
+CLEAN_SHEETS = [
+    {
+        "date": "2026-09-03",
+        "teams": [
+            {"name": "branco", "players": ["ana", "bia"]},
+            {"name": "azul", "players": ["caio", "gil"]},
+        ],
+        "matches": [
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 1,
+                "away_score": 0,
+                "goals": [{"player": "ana"}],
+            },
+            {"home": "branco", "away": "azul", "home_score": 0, "away_score": 0},
+            {
+                "home": "azul",
+                "away": "branco",
+                "home_score": 1,
+                "away_score": 0,
+                "goals": [{"player": "caio"}],
+            },
+        ],
+    },
+    {
+        "date": "2026-09-10",
+        "teams": [
+            {"name": "branco", "players": ["ana", "caio"]},
+            {"name": "azul", "players": ["bia", "davi"]},
+        ],
+        "matches": [
+            {"home": "branco", "away": "azul", "home_score": 0, "away_score": 0},
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 2,
+                "away_score": 0,
+                "goals": [{"player": "ana"}, {"player": "caio"}],
+            },
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 1,
+                "away_score": 0,
+                "goals": [{"player": "ana"}],
+            },
+        ],
+    },
+    {
+        "date": "2026-09-17",
+        "teams": [
+            {"name": "branco", "players": ["ana", "davi"]},
+            {"name": "azul", "players": ["caio", "gil"]},
+        ],
+        "matches": [
+            {
+                "home": "azul",
+                "away": "branco",
+                "home_score": 1,
+                "away_score": 0,
+                "goals": [{"player": "caio"}],
+            },
+            {"home": "azul", "away": "branco", "home_score": 0, "away_score": 0},
+        ],
+    },
+]
 
 
 def test_the_clean_sheet_record_counts_matches_in_a_row_across_the_days_played(api, group):
-    api.import_text(group, CLEAN_SHEETS)
+    api.record_days(group, CLEAN_SHEETS)
     best = {
         row["name"]: row["best_clean_sheet_streak"]
         for row in api.get(f"/api/groups/{group}/stats").json()["ranking"]
@@ -287,14 +482,14 @@ def test_the_clean_sheet_record_counts_matches_in_a_row_across_the_days_played(a
 
 
 def test_the_player_detail_carries_the_rank_movement(api, group):
-    api.import_text(group, GUEST_ON_THE_LAST_DAY)
+    api.record_days(group, GUEST_ON_THE_LAST_DAY)
     players = {p["name"]: p["id"] for p in api.get(f"/api/groups/{group}/players").json()}
     summary = api.get(f"/api/groups/{group}/players/{players['bia']}/detail").json()["summary"]
     assert (summary["rank"], summary["previous_rank"]) == (3, 1)
 
 
 def test_stats_carry_the_ranking_before_the_last_day(api, group):
-    api.import_text(group, GUEST_ON_THE_LAST_DAY)
+    api.record_days(group, GUEST_ON_THE_LAST_DAY)
     stats = api.get(f"/api/groups/{group}/stats").json()
     previous = {row["name"]: row for row in stats["previous_ranking"]}
     assert set(previous) == {"ana", "bia", "caio", "davi"}
@@ -303,26 +498,62 @@ def test_stats_carry_the_ranking_before_the_last_day(api, group):
 
 
 def test_a_single_day_has_no_previous_ranking(api, group):
-    api.import_text(group, PELADA_TEXT)
+    api.record_day(group, PELADA_DAY)
     assert api.get(f"/api/groups/{group}/stats").json()["previous_ranking"] == []
 
 
-TWO_DAYS_WITH_ASSISTS = """2026-09-03
-BRANCO: ana, bia
-AZUL: caio, davi
-BRANCO 2x0 AZUL: ana (bia), ana (bia)
-AZUL 1x0 BRANCO: caio (davi)
----
-2026-09-10
-BRANCO: ana, bia
-AZUL: caio, davi
-AZUL 1x0 BRANCO: davi (caio)
-BRANCO 1x0 AZUL: bia
-"""
+TWO_DAYS_WITH_ASSISTS = [
+    {
+        "date": "2026-09-03",
+        "teams": [
+            {"name": "branco", "players": ["ana", "bia"]},
+            {"name": "azul", "players": ["caio", "davi"]},
+        ],
+        "matches": [
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 2,
+                "away_score": 0,
+                "goals": [{"player": "ana", "assist": "bia"}, {"player": "ana", "assist": "bia"}],
+            },
+            {
+                "home": "azul",
+                "away": "branco",
+                "home_score": 1,
+                "away_score": 0,
+                "goals": [{"player": "caio", "assist": "davi"}],
+            },
+        ],
+    },
+    {
+        "date": "2026-09-10",
+        "teams": [
+            {"name": "branco", "players": ["ana", "bia"]},
+            {"name": "azul", "players": ["caio", "davi"]},
+        ],
+        "matches": [
+            {
+                "home": "azul",
+                "away": "branco",
+                "home_score": 1,
+                "away_score": 0,
+                "goals": [{"player": "davi", "assist": "caio"}],
+            },
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 1,
+                "away_score": 0,
+                "goals": [{"player": "bia"}],
+            },
+        ],
+    },
+]
 
 
 def test_top_scorer_of_the_day_counts_every_player_tied_at_the_top(api, group):
-    api.import_text(group, FOUR_DAYS)
+    api.record_days(group, FOUR_DAYS)
     by_name = {
         row["name"]: row for row in api.get(f"/api/groups/{group}/stats").json()["ranking"]
     }
@@ -333,7 +564,7 @@ def test_top_scorer_of_the_day_counts_every_player_tied_at_the_top(api, group):
 
 
 def test_day_leaders_for_assists_and_goal_contributions(api, group):
-    api.import_text(group, TWO_DAYS_WITH_ASSISTS)
+    api.record_days(group, TWO_DAYS_WITH_ASSISTS)
     by_name = {
         row["name"]: row for row in api.get(f"/api/groups/{group}/stats").json()["ranking"]
     }

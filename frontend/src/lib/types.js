@@ -422,30 +422,6 @@
  */
 
 /**
- * @typedef {object} ImportIssue
- * @property {number} line
- * @property {'error'|'warning'} severity
- * @property {string} code
- * @property {string} message
- * @property {string} text
- * @property {Record<string, string|number>} params
- */
-
-/**
- * @typedef {object} ImportPreview
- * @property {boolean} ok
- * @property {ImportIssue[]} issues
- * @property {string[]} new_players
- * @property {{ date: string|null, venue: string|null, mvp: string|null, notes: string,
- *   teams: { name: string, players: string[] }[],
- *   matches: { home_team: string, away_team: string, home_score: number, away_score: number,
- *     goals: { player: string, team: string, own_goal: boolean, assist: string|null }[] }[],
- *   already_exists: boolean,
- *   standings: Record<string, any>[],
- *   card: Matchday|null }[]} matchdays
- */
-
-/**
  * @typedef {object} PublicGroup
  * @property {string} name
  * @property {string} slug

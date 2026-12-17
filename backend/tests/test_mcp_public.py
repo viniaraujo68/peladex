@@ -3,15 +3,22 @@ from datetime import date
 import pytest
 
 from app.mcp_server.reads import _months_ago
-from tests.conftest import PELADA_TEXT
+from tests.conftest import PELADA_DAY
 
-SINGLE_GAME_TEXT = "2026-09-23\nBRANCO: tico, bento\nAZUL: tuca, paulo\nBRANCO 3x2 AZUL\n"
+SINGLE_GAME_DAY = {
+    "date": "2026-09-23",
+    "teams": [
+        {"name": "branco", "players": ["tico", "bento"]},
+        {"name": "azul", "players": ["tuca", "paulo"]},
+    ],
+    "matches": [{"home": "branco", "away": "azul", "home_score": 3, "away_score": 2}],
+}
 
 
 @pytest.fixture
 def public_group(api) -> dict:
     api.group()
-    assert api.import_text(api.last_group["id"], PELADA_TEXT).status_code == 200
+    api.record_day(api.last_group["id"], PELADA_DAY)
     return api.last_group
 
 
@@ -45,7 +52,7 @@ def test_a_player_is_found_by_part_of_the_name_and_ambiguity_lists_the_options(
 def test_the_matchday_type_defaults_to_winner_stays_on_and_to_all_without_such_matchdays(
         api, public_group, mcp_public):
     publish(api, public_group)
-    assert api.import_text(public_group["id"], SINGLE_GAME_TEXT).status_code == 200
+    api.record_day(public_group["id"], SINGLE_GAME_DAY)
     mixed = mcp_public.ok("ranking", group=public_group["slug"])
     assert (mixed["matchday_type"], mixed["matchdays"]) == ("winner_stays_on", 1)
 

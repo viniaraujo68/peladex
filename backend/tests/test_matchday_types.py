@@ -1,39 +1,123 @@
 import pytest
 
-TWO_ROTATION_DAYS_THEN_A_SINGLE_GAME = """2026-09-03
-BRANCO: ana, bia
-AZUL: caio, davi
-BRANCO 1x0 AZUL: ana
-AZUL 0x0 BRANCO
----
-2026-09-10
-BRANCO: ana, caio
-AZUL: bia, davi
-AZUL 2x0 BRANCO: bia, davi
-BRANCO 1x1 AZUL: ana, davi
----
-2026-10-14
-AZUL: ana, bia, zeca
-VERMELHO: caio, davi
-AZUL 4x2 VERMELHO: ana x3, zeca, caio, davi
-MVP: ana
-"""
+TWO_ROTATION_DAYS_THEN_A_SINGLE_GAME = [
+    {
+        "date": "2026-09-03",
+        "teams": [
+            {"name": "branco", "players": ["ana", "bia"]},
+            {"name": "azul", "players": ["caio", "davi"]},
+        ],
+        "matches": [
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 1,
+                "away_score": 0,
+                "goals": [{"player": "ana"}],
+            },
+            {"home": "azul", "away": "branco", "home_score": 0, "away_score": 0},
+        ],
+    },
+    {
+        "date": "2026-09-10",
+        "teams": [
+            {"name": "branco", "players": ["ana", "caio"]},
+            {"name": "azul", "players": ["bia", "davi"]},
+        ],
+        "matches": [
+            {
+                "home": "azul",
+                "away": "branco",
+                "home_score": 2,
+                "away_score": 0,
+                "goals": [{"player": "bia"}, {"player": "davi"}],
+            },
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 1,
+                "away_score": 1,
+                "goals": [{"player": "ana"}, {"player": "davi"}],
+            },
+        ],
+    },
+    {
+        "date": "2026-10-14",
+        "teams": [
+            {"name": "azul", "players": ["ana", "bia", "zeca"]},
+            {"name": "vermelho", "players": ["caio", "davi"]},
+        ],
+        "matches": [
+            {
+                "home": "azul",
+                "away": "vermelho",
+                "home_score": 4,
+                "away_score": 2,
+                "goals": [
+                    {"player": "ana"},
+                    {"player": "ana"},
+                    {"player": "ana"},
+                    {"player": "zeca"},
+                    {"player": "caio"},
+                    {"player": "davi"},
+                ],
+            },
+        ],
+        "mvp": "ana",
+    },
+]
 
-ONLY_SINGLE_GAMES = """2026-10-14
-AZUL: ana, bia
-VERMELHO: caio, davi
-AZUL 4x2 VERMELHO: ana x3, bia, caio, davi
----
-2026-10-21
-AZUL: ana, caio
-VERMELHO: bia, davi
-AZUL 1x3 VERMELHO: ana, bia, bia, davi
-"""
+ONLY_SINGLE_GAMES = [
+    {
+        "date": "2026-10-14",
+        "teams": [
+            {"name": "azul", "players": ["ana", "bia"]},
+            {"name": "vermelho", "players": ["caio", "davi"]},
+        ],
+        "matches": [
+            {
+                "home": "azul",
+                "away": "vermelho",
+                "home_score": 4,
+                "away_score": 2,
+                "goals": [
+                    {"player": "ana"},
+                    {"player": "ana"},
+                    {"player": "ana"},
+                    {"player": "bia"},
+                    {"player": "caio"},
+                    {"player": "davi"},
+                ],
+            },
+        ],
+    },
+    {
+        "date": "2026-10-21",
+        "teams": [
+            {"name": "azul", "players": ["ana", "caio"]},
+            {"name": "vermelho", "players": ["bia", "davi"]},
+        ],
+        "matches": [
+            {
+                "home": "azul",
+                "away": "vermelho",
+                "home_score": 1,
+                "away_score": 3,
+                "goals": [
+                    {"player": "ana"},
+                    {"player": "bia"},
+                    {"player": "bia"},
+                    {"player": "davi"},
+                ],
+            },
+        ],
+    },
+]
 
 
 @pytest.fixture
 def season(api, group) -> int:
-    assert api.import_text(group, TWO_ROTATION_DAYS_THEN_A_SINGLE_GAME).status_code == 200
+    api.record_days(group, TWO_ROTATION_DAYS_THEN_A_SINGLE_GAME)
     return group
 
 
@@ -85,7 +169,7 @@ def test_the_all_view_mixes_every_day(api, season):
 
 
 def test_a_group_without_winner_stays_on_matchdays_defaults_to_every_matchday(api, group):
-    assert api.import_text(group, ONLY_SINGLE_GAMES).status_code == 200
+    api.record_days(group, ONLY_SINGLE_GAMES)
     body = stats(api, group)
     assert body["matchday_types"] == {
         "matchday_type": "all", "winner_stays_on_matchdays": 0, "single_match_matchdays": 2,
@@ -144,7 +228,7 @@ def test_the_matchday_list_keeps_every_day_and_flags_the_single_game(api, season
 def test_the_public_group_splits_the_stats_but_lists_every_day(api, client):
     group = api.group(visibility="public")
     slug = api.last_group["slug"]
-    api.import_text(group, TWO_ROTATION_DAYS_THEN_A_SINGLE_GAME)
+    api.record_days(group, TWO_ROTATION_DAYS_THEN_A_SINGLE_GAME)
 
     default = client.get(f"/api/public/{slug}").json()
     assert default["stats"]["matchday_types"]["matchday_type"] == "winner_stays_on"

@@ -5,11 +5,27 @@ import pytest
 from sqlmodel import Session as DBSession
 
 from app import models, oauth
-from app.mcp_server import account
 from app.db import engine
-from tests.conftest import CLAUDE_CALLBACK, PASSWORD, PELADA_TEXT, OAuthFlow, mcp_as
+from app.mcp_server import account
+from app.named_matchday import NamedMatchday
+from tests.conftest import CLAUDE_CALLBACK, PASSWORD, PELADA_DAY, OAuthFlow, mcp_as
 
-NEXT_DAY_TEXT = "2026-09-23\nBRANCO: tico, bento\nAZUL: tuca, novato\nBRANCO 1x0 AZUL: tico\n"
+NEXT_DAY = {
+    "date": "2026-09-23",
+    "teams": [
+        {"name": "branco", "players": ["tico", "bento"]},
+        {"name": "azul", "players": ["tuca", "novato"]},
+    ],
+    "matches": [
+        {
+            "home": "branco",
+            "away": "azul",
+            "home_score": 1,
+            "away_score": 0,
+            "goals": [{"player": "tico"}],
+        },
+    ],
+}
 
 
 def test_the_mcp_endpoint_points_an_anonymous_client_to_the_oauth_metadata(running_app):
@@ -170,33 +186,172 @@ def test_reads_reach_own_groups_by_name_and_other_groups_only_like_the_public_se
 def test_a_day_is_previewed_then_committed_and_never_replaced(api, mcp_account):
     api.group()
     group = api.last_group
-    assert api.import_text(group["id"], PELADA_TEXT).status_code == 200
+    api.record_day(group["id"], PELADA_DAY)
 
-    preview = mcp_account.ok("preview_matchday", group=group["slug"], text=NEXT_DAY_TEXT)
-    assert (preview["ok"], preview["new_players"]) == (True, ["novato"])
-    assert preview["matchdays"][0]["table"][0] == {
+    preview = mcp_account.ok("preview_matchday", group=group["slug"], matchday=NEXT_DAY)
+    assert (preview["ok"], preview["issues"], preview["new_players"]) == (True, [], ["novato"])
+    assert preview["matchday"]["table"][0] == {
         "name": "branco", "points": 3, "played": 1, "wins": 1, "draws": 0, "losses": 0}
     assert len(api.get(f"/api/groups/{group['id']}/matchdays").json()) == 1
 
-    commit = {"group": group["slug"], "text": NEXT_DAY_TEXT, "preview_token": preview["preview_token"]}
+    commit = {
+        "group": group["slug"],
+        "matchday": NEXT_DAY,
+        "preview_token": preview["preview_token"],
+    }
     refused = mcp_account.error("commit_matchday", **commit)
-    assert "novato" in refused
+    assert "novato" in refused and "create_missing_players" in refused
+    assert len(api.get(f"/api/groups/{group['id']}/players").json()) == 21
 
     saved = mcp_account.ok("commit_matchday", **commit, create_missing_players=True)
-    assert saved["saved_days"] == ["2026-09-23"]
-    assert saved["created_players"] == ["novato"]
+    assert saved == {"saved_date": "2026-09-23", "created_players": ["novato"], "warnings": []}
 
     again = mcp_account.error("commit_matchday", **commit)
-    assert "2026-09-23" in again
+    assert "already exists on 2026-09-23" in again
     assert len(api.get(f"/api/groups/{group['id']}/matchdays").json()) == 2
+
+
+def test_a_preview_shows_the_whole_day_and_saves_nothing(api, mcp_account):
+    api.group()
+    group = api.last_group
+    api.record_day(group["id"], PELADA_DAY)
+    day = {
+        "date": "2026-09-30",
+        "venue": "Campo Novo",
+        "mvp": "Tico",
+        "notes": "chuva no segundo tempo",
+        "teams": [
+            {"name": "Branco", "players": ["TICO", "Bentó", "duda"]},
+            {"name": "Azul", "players": ["tuca", "paulo"]},
+            {"name": "Verde", "players": ["lelo", "estreante"]},
+        ],
+        "matches": [
+            {
+                "home": "branco",
+                "away": "AZUL",
+                "home_score": 2,
+                "away_score": 1,
+                "goals": [
+                    {"player": "tico", "assist": "bento"},
+                    {"player": "tuca", "own_goal": True},
+                    {"player": "lelo"},
+                ],
+                "lineup_changes": [
+                    {"team": "azul", "player": "lelo", "kind": "in"},
+                    {"team": "branco", "player": "duda", "kind": "out"},
+                ],
+            },
+            {"home": "verde", "away": "branco", "home_score": 0, "away_score": 0},
+        ],
+    }
+
+    preview = mcp_account.ok("preview_matchday", group=group["slug"], matchday=day)
+
+    assert preview["ok"], preview["issues"]
+    assert preview["new_players"] == ["estreante"]
+    assert preview["matchday"] == {
+        "date": "2026-09-30",
+        "venue": "Campo Novo",
+        "mvp": "tico",
+        "notes": "chuva no segundo tempo",
+        "teams": [
+            {"name": "branco", "players": ["tico", "bento", "duda"]},
+            {"name": "azul", "players": ["tuca", "paulo"]},
+            {"name": "verde", "players": ["lelo", "estreante"]},
+        ],
+        "matches": [
+            {
+                "home": "branco",
+                "home_score": 2,
+                "away_score": 1,
+                "away": "azul",
+                "goals": [
+                    {"player": "tico", "assist": "bento"},
+                    {"player": "tuca", "own_goal": True},
+                    {"player": "lelo"},
+                ],
+                "lineup_changes": [
+                    {"team": "azul", "player": "lelo", "kind": "in"},
+                    {"team": "branco", "player": "duda", "kind": "out"},
+                ],
+            },
+            {"home": "verde", "home_score": 0, "away_score": 0, "away": "branco", "goals": []},
+        ],
+        "table": [
+            {"name": "branco", "points": 4, "played": 2, "wins": 1, "draws": 1, "losses": 0},
+            {"name": "verde", "points": 1, "played": 1, "wins": 0, "draws": 1, "losses": 0},
+            {"name": "azul", "points": 0, "played": 1, "wins": 0, "draws": 0, "losses": 1},
+        ],
+    }
+    players = [player["name"] for player in api.get(f"/api/groups/{group['id']}/players").json()]
+    assert "estreante" not in players and len(players) == 21
+    assert api.get(f"/api/groups/{group['id']}/venues").json()[0]["name"] == "Campo do Ze"
+    assert len(api.get(f"/api/groups/{group['id']}/venues").json()) == 1
+    assert len(api.get(f"/api/groups/{group['id']}/matchdays").json()) == 1
+
+
+@pytest.mark.parametrize(
+    ("change", "goal", "code"),
+    [
+        ({"team": "branco", "player": "tuca", "kind": "in"}, None, "completer_in_match"),
+        (None, {"player": "lelo"}, "scorer_not_playing"),
+    ],
+)
+def test_a_day_the_form_would_refuse_comes_back_as_an_issue(api, mcp_account, change, goal, code):
+    api.group()
+    group = api.last_group
+    day = {
+        "date": "2026-09-23",
+        "teams": [
+            {"name": "branco", "players": ["tico", "bento"]},
+            {"name": "azul", "players": ["tuca", "paulo"]},
+            {"name": "verde", "players": []},
+        ],
+        "matches": [
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 1 if goal else 0,
+                "away_score": 0,
+                "goals": [goal] if goal else [],
+                "lineup_changes": [change] if change else [],
+            },
+        ],
+    }
+
+    preview = mcp_account.ok("preview_matchday", group=group["slug"], matchday=day)
+
+    assert preview["ok"] is False
+    assert "preview_token" not in preview
+    assert [(issue["severity"], issue["code"]) for issue in preview["issues"]] == [("error", code)]
+    assert preview["matchday"]["table"] == []
+    assert api.get(f"/api/groups/{group['id']}/players").json() == []
+
+
+def test_a_preview_of_a_date_that_already_has_a_day_is_an_error(api, mcp_account):
+    api.group()
+    group = api.last_group
+    api.record_day(group["id"], {**NEXT_DAY, "date": PELADA_DAY["date"]})
+
+    preview = mcp_account.ok(
+        "preview_matchday",
+        group=group["slug"],
+        matchday={**PELADA_DAY, "venue": None},
+    )
+
+    assert preview["ok"] is False
+    assert preview["matchday"]["already_exists"] is True
+    assert [issue["code"] for issue in preview["issues"] if issue["severity"] == "error"] == [
+        "matchday_exists",
+    ]
 
 
 def test_writes_are_refused_on_a_group_the_account_does_not_own(other_api, mcp_account):
     other_api.group(visibility="public")
     theirs = other_api.last_group
     for tool, arguments in [
-        ("preview_matchday", {"text": NEXT_DAY_TEXT}),
-        ("commit_matchday", {"text": NEXT_DAY_TEXT, "preview_token": "1.x"}),
+        ("preview_matchday", {"matchday": NEXT_DAY}),
+        ("commit_matchday", {"matchday": NEXT_DAY, "preview_token": "1.x"}),
         ("set_player_positions", {"name": "tico", "positions": ["forward"]}),
     ]:
         assert "does not own" in mcp_account.error(tool, group=theirs["slug"], **arguments)
@@ -206,7 +361,7 @@ def test_writes_are_refused_on_a_group_the_account_does_not_own(other_api, mcp_a
 def test_positions_are_replaced_and_show_up_in_the_ranking(api, mcp_account):
     api.group()
     group = api.last_group
-    assert api.import_text(group["id"], PELADA_TEXT).status_code == 200
+    api.record_day(group["id"], PELADA_DAY)
     mcp_account.ok("set_player_positions", group=group["slug"], name="tico",
                    positions=["forward", "left_winger"])
     mcp_account.ok("set_player_positions", group=group["slug"], name="tico",
@@ -223,35 +378,42 @@ def test_positions_are_replaced_and_show_up_in_the_ranking(api, mcp_account):
     assert next(row for row in rows if row["name"] == "tico")["positions"] == ["goalkeeper"]
 
 
-def test_a_commit_needs_a_recent_preview_of_the_same_text_and_group(api, mcp_account):
+def test_a_commit_needs_a_recent_preview_of_the_same_matchday_and_group(api, mcp_account):
     first = api.group()
-    api.import_text(first, PELADA_TEXT)
+    api.record_day(first, PELADA_DAY)
     slug = api.last_group["slug"]
     api.group()
-    api.import_text(api.last_group["id"], PELADA_TEXT)
+    api.record_day(api.last_group["id"], PELADA_DAY)
     other_slug = api.last_group["slug"]
-    token = mcp_account.ok("preview_matchday", group=slug, text=NEXT_DAY_TEXT)["preview_token"]
+    token = mcp_account.ok("preview_matchday", group=slug, matchday=NEXT_DAY)["preview_token"]
     commit = {"preview_token": token, "create_missing_players": True}
 
-    edited = NEXT_DAY_TEXT.replace("1x0", "2x0")
-    assert "preview_token" in mcp_account.error("commit_matchday", group=slug, text=edited, **commit)
+    edited = {**NEXT_DAY, "matches": [{**NEXT_DAY["matches"][0], "home_score": 2}]}
+    assert "preview_token" in mcp_account.error(
+        "commit_matchday",
+        group=slug,
+        matchday=edited,
+        **commit,
+    )
     assert "preview_token" in mcp_account.error(
         "commit_matchday",
         group=other_slug,
-        text=NEXT_DAY_TEXT,
+        matchday=NEXT_DAY,
         **commit,
     )
     issued = int(time.time()) - account.PREVIEW_TTL_SECONDS - 1
     with DBSession(engine) as db:
         user = db.get(models.User, api.user_id)
-        expired = account.issue_preview_token(user, first, NEXT_DAY_TEXT, issued)
+        expired = account.issue_preview_token(user, first, NamedMatchday(**NEXT_DAY), issued)
     assert "preview_token" in mcp_account.error(
         "commit_matchday",
         group=slug,
-        text=NEXT_DAY_TEXT,
+        matchday=NEXT_DAY,
         **{**commit, "preview_token": expired},
     )
     assert len(api.get(f"/api/groups/{first}/matchdays").json()) == 1
+    assert mcp_account.ok("commit_matchday", group=slug, matchday=NEXT_DAY, **commit)
+    assert len(api.get(f"/api/groups/{first}/matchdays").json()) == 2
 
 
 @pytest.mark.parametrize("token", ["².abc", "{now}.é"])
@@ -260,7 +422,7 @@ def test_a_malformed_preview_token_asks_for_a_preview(api, mcp_account, token):
     error = mcp_account.error(
         "commit_matchday",
         group=api.last_group["slug"],
-        text=NEXT_DAY_TEXT,
+        matchday=NEXT_DAY,
         preview_token=token.format(now=int(time.time())),
     )
     assert "preview_token" in error
@@ -273,7 +435,7 @@ def test_a_name_shared_by_two_own_groups_asks_for_the_slug(api, mcp_account):
     with DBSession(engine) as db:
         db.get(models.Group, second).name = "quinta"
         db.commit()
-    message = mcp_account.error("preview_matchday", group="Quinta", text=NEXT_DAY_TEXT)
+    message = mcp_account.error("preview_matchday", group="Quinta", matchday=NEXT_DAY)
     assert first in message and api.last_group["slug"] in message
     assert mcp_account.ok("group_summary", group=first)["slug"] == first
 

@@ -23,8 +23,9 @@ os.environ["PELADEX_OAUTH_REDIRECT_URIS"] = "https://claude.ai/api/mcp/auth_call
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import event  # noqa: E402
+from sqlmodel import Session  # noqa: E402
 
-from app import ratelimit  # noqa: E402
+from app import models, named_matchday, ratelimit  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.db import engine, init_db  # noqa: E402
 from app.main import app  # noqa: E402
@@ -98,9 +99,20 @@ class Api:
         assert r.status_code == 201, r.text
         return r.json()
 
-    def import_text(self, group_id: int, text: str, **extra):
-        return self.post(f"/api/groups/{group_id}/import",
-                         json={"text": text, "create_missing_players": True, **extra})
+    def record_day(self, group_id: int, day: dict) -> int:
+        with Session(engine) as db:
+            recorded = named_matchday.record(
+                db,
+                db.get(models.Group, group_id),
+                named_matchday.NamedMatchday.model_validate(day),
+                create_missing_players=True,
+            )
+            matchday_id = recorded.matchday.id
+            db.commit()
+        return matchday_id
+
+    def record_days(self, group_id: int, days: list[dict]) -> list[int]:
+        return [self.record_day(group_id, day) for day in days]
 
 
 @pytest.fixture
@@ -250,22 +262,50 @@ def mcp_account(running_app, oauth_flow, api) -> McpClient:
     return mcp_as(running_app, oauth_flow.tokens(api)["access_token"])
 
 
-PELADA_TEXT = """2026-09-16
-Local: Campo do Ze
-BRANCO: tico, bento, duda, nando, juca, tonho, caco
-VERMELHO: lelo, biel, beto, dinho, paulo souza, jonas, lipe
-AZUL: tuca, paulo, guto, teco, miro, rafa, chico
-VERMELHO 0x0 AZUL
-BRANCO 0x0 AZUL
-BRANCO 1x0 VERMELHO
-tico
-BRANCO 2x0 AZUL
-tico duda
-BRANCO 0x0 VERMELHO
-VERMELHO 0x0 AZUL
-AZUL 0x1 BRANCO
-tonho
-BRANCO 1x1 VERMELHO
-tico lelo
-MVP: tico
-"""
+PELADA_DAY = {
+    "date": "2026-09-16",
+    "venue": "Campo do Ze",
+    "teams": [
+        {"name": "branco", "players": ["tico", "bento", "duda", "nando", "juca", "tonho", "caco"]},
+        {
+            "name": "vermelho",
+            "players": ["lelo", "biel", "beto", "dinho", "paulo souza", "jonas", "lipe"],
+        },
+        {"name": "azul", "players": ["tuca", "paulo", "guto", "teco", "miro", "rafa", "chico"]},
+    ],
+    "matches": [
+        {"home": "vermelho", "away": "azul", "home_score": 0, "away_score": 0},
+        {"home": "branco", "away": "azul", "home_score": 0, "away_score": 0},
+        {
+            "home": "branco",
+            "away": "vermelho",
+            "home_score": 1,
+            "away_score": 0,
+            "goals": [{"player": "tico"}],
+        },
+        {
+            "home": "branco",
+            "away": "azul",
+            "home_score": 2,
+            "away_score": 0,
+            "goals": [{"player": "tico"}, {"player": "duda"}],
+        },
+        {"home": "branco", "away": "vermelho", "home_score": 0, "away_score": 0},
+        {"home": "vermelho", "away": "azul", "home_score": 0, "away_score": 0},
+        {
+            "home": "azul",
+            "away": "branco",
+            "home_score": 0,
+            "away_score": 1,
+            "goals": [{"player": "tonho"}],
+        },
+        {
+            "home": "branco",
+            "away": "vermelho",
+            "home_score": 1,
+            "away_score": 1,
+            "goals": [{"player": "tico"}, {"player": "lelo"}],
+        },
+    ],
+    "mvp": "tico",
+}

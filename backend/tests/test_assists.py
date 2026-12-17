@@ -1,65 +1,5 @@
-from app import parser
-
-
 def teams(*groups):
     return [{"name": name, "player_ids": ids} for name, ids in groups]
-
-
-def test_parser_reads_an_assist_in_parentheses():
-    text = "16/09/2026\nBRANCO: tico, bento\nAZUL: tuca\nBRANCO 1x0 AZUL: tico (bento)\n"
-    result = parser.parse(text)
-    assert result.ok
-    goal = result.matchdays[0].matches[0].goals[0]
-    assert (goal.player, goal.assist, goal.own_goal) == ("tico", "bento", False)
-
-
-def test_parser_reads_the_venue_from_the_date_line():
-    text = "16/09/2026 @ Campo do Ze\nBRANCO: a\nAZUL: b\nBRANCO 1x0 AZUL: a\n"
-    result = parser.parse(text)
-    assert result.ok
-    assert result.matchdays[0].venue == "Campo do Ze"
-
-
-def test_parser_keeps_own_goal_and_assist_apart():
-    text = (
-        "16/09/2026\nBRANCO: tico, bento\nAZUL: tuca, paulo\n"
-        "BRANCO 1x0 AZUL: tuca (gc)\n"
-        "BRANCO 1x0 AZUL: tico (bento)\n"
-    )
-    result = parser.parse(text)
-    assert result.ok
-    own, assisted = (m.goals[0] for m in result.matchdays[0].matches)
-    assert (own.own_goal, own.assist) == (True, None)
-    assert (assisted.own_goal, assisted.assist) == (False, "bento")
-
-
-def test_parser_warns_when_the_assist_is_from_the_other_team():
-    text = "16/09/2026\nBRANCO: tico\nAZUL: tuca\nBRANCO 1x0 AZUL: tico (tuca)\n"
-    result = parser.parse(text)
-    assert result.ok
-    assert any(i.code == "assist_other_team" for i in result.issues)
-    assert result.matchdays[0].matches[0].goals[0].assist is None
-
-
-def test_parser_warns_on_a_self_assist():
-    text = "16/09/2026\nBRANCO: tico, bento\nAZUL: tuca\nBRANCO 1x0 AZUL: tico (tico)\n"
-    result = parser.parse(text)
-    assert any(i.code == "self_assist" for i in result.issues)
-    assert result.matchdays[0].matches[0].goals[0].assist is None
-
-
-def test_parser_refuses_an_assist_on_an_own_goal():
-    text = "16/09/2026\nBRANCO: tico\nAZUL: tuca, paulo\nBRANCO 1x0 AZUL: tuca (gc) (paulo)\n"
-    result = parser.parse(text)
-    assert any(i.code == "own_goal_assist" for i in result.issues)
-
-
-def test_parser_applies_a_multiplier_before_or_after_the_assist():
-    for body in ["tico x2 (bento)", "tico (bento) x2"]:
-        text = f"16/09/2026\nBRANCO: tico, bento\nAZUL: tuca\nBRANCO 2x0 AZUL: {body}\n"
-        goals = parser.parse(text).matchdays[0].matches[0].goals
-        assert len(goals) == 2, body
-        assert all(g.assist == "bento" for g in goals), body
 
 
 def test_api_stores_and_returns_the_assist(api, group):
@@ -118,14 +58,28 @@ def test_api_rejects_an_assist_on_an_own_goal(api, group):
     assert r.json()["detail"]["code"] == "own_goal_assist"
 
 
-def test_import_carries_assists_through(api, group):
-    text = (
-        "16/09/2026 @ Campo do Ze\n"
-        "BRANCO: tico, bento\n"
-        "AZUL: tuca, paulo\n"
-        "BRANCO 2x0 AZUL: tico (bento), bento (tico)\n"
-    )
-    assert api.import_text(group, text).status_code == 200
+def test_a_recorded_day_carries_assists_through(api, group):
+    assisted = {
+        "date": "2026-09-16",
+        "venue": "Campo do Ze",
+        "teams": [
+            {"name": "branco", "players": ["tico", "bento"]},
+            {"name": "azul", "players": ["tuca", "paulo"]},
+        ],
+        "matches": [
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 2,
+                "away_score": 0,
+                "goals": [
+                    {"player": "tico", "assist": "bento"},
+                    {"player": "bento", "assist": "tico"},
+                ],
+            },
+        ],
+    }
+    api.record_day(group, assisted)
     day = api.get(f"/api/groups/{group}/matchdays").json()[0]
     assert day["venue_name"] == "Campo do Ze"
     assert [g["assist_name"] for g in day["matches"][0]["goals"]] == ["bento", "tico"]
@@ -145,22 +99,40 @@ def test_the_group_can_carry_a_default_venue(api, group):
     assert cleared.json()["default_venue_id"] is None
 
 
-def test_an_import_without_a_venue_falls_back_to_the_default(api, group):
+def one_match_day(venue: str | None = None) -> dict:
+    return {
+        "date": "2026-09-16",
+        **({"venue": venue} if venue else {}),
+        "teams": [
+            {"name": "branco", "players": ["a", "b"]},
+            {"name": "azul", "players": ["c", "d"]},
+        ],
+        "matches": [
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 1,
+                "away_score": 0,
+                "goals": [{"player": "a"}],
+            },
+        ],
+    }
+
+
+def test_a_day_recorded_without_a_venue_falls_back_to_the_default(api, group):
     venue = api.venue(group, "Campo do Ze")
     api.patch(f"/api/groups/{group}", json={"default_venue_id": venue})
 
-    text = "16/09/2026\nBRANCO: a, b\nAZUL: c, d\nBRANCO 1x0 AZUL: a\n"
-    assert api.import_text(group, text).status_code == 200
+    api.record_day(group, one_match_day())
     day = api.get(f"/api/groups/{group}/matchdays").json()[0]
     assert day["venue_name"] == "Campo do Ze"
 
 
-def test_a_venue_written_in_the_text_beats_the_default(api, group):
+def test_a_venue_named_in_the_day_beats_the_default(api, group):
     venue = api.venue(group, "Campo do Ze")
     api.patch(f"/api/groups/{group}", json={"default_venue_id": venue})
 
-    text = "16/09/2026 @ Society da Vila\nBRANCO: a, b\nAZUL: c, d\nBRANCO 1x0 AZUL: a\n"
-    assert api.import_text(group, text).status_code == 200
+    api.record_day(group, one_match_day("Society da Vila"))
     day = api.get(f"/api/groups/{group}/matchdays").json()[0]
     assert day["venue_name"] == "Society da Vila"
 

@@ -1,6 +1,6 @@
 import pytest
 
-from tests.conftest import PELADA_TEXT, unique
+from tests.conftest import PELADA_DAY, unique
 
 
 @pytest.fixture
@@ -20,8 +20,6 @@ OWNER_ONLY = [
     ("post", "/api/groups/{gid}/matchdays"),
     ("get", "/api/groups/{gid}/stats"),
     ("get", "/api/groups/{gid}/evolution"),
-    ("post", "/api/groups/{gid}/import/preview"),
-    ("post", "/api/groups/{gid}/import"),
 ]
 
 
@@ -56,7 +54,7 @@ def test_a_private_group_needs_its_share_token(api, client):
 def test_a_public_group_is_readable_by_anyone(api, client):
     gid = api.group(visibility="public")
     slug = api.last_group["slug"]
-    api.import_text(gid, PELADA_TEXT)
+    api.record_day(gid, PELADA_DAY)
 
     body = client.get(f"/api/public/{slug}").json()
     assert body["stats"]["total_matchdays"] == 1
@@ -128,7 +126,7 @@ def test_an_id_beyond_the_database_integer_is_a_validation_error(api, group):
 def test_the_stats_endpoint_matches_the_full_public_page_for_a_period(api, client):
     gid = api.group(visibility="public")
     slug = api.last_group["slug"]
-    api.import_text(gid, PELADA_TEXT)
+    api.record_day(gid, PELADA_DAY)
     query = "?date_from=2026-09-01&matchday_type=all"
 
     full = client.get(f"/api/public/{slug}{query}").json()

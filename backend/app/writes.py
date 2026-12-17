@@ -5,12 +5,12 @@ from sqlalchemy import delete as sa_delete
 from sqlmodel import Session as DBSession
 from sqlmodel import select
 
-from . import models, parser, schemas
+from . import limits, models, schemas
 from .errors import api_error
 
 
 def _validate_size(body: schemas.MatchdayCreate) -> None:
-    if not parser.matchday_date_allowed(body.date, date.today()):
+    if not limits.matchday_date_allowed(body.date, date.today()):
         raise api_error(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "date_out_of_range",
@@ -22,17 +22,17 @@ def _validate_size(body: schemas.MatchdayCreate) -> None:
             "matchday_empty",
             "A matchday needs two teams and at least one match.",
         )
-    if len(body.matches) > parser.MAX_MATCHDAY_MATCHES:
+    if len(body.matches) > limits.MAX_MATCHDAY_MATCHES:
         raise api_error(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "too_many_matches",
-            f"A matchday takes at most {parser.MAX_MATCHDAY_MATCHES} matches.",
+            f"A matchday takes at most {limits.MAX_MATCHDAY_MATCHES} matches.",
         )
-    if sum(len(match.goals) for match in body.matches) > parser.MAX_MATCHDAY_GOALS:
+    if sum(len(match.goals) for match in body.matches) > limits.MAX_MATCHDAY_GOALS:
         raise api_error(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "too_many_matchday_goals",
-            f"A matchday takes at most {parser.MAX_MATCHDAY_GOALS} goals.",
+            f"A matchday takes at most {limits.MAX_MATCHDAY_GOALS} goals.",
         )
 
 

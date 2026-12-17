@@ -96,81 +96,48 @@ elas que o WhatsApp desdobra quando alguém manda o link. O SSR renderiza sempre
 — o navegador corrige na hidratação — e busca a API pela rede interna
 (`PELADEX_API_INTERNAL_URL`).
 
-## Importar do bloco de notas
+## Lançar uma pelada
 
-A tela **Importar texto** (`/groups/<id>/matchdays/import`) aceita a anotação crua, valida
-e mostra a tabela do dia **antes** de gravar qualquer coisa. Também aceita um `.txt`.
+Uma pelada entra por um de dois caminhos, e os dois passam pelas mesmas regras:
 
-```
-16/09/2026 @ Campo do Ze
+- **A tela** (`/groups/<id>/matchdays/new`): escala os times e lança cada jogo com placar,
+  gols, assistências e quem completou ou ficou de fora.
+- **O MCP** (`/mcp`, veja [Servidor MCP](#servidor-mcp)): o assistente transforma a anotação
+  da pessoa numa pelada estruturada — os times com os jogadores, os jogos com placar, gols e
+  mudanças de escalação — e chama `preview_matchday`, que mostra a pelada e a tabela do dia
+  **antes** de gravar qualquer coisa. Uma pelada por chamada.
 
-BRANCO: tico, bento, duda, nando, juca, tonho, caco
-VERMELHO: lelo, biel, beto, dinho, paulo souza, jonas, lipe
-AZUL: tuca, paulo, guto, teco, miro, rafa, chico
+No MCP, jogadores, times e local vão **por nome**:
 
-VERMELHO 0x0 AZUL
-BRANCO 0x0 AZUL
-BRANCO 1x0 VERMELHO: tico (bento)
-BRANCO 2x0 AZUL: tico, duda (tico)
-BRANCO 0x0 VERMELHO
-VERMELHO 0x0 AZUL
-AZUL 0x1 BRANCO: tonho
-BRANCO 1x1 VERMELHO: tico (caco), lelo
+- **Maiúscula, minúscula e acento não mudam nada.** `BRANCO`, `Branco` e `branco` são o mesmo
+  time, e `TICO` e `Tíco` são o mesmo jogador que `tico`. Nomes de jogador e de time são
+  guardados em minúscula; a interface é que desenha o placar em caixa alta. Nome de local
+  mantém o que você escreveu.
+- **Nome que o grupo ainda não tem é jogador novo.** O preview lista quem seria criado, e
+  `commit_matchday` só cria com `create_missing_players`, depois que a pessoa confirma que não
+  é erro de digitação. Local novo é criado direto; sem local, vale o local padrão do grupo.
+- **Completante e quem ficou de fora são do jogo, não do dia.** Quem jogou um jogo por um time
+  sem estar na escalação dele (do time que descansa, ou de ninguém) é uma mudança `in` naquele
+  jogo; quem estava escalado e não jogou é `out`; "no lugar de" é um `in` e um `out` no mesmo
+  time.
+- **Gol contra conta para o outro time** e vai com `own_goal`, no nome de quem fez.
 
-MVP: tico
-```
+A pelada é **recusada** quando há erro estrutural (time jogando contra si mesmo, jogo ou
+mudança de um time que não está escalado, dois times com o mesmo nome, jogador em dois times,
+mais gols do que o placar, gol de quem não joga aquele jogo, completante que já joga aquele
+jogo, assistência de alguém de outro time, MVP fora da escalação, pelada sem nenhum jogo, data
+que já tem pelada no grupo) ou quando algo passa dos limites: data antes de 01/01/2000 ou mais
+de um ano à frente, nome de jogador ou local com mais de 80 caracteres, nome de time com mais
+de 40, mais de 40 jogadores num time, mais de 20 times, 60 jogos ou 300 gols numa pelada,
+observações com mais de 2000 caracteres. O preview do MCP apenas **avisa** quando algo é
+suspeito mas plausível: gols anotados que não fecham com o placar, jogador novo com nome
+parecido com o de um que já existe.
 
-Uma linha por coisa, e cada linha se explica sozinha:
-
-| Linha | Significado |
-|---|---|
-| `16/09/2026 @ Campo do Ze` | abre a pelada; o `@ local` é opcional |
-| `2026-09-16`, `16/09` | outros formatos de data (sem ano, herda o da pelada anterior; na primeira, fica no passado mais próximo) |
-| `16/09/2026 19:30` | um horário depois da data é ignorado |
-| `TIME: a, b, c` | escala um time |
-| `CASA 2x1 FORA` | um jogo (vale `2-1`, `2 x 1` e `2:1`) |
-| `CASA 2x1 FORA: tico, lelo` | o mesmo jogo com os artilheiros |
-| `tico (bento)` | gol do tico, assistência do bento |
-| `tico (gc)` | gol contra — conta para o outro time, e não entra na artilharia dele |
-| `tico x2`, `2x tico`, `tico (2)` | dois gols do mesmo jogador |
-| `MVP: nome`, `Local: nome`, `Obs: texto` | opcionais; os dois-pontos podem faltar (`MVP tico`) |
-| `---` | separa uma pelada da próxima |
-| `# comentário` | ignorado |
-
-Os artilheiros também podem ficar na **linha de baixo** do jogo, sem os dois-pontos —
-que era como a anotação começou. As duas formas convivem.
-
-Três detalhes que valem saber:
-
-- **Maiúscula e minúscula não mudam nada.** `BRANCO`, `Branco` e `branco` são o mesmo time,
-  e `TICO` é o mesmo jogador que `tico`. Nomes de jogador e de time são guardados em
-  minúscula; a interface é que desenha o placar em caixa alta. Nome de local mantém o que
-  você escreveu.
-- **O parêntese é assistência**, exceto quando o que está dentro é `gc`, `ct`, `contra`
-  ou `og` — aí é gol contra. É o único caso especial do formato.
-- **`2:1` também é placar.** Só vale com um dígito de cada lado dos dois-pontos; os
-  dois-pontos seguintes separam os artilheiros, então `BRANCO 2:1 VERMELHO: tico` é o jogo
-  com o gol do tico.
-- Nomes são resolvidos por **correspondência mais longa primeiro**, então `paulo` e
-  `paulo souza` em times diferentes não se confundem. Numa lista sem vírgulas, o nome
-  conhecido mais longo que ainda casa tem até 8 palavras; com vírgulas não há esse limite.
-
-O parser **recusa** o texto quando há erro estrutural (time jogando contra si mesmo, time
-não escalado, jogador em dois times, mais gols anotados do que o placar, gol de quem não joga
-aquele jogo, MVP fora da escalação, pelada sem nenhum jogo, data que já tem pelada no grupo,
-quantidade de gols entre parênteses com mais de dois dígitos) ou quando algo passa dos limites:
-data antes de 01/01/2000 ou mais de um ano à frente, nome de jogador ou local com mais de 80
-caracteres, nome de time com mais de 40, mais de 40 jogadores num time, mais de 20 times, 60 jogos
-ou 300 gols anotados numa pelada, observações com mais de 2000 caracteres. A API aplica as mesmas
-regras a uma pelada lançada pela tela. Ele apenas **avisa** quando algo é suspeito mas plausível:
-artilheiros a menos que o placar, assistência de alguém de outro time, data no futuro, jogador
-novo com nome parecido com o de um que já existe.
-
-`backend/scripts/seed_demo.py` gera uma temporada inteira de mentira nesse mesmo formato,
-para ver o app cheio. Ele é configurado por constantes no topo do arquivo, vem com
-`APPLY = False` (só relata), só grava num banco **sem nenhum usuário** e cria a conta dona
-de teste `teste` / `teste123`. Como a senha é conhecida, nunca rode o seed num banco de um
-servidor acessível de fora.
+`backend/scripts/seed_demo.py` gera uma temporada inteira de mentira e grava cada pelada pelo
+mesmo caminho do MCP, para ver o app cheio. Ele é configurado por constantes no topo do
+arquivo, vem com `APPLY = False` (só relata), só grava num banco **sem nenhum usuário** e cria
+a conta dona de teste `teste` / `teste123`. Como a senha é conhecida, nunca rode o seed num
+banco de um servidor acessível de fora.
 
 ## O que o grupo escolhe anotar
 
@@ -186,11 +153,11 @@ desligado somem as colunas de gol e assistência do ranking, a ordenação por g
 artilheiro do dia; com assistência desligada some só a parte dela. Quando o grupo anota
 artilharia, a aba Peladas sempre avisa quantas peladas têm gols anotados que não fecham com o
 placar.
-O texto importado guarda o que estiver escrito de qualquer jeito — desligar a opção
-esconde, não apaga.
+O que já foi anotado fica guardado de qualquer jeito — desligar a opção esconde, não
+apaga.
 
-O grupo também escolhe um **local padrão**. Ele entra selecionado numa pelada nova e vale na
-importação quando a anotação não traz `@ local` — na prática, quem joga sempre no mesmo
+O grupo também escolhe um **local padrão**. Ele entra selecionado numa pelada nova e vale
+quando o assistente lança uma pelada sem local — na prática, quem joga sempre no mesmo
 campo nunca mais digita o nome dele.
 
 Renomear o grupo **muda o link** (`/g/<slug>`) junto, e o link antigo para de funcionar —
@@ -295,19 +262,19 @@ volta com as opções.
 | `combo` | os dois | a campanha de um conjunto de jogadores no mesmo time, opcionalmente contra outro |
 | `recent_matchdays` | os dois | as últimas peladas, com times, jogos e artilheiros |
 | `my_groups` | `/mcp` | os grupos de que a conta é dona |
-| `preview_matchday` | `/mcp` | confere a anotação de uma pelada sem gravar |
+| `preview_matchday` | `/mcp` | confere uma pelada (times, jogos, gols) sem gravar e mostra a tabela do dia |
 | `commit_matchday` | `/mcp` | grava a pelada, com o `preview_token` do preview que a pessoa confirmou |
 | `set_player_positions` | `/mcp` | troca as posições preferidas de um jogador |
 
 Mais o prompt `team_of_period`, que pede ao assistente o time do período montado por posição.
 
 **O MCP não apaga nada.** Não há tool de apagar pelada, jogador, local ou grupo, e `commit_matchday`
-recusa uma data que já tem pelada, do mesmo jeito que a importação: para corrigir uma pelada lançada, o
+recusa uma data que já tem pelada, do mesmo jeito que a tela: para corrigir uma pelada lançada, o
 caminho é a tela. Só o dono escreve.
 
-**Sem preview, não grava.** `preview_matchday` devolve um `preview_token` quando o texto não tem
+**Sem preview, não grava.** `preview_matchday` devolve um `preview_token` quando a pelada não tem
 erro, e `commit_matchday` só aceita esse token: emitido nos últimos 15 minutos, para a mesma conta,
-o mesmo grupo e exatamente o mesmo texto. Mudou uma vírgula, precisa de outro preview. O token é
+o mesmo grupo e exatamente a mesma pelada. Mudou um gol, precisa de outro preview. O token é
 uma assinatura (HMAC) desses quatro dados, então o servidor não guarda nada entre as duas
 chamadas.
 
@@ -318,8 +285,8 @@ o assistente não anunciar um "100% juntos" tirado de uma pelada só.
 
 O limite de uso **não é por IP**: as chamadas de um connector saem todas da nuvem do
 assistente. No `/mcp/public` cada grupo tem o seu limite e existe um teto para o servidor
-inteiro; no `/mcp` o limite é por conta, e `preview_matchday` e `commit_matchday` dividem o mesmo limite
-da importação de texto.
+inteiro; no `/mcp` o limite é por conta, e `preview_matchday`, `commit_matchday` e `set_player_positions`
+dividem um limite próprio de escrita (`PELADEX_RATE_LIMIT_IMPORT`).
 
 ### OAuth
 
@@ -411,7 +378,8 @@ O banco sobe vazio e as migrations rodam sozinhas no startup. Então, pela inter
 1. `/register` — crie a sua conta.
 2. Crie o grupo e deixe-o **público** se quiser mandar o link no grupo.
 3. Em **Config**, ligue o que vai anotar (artilheiro, assistência) e escolha o local padrão.
-4. Em **Importar texto**, cole o histórico — várias peladas de uma vez, separadas por `---`.
+4. Lance as peladas pela tela (**Nova pelada**) ou peça ao assistente conectado no `/mcp`
+   que lance o histórico, uma pelada por vez.
 5. **Feche o cadastro.** Por padrão qualquer um que ache o site cria conta — não é perigoso
    (cada um só enxerga os próprios grupos), mas depois que a sua conta existe não há razão
    para deixar aberto:
@@ -446,7 +414,7 @@ mexa no schema.
 | `PELADEX_ALLOW_REGISTRATION` | `true` | `false` fecha o `/register` sem afetar quem já tem conta |
 | `PELADEX_PUBLIC_URL` | `http://localhost:5173` | Endereço público do site. **Obrigatório em produção** para o OAuth do MCP; o compose monta com `PELADEX_DOMAIN` |
 | `PELADEX_OAUTH_REDIRECT_URIS` | claude.ai e ChatGPT | Redirects de OAuth aceitos, separados por vírgula; um `*` no fim casa por prefixo. `http://localhost` vale sempre |
-| `PELADEX_RATE_LIMIT_*` | ver `.env.example` | Limites por IP de login, registro, páginas públicas, fotos públicas e importação de texto |
+| `PELADEX_RATE_LIMIT_*` | ver `.env.example` | Limites por IP de login, registro, páginas públicas e fotos públicas; `PELADEX_RATE_LIMIT_IMPORT` é o limite por conta das escritas pelo `/mcp` |
 | `PELADEX_RATE_LIMIT_MCP_*` | ver `.env.example` | Limites dos servidores MCP: por grupo e no total no público, por conta no outro |
 | `PELADEX_RATE_LIMIT_OAUTH_REGISTER` | `30/hour` | Registros de cliente OAuth, no servidor inteiro |
 | `PELADEX_RATE_LIMIT_OAUTH_AUTHORIZE` | `20/minute` | Pedidos de autorização OAuth, por cliente |
