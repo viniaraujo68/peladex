@@ -678,6 +678,25 @@
 				}
 			}
 		}
+		if (trackScorers && trackAssists) {
+			for (const [index, match] of matches.entries()) {
+				const stray = match.goals.find(
+					(goal) =>
+						!goal.ownGoal &&
+						goal.assistId !== null &&
+						matchTeamOf(match, goal.assistId, teamOf) !== matchTeamOf(match, goal.playerId, teamOf)
+				);
+				if (stray?.assistId) {
+					found.push(
+						t('day.assistOffSideProblem', {
+							n: index + 1,
+							name: nameById.get(stray.assistId) ?? '?'
+						})
+					);
+					break;
+				}
+			}
+		}
 		return found;
 	});
 
