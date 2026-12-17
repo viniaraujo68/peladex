@@ -235,6 +235,10 @@ def test_a_day_ahead_of_today_is_a_warning(api, group):
 
     assert [w.code for w in warnings] == ["future_date"]
 
+    too_far = (date.today() + timedelta(days=400)).isoformat()
+    shown = preview(group, {**two_teams(), "date": too_far})
+    assert [(i.severity, i.code) for i in shown.issues] == [("error", "date_out_of_range")]
+
 
 def test_players_that_differ_only_by_accent_resolve_to_the_oldest(api, group):
     oldest = api.player(group, "joão")

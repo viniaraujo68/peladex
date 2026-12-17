@@ -15,6 +15,7 @@ from .limits import (
     MAX_MATCHDAY_TEAMS,
     MAX_NOTES_LENGTH,
     MAX_TEAM_PLAYERS,
+    matchday_date_allowed,
 )
 from .matchday_view import serialize_matchday
 from .names import display_name, normalize
@@ -230,7 +231,8 @@ def _similar_players(
 
 
 def _date_warnings(day: NamedMatchday) -> list[Issue]:
-    if day.date <= date.today():
+    today = date.today()
+    if day.date <= today or not matchday_date_allowed(day.date, today):
         return []
     return [Issue(
         SEVERITY_WARNING,
