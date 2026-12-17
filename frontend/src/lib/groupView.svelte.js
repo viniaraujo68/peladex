@@ -81,12 +81,14 @@ export function createGroupView({ tabIds, defaultTab }) {
 			panel = element;
 		},
 		/** @param {string} id */
+		tabHref(id) {
+			const url = withSearchParams(page.url, { tab: id === defaultTab ? null : id });
+			return `${url.pathname}${url.search}`;
+		},
+		/** @param {string} id */
 		setTab(id) {
 			if (id === view.tab) return;
-			goto(withSearchParams(page.url, { tab: id === defaultTab ? null : id }), {
-				keepFocus: true,
-				noScroll: true
-			});
+			goto(view.tabHref(id), { keepFocus: true, noScroll: true });
 		},
 		/** @param {import('@viniaraujo68/plinth/table').SortState} sort */
 		setSort(sort) {

@@ -60,7 +60,7 @@
 		viewFilterQuery(page.url.searchParams, tabDefaultMatchdayType(view.tab))
 	);
 
-	const tabs = $derived(ownerTabs());
+	const tabs = $derived(ownerTabs().map((tab) => ({ ...tab, href: view.tabHref(tab.id) })));
 
 	const showMismatchBadge = $derived(group?.track_scorers ?? false);
 	const mismatchCount = $derived(matchdays.filter((m) => m.goal_mismatch).length);

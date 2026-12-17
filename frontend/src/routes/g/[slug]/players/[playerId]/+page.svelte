@@ -84,7 +84,7 @@
 	</a>
 	<div {@attach revealActiveTab('players')}>
 		<Tabs
-			tabs={publicTabs()}
+			tabs={publicTabs().map((tab) => ({ ...tab, href: tabHref(tab.id) }))}
 			value="players"
 			onchange={(tab) => goto(tabHref(tab))}
 			label={t('tab.sections')}
