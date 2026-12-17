@@ -4,18 +4,25 @@ from difflib import get_close_matches
 from typing import Annotated, Literal
 
 from fastapi import HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlmodel import Session as DBSession
 from sqlmodel import select
 
 from . import models, schemas, writes
-from .limits import MAX_MATCHDAY_MATCHES, MAX_MATCHDAY_TEAMS, MAX_NOTES_LENGTH, MAX_TEAM_PLAYERS
+from .limits import (
+    MAX_MATCHDAY_GOALS,
+    MAX_MATCHDAY_MATCHES,
+    MAX_MATCHDAY_TEAMS,
+    MAX_NOTES_LENGTH,
+    MAX_TEAM_PLAYERS,
+)
 from .matchday_view import serialize_matchday
 from .names import display_name, normalize
 
 SEVERITY_ERROR = "error"
 SEVERITY_WARNING = "warning"
 SIMILAR_NAME_CUTOFF = 0.75
+MAX_MATCHDAY_NAMES = MAX_MATCHDAY_TEAMS * MAX_TEAM_PLAYERS
 
 
 class NamedGoal(BaseModel):
@@ -107,6 +114,19 @@ class NamedMatchday(BaseModel):
         max_length=MAX_MATCHDAY_MATCHES,
         description="The matches, in the order they were played.",
     )
+
+    @field_validator("notes")
+    @classmethod
+    def _printable_notes(cls, notes: str | None) -> str | None:
+        return notes.replace("\x00", "") if notes else notes
+
+    @model_validator(mode="after")
+    def _bounded(self) -> "NamedMatchday":
+        if sum(len(match.goals) for match in self.matches) > MAX_MATCHDAY_GOALS:
+            raise ValueError(f"A matchday takes at most {MAX_MATCHDAY_GOALS} goals.")
+        if len({normalize(name) for name in _referenced_players(self)}) > MAX_MATCHDAY_NAMES:
+            raise ValueError(f"A matchday names at most {MAX_MATCHDAY_NAMES} players.")
+        return self
 
 
 @dataclass(frozen=True)
@@ -209,6 +229,16 @@ def _similar_players(
     return issues
 
 
+def _date_warnings(day: NamedMatchday) -> list[Issue]:
+    if day.date <= date.today():
+        return []
+    return [Issue(
+        SEVERITY_WARNING,
+        "future_date",
+        f"{day.date.isoformat()} is still to come. Check the date.",
+    )]
+
+
 def _canonical(
     day: NamedMatchday,
     player_name: dict[str, str],
@@ -256,10 +286,14 @@ def _canonical(
 
 
 def _resolve(db: DBSession, group: models.Group, day: NamedMatchday) -> _Resolution:
-    players = {
-        normalize(player.name): player
-        for player in db.exec(select(models.Player).where(models.Player.group_id == group.id)).all()
-    }
+    players: dict[str, models.Player] = {}
+    rows = db.exec(
+        select(models.Player)
+        .where(models.Player.group_id == group.id)
+        .order_by(models.Player.id)
+    ).all()
+    for player in rows:
+        players.setdefault(normalize(player.name), player)
     new_players: dict[str, str] = {}
     for name in _referenced_players(day):
         key = normalize(name)
@@ -285,7 +319,7 @@ def _resolve(db: DBSession, group: models.Group, day: NamedMatchday) -> _Resolut
         venue=venue,
         team_index=team_index,
         error=error,
-        warnings=_similar_players(new_players, players),
+        warnings=_similar_players(new_players, players) + _date_warnings(day),
     )
 
 
@@ -413,8 +447,8 @@ def record(
 ) -> Recorded:
     resolution = _resolve(db, group, day)
     payload = _payload(db, group, resolution, create_missing_players)
-    warnings = resolution.warnings + _goal_warnings(payload, group)
     matchday = _write(db, group, payload)
+    warnings = resolution.warnings + _goal_warnings(payload, group)
     return Recorded(matchday, list(resolution.new_players.values()), warnings)
 
 
@@ -429,8 +463,8 @@ def preview(db: DBSession, group: models.Group, day: NamedMatchday) -> Preview:
     card = None
     try:
         payload = _payload(db, group, resolution, create_missing_players=True)
-        warnings += _goal_warnings(payload, group)
         matchday = _write(db, group, payload)
+        warnings += _goal_warnings(payload, group)
         db.flush()
         db.refresh(matchday)
         card = serialize_matchday(db, matchday, group)
