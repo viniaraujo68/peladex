@@ -224,14 +224,16 @@ def _match_goalkeepers(
 def _champion(out: named_matchday.Preview) -> dict[str, Any]:
     if out.card is None or out.card.champion_team_id is None:
         return {}
-    return {"champion": next(
-        row.name for row in out.card.standings if row.team_id == out.card.champion_team_id
-    )}
+    names = {row.team_id: row.name for row in out.card.standings}
+    return {"champion": names[out.card.champion_team_id]}
 
 
 def _shown_matchday(out: named_matchday.Preview) -> dict[str, Any]:
     day = out.day
-    fixed = {team.name: team.goalkeeper for team in day.teams if team.goalkeeper}
+    fixed: dict[str, str] = {}
+    for team in day.teams:
+        if team.goalkeeper:
+            fixed.setdefault(team.name, team.goalkeeper)
     return {
         "date": day.date,
         "venue": out.card.venue_name if out.card else day.venue,
@@ -369,20 +371,24 @@ def register_account_tools(server: MCPServer) -> None:
             "Show the user the whole result before asking anything, in the user's language and "
             "with the site's words, laid out in this order and leaving nothing out:\n"
             "1. A heading with the date (DD/MM/YYYY) and the venue, then one line with the "
-            "champion, the MVP and the new players, marked as to be created.\n"
+            "champion, the MVP and the new players, marked as to be created. Without a champion "
+            "and without errors, say the top of the table is level.\n"
             "2. The notes, when there are any.\n"
             "3. A table of the teams: team | lineup, with 🧤 after a fixed goalkeeper.\n"
             "4. A table of the matches in order: # | the match with its score and the winner in "
             "bold | the goals, each scorer with the assist in parentheses and own goals marked | "
             "the lineup changes, +player for in and −player for out, each with its team | the "
-            "goalkeepers, home × away, from goalkeepers. Drop the lineup changes column on a day "
-            "without any and the goalkeepers column on a day without goalkeepers.\n"
-            "5. The day's table: team | points | wins | draws | losses.\n"
+            "goalkeepers, home × away, from goalkeepers, with — for a side without one. "
+            "Goalkeeper changes go only in the goalkeepers column. Drop the lineup changes column "
+            "on a day without in or out changes and the goalkeepers column on a day without "
+            "goalkeepers.\n"
+            "5. The day's table: team | points | played | wins | draws | losses.\n"
             "6. Every warning, each starting with ⚠️, and every error, each starting with ❌, "
             "said in plain words.\n"
-            "When there are errors, put them right after the heading, say that the day cannot be "
-            "saved yet, show the parts of the day the errors are about and how to fix them, and "
-            "do not ask to save. Otherwise end by asking whether to save it."
+            "When there are errors, put them right after the date and venue, say that the day "
+            "cannot be saved yet, show the parts of the day the errors are about and how to fix "
+            "them, and do not ask to save. Otherwise end by asking whether to save it and, when "
+            "there are new players, whether they are new people or misspelled names."
         ),
     )
     def preview_matchday(group: GroupArg, matchday: MatchdayArg) -> str:
