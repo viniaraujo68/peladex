@@ -148,7 +148,7 @@
 		onBack={() => openFocus(null)}
 		title={focused.title}
 		hint={focused.hint}
-		rows={full.length}
+		rows={focused.all().length}
 		bind:element={focusView}
 	>
 		{#if full.length === 0}

@@ -174,7 +174,7 @@
 		bind:query
 		onBack={() => openFocus(null)}
 		title={t(focused.label)}
-		rows={full.length}
+		rows={keepers.length}
 		bind:element={focusView}
 	>
 		{#snippet controls()}

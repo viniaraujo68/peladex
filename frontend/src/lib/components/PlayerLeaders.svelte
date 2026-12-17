@@ -108,6 +108,7 @@
 		const matches = (/** @type {import('$lib/types.js').PlayerRow} */ row) =>
 			!term || fold(row.name).includes(term);
 		return {
+			rows: Math.max(ranked.length, unranked.length),
 			ranked: ranked
 				.map((row, index) => ({
 					row,
@@ -152,7 +153,7 @@
 		bind:query
 		onBack={() => openFocus(null)}
 		title={metricTitle(focused, unit)}
-		rows={full.ranked.length + full.unranked.length}
+		rows={full.rows}
 		bind:element={focusView}
 	>
 		{#snippet controls()}
