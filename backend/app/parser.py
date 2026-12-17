@@ -347,7 +347,8 @@ class _MatchdayBuilder:
         self.roster: dict[str, str] = {}
         self.team_of: dict[str, str] = {}
         self.completers: dict[str, str] = {}
-        self.unplaced: list[tuple[ParsedMatch, int, str, str]] = []
+        self.unplaced: dict[int, list[tuple[ParsedMatch, int, str, str]]] = {}
+        self.changed: dict[int, set[str]] = {}
         self.pending_goals: list[tuple[ParsedMatch, int, str, str]] = []
         self.issues: list[ParseIssue] = []
         self.new_players: list[str] = []
@@ -509,14 +510,10 @@ class _MatchdayBuilder:
                     self.mark_in(line, match, team, raw, text)
 
     def changed_in(self, match: ParsedMatch, key: str) -> bool:
-        return any(normalize(change.player) == key for change in match.lineup_changes) or any(
-            pending is match and normalize(player) == key
-            for pending, _, player, _ in self.unplaced
-        )
+        return key in self.changed.get(id(match), ())
 
     def room_for_change(self, line: int, match: ParsedMatch, text: str) -> bool:
-        pending = sum(1 for unplaced in self.unplaced if unplaced[0] is match)
-        if len(match.lineup_changes) + pending < MAX_MATCH_LINEUP_CHANGES:
+        if len(self.changed.get(id(match), ())) < MAX_MATCH_LINEUP_CHANGES:
             return True
         self.issue(line, SEVERITY_ERROR, "too_many_lineup_changes", text,
                    limit=MAX_MATCH_LINEUP_CHANGES, **_score_params(match))
@@ -537,6 +534,7 @@ class _MatchdayBuilder:
             return None
         if not self.room_for_change(line, match, text):
             return None
+        self.changed.setdefault(id(match), set()).add(key)
         match.lineup_changes.append(ParsedLineupChange(lineup_team, player, LINEUP_OUT))
         return lineup_team
 
@@ -566,19 +564,21 @@ class _MatchdayBuilder:
             self.warn_similar(line, player, key, text)
         if lineup_team is None:
             self.completers.setdefault(key, player)
+        self.changed.setdefault(id(match), set()).add(key)
         if team is None:
-            self.unplaced.append((match, line, player, text))
+            self.unplaced.setdefault(id(match), []).append((match, line, player, text))
         else:
             match.lineup_changes.append(ParsedLineupChange(team, player, LINEUP_IN))
 
     def place_completers(self) -> None:
-        for match, line, player, text in self.unplaced:
-            team = self.short_team(match)
-            if team is None:
-                self.issue(line, SEVERITY_ERROR, "completer_team_unknown", text,
-                           player=player, **_score_params(match))
-            else:
-                match.lineup_changes.append(ParsedLineupChange(team, player, LINEUP_IN))
+        for queue in self.unplaced.values():
+            for match, line, player, text in queue:
+                team = self.short_team(match)
+                if team is None:
+                    self.issue(line, SEVERITY_ERROR, "completer_team_unknown", text,
+                               player=player, **_score_params(match))
+                else:
+                    match.lineup_changes.append(ParsedLineupChange(team, player, LINEUP_IN))
         self.unplaced.clear()
 
     def short_team(self, match: ParsedMatch) -> str | None:
@@ -810,9 +810,7 @@ def parse(
                               date=finished.date.isoformat())
         result.matchdays.append(finished)
         result.issues.extend(builder.issues)
-        for name in builder.new_players:
-            if name not in result.new_players:
-                result.new_players.append(name)
+        result.new_players = list(dict.fromkeys([*result.new_players, *builder.new_players]))
         builder = None
         last_match = None
 
