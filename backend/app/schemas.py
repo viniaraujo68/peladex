@@ -381,6 +381,9 @@ class PlayerRow(BaseModel):
     title_streak: int
     best_title_streak: int
     matches_per_matchday: float
+    outfield_matchdays: int
+    outfield_matches: int
+    outfield_matches_per_matchday: float
     recent_form: list[FormEntry]
     goal_streak: int
     goal_drought: int

@@ -350,6 +350,11 @@ def goalkeeping_record(
     )
 
 
+def outfield_appearances(entries: list[_DayEntry]) -> tuple[int, int]:
+    per_day = [entry.played - len(entry.in_goal) for entry in entries]
+    return sum(1 for count in per_day if count > 0), sum(per_day)
+
+
 def _current_run(entries: list[_DayEntry], hit) -> int:
     run = 0
     for entry in reversed(entries):
@@ -407,9 +412,11 @@ def player_row(
     ranks: tuple[int | None, int | None] = (None, None),
     period_matchdays: int | None = None,
     goalkeeping: schemas.GoalkeepingOut | None = None,
+    outfield: tuple[int, int] | None = None,
 ) -> schemas.PlayerRow:
     days = bucket.matchdays
     matches = bucket.matches
+    outfield_days, outfield_matches = outfield or (days, matches)
     team_goals = bucket.team_goals
     goal_difference = team_goals - bucket.goals_conceded
     contributions = bucket.goals + bucket.assists
@@ -460,6 +467,9 @@ def player_row(
         title_streak=current_streak,
         best_title_streak=best_streak,
         matches_per_matchday=_ratio(matches, days),
+        outfield_matchdays=outfield_days,
+        outfield_matches=outfield_matches,
+        outfield_matches_per_matchday=_ratio(outfield_matches, outfield_days),
         recent_form=_recent_form(entries),
         goal_streak=_current_run(entries, lambda e: e.goals > 0),
         goal_drought=_current_run(entries, lambda e: e.goals == 0),
@@ -525,6 +535,7 @@ def _ranking(
                 if with_goalkeeping
                 else None
             ),
+            outfield=outfield_appearances(current.history.get(pid, [])),
         )
         for pid, bucket in current.agg.items()
     ]
@@ -700,6 +711,7 @@ def compute_player_detail(db: DBSession, group: models.Group, player_id: int,
         len(matchdays),
         (current.ranks.get(player_id), previous.ranks.get(player_id)),
         goalkeeping=goalkeeping_record(entries, group),
+        outfield=outfield_appearances(entries),
     )
     rows = [schemas.PlayerMatchdayRow.model_validate(entry, from_attributes=True)
             for entry in reversed(entries)]

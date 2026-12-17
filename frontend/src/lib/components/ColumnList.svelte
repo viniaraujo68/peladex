@@ -1,3 +1,7 @@
+<script module>
+	export const MAX_ROWS_PER_COLUMN = 10;
+</script>
+
 <script>
 	/**
 	 * @type {{
@@ -7,8 +11,6 @@
 	 * }}
 	 */
 	let { count, class: className = '', children } = $props();
-
-	const MAX_ROWS_PER_COLUMN = 10;
 
 	const columns = $derived(Math.max(1, Math.ceil(count / MAX_ROWS_PER_COLUMN)));
 </script>

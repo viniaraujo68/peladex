@@ -236,6 +236,9 @@
  * @property {number} title_streak
  * @property {number} best_title_streak
  * @property {number} matches_per_matchday
+ * @property {number} outfield_matchdays
+ * @property {number} outfield_matches
+ * @property {number} outfield_matches_per_matchday
  * @property {FormEntry[]} recent_form
  * @property {number} goal_streak
  * @property {number} goal_drought

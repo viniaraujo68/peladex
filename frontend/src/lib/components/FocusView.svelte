@@ -1,4 +1,5 @@
 <script>
+	import { MAX_ROWS_PER_COLUMN } from './ColumnList.svelte';
 	import FocusBar from './FocusBar.svelte';
 
 	/**
@@ -8,6 +9,7 @@
 	 *   onBack: () => void,
 	 *   title: string,
 	 *   hint?: string,
+	 *   rows: number,
 	 *   element?: HTMLElement,
 	 *   controls?: import('svelte').Snippet,
 	 *   children: import('svelte').Snippet
@@ -19,6 +21,7 @@
 		onBack,
 		title,
 		hint,
+		rows,
 		element = $bindable(),
 		controls,
 		children
@@ -28,7 +31,7 @@
 <div class="focus" bind:this={element}>
 	<FocusBar {backLabel} bind:query {onBack} />
 	{@render controls?.()}
-	<section class="card bg-base-100 p-2 sm:p-4">
+	<section class="card bg-base-100 p-2 sm:p-4" class:narrow={rows <= MAX_ROWS_PER_COLUMN}>
 		<h3 class="ftitle">{title}</h3>
 		{#if hint}<span class="fnote">{hint}</span>{/if}
 		{@render children()}
@@ -40,6 +43,10 @@
 		display: flex;
 		flex-direction: column;
 		gap: 14px;
+	}
+	.narrow {
+		width: 100%;
+		max-width: 36rem;
 	}
 	.ftitle {
 		padding: 4px 8px 0;

@@ -20,6 +20,7 @@ import { t } from './i18n.svelte.js';
  * @property {boolean} [signed]
  * @property {Unit} [fixedUnit]
  * @property {false} [leaderboard]
+ * @property {boolean} [outfield]
  */
 
 /** @type {Unit[]} */
@@ -96,8 +97,8 @@ const METRICS = [
 	{ id: 'title_rate', kind: 'rate', perUnit: false, needs: null },
 	{ id: 'mvp_count', kind: 'count', perUnit: false, needs: null },
 	{ id: 'matchdays', kind: 'count', perUnit: false, needs: null },
-	{ id: 'matches_per_matchday', kind: 'ratio', perUnit: false, needs: null },
-	{ id: 'matches', kind: 'count', perUnit: false, needs: null }
+	{ id: 'matches_per_matchday', kind: 'ratio', perUnit: false, needs: null, outfield: true },
+	{ id: 'matches', kind: 'count', perUnit: false, needs: null, outfield: true }
 ];
 
 /** @param {string|null|undefined} value @returns {Unit} */
@@ -130,6 +131,7 @@ export function isAverage(metric, unit) {
 export function metricValue(row, metric, unit) {
 	unit = metric.fixedUnit ?? unit;
 	if (metric.perUnit) return unitValue(row, /** @type {UnitField} */ (metric.id), unit);
+	if (metric.outfield) return row[metric.id === 'matches' ? 'outfield_matches' : 'outfield_matches_per_matchday'];
 	return /** @type {number|null} */ (row[metric.id]);
 }
 
@@ -229,7 +231,12 @@ export function metricDetail(row, metric) {
 	}
 	if (metric.id === 'matchdays') return t('metric.detailPresence', { rate: formatRate(row.presence) });
 	if (metric.id === 'matches_per_matchday' || metric.id === 'matches') {
-		return t('metric.detailMatches', { count: row.matches, days });
+		return metric.outfield
+			? t('metric.detailMatches', {
+					count: row.outfield_matches,
+					days: t('common.days', { count: row.outfield_matchdays })
+				})
+			: t('metric.detailMatches', { count: row.matches, days });
 	}
 	return t('metric.detailDays', { count: row.matchdays });
 }
@@ -251,6 +258,7 @@ export function formScore(form) {
 export function rankRows(rows, metric, unit, locale) {
 	const byName = (/** @type {PlayerRow} */ a, /** @type {PlayerRow} */ b) =>
 		a.name.localeCompare(b.name, locale);
+	rows = metric.outfield ? rows.filter((row) => row.outfield_matches > 0) : rows;
 	const ranked = rows.filter((row) => rankValue(row, metric, unit) !== null);
 	const unranked = rows.filter((row) => rankValue(row, metric, unit) === null);
 	const sign = metric.lowerWins ? -1 : 1;

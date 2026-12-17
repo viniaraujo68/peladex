@@ -152,6 +152,7 @@
 		bind:query
 		onBack={() => openFocus(null)}
 		title={metricTitle(focused, unit)}
+		rows={full.ranked.length + full.unranked.length}
 		bind:element={focusView}
 	>
 		{#snippet controls()}
