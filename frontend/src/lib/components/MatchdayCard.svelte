@@ -120,6 +120,16 @@
 	 * @param {import('$lib/types.js').Match} match
 	 * @param {number} teamId
 	 */
+	function changesOf(match, teamId) {
+		return (match.lineup_changes ?? [])
+			.filter((c) => c.team_id === teamId)
+			.map((c) => ({ key: c.player_id, player: c.player_name, kind: c.kind }));
+	}
+
+	/**
+	 * @param {import('$lib/types.js').Match} match
+	 * @param {number} teamId
+	 */
 	function goalsOf(match, teamId) {
 		return match.goals
 			.filter((g) => g.team_id === teamId)
@@ -304,6 +314,8 @@
 						awayColor={teamColors.get(match.away_team_id) ?? ''}
 						homeGoals={goalsOf(match, match.home_team_id)}
 						awayGoals={goalsOf(match, match.away_team_id)}
+						homeChanges={changesOf(match, match.home_team_id)}
+						awayChanges={changesOf(match, match.away_team_id)}
 						showGoals={tracking.trackScorers}
 						showAssist={tracking.trackAssists}
 					/>

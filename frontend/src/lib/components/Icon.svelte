@@ -2,7 +2,7 @@
 	/**
 	 * @typedef {'ball'|'venue'|'players'|'calendar'|'trophy'|'globe'|'lock'|'search'
 	 *   |'warning'|'edit'|'restore'|'close'|'chevron'|'star'|'upload'|'plus'|'check'
-	 *   |'boot'|'copy'|'info'|'trash'} IconName
+	 *   |'boot'|'copy'|'info'|'trash'|'more'} IconName
 	 */
 
 	/** @type {{ name: IconName, class?: string, label?: string }} */
@@ -83,6 +83,8 @@
 	{:else if name === 'copy'}
 		<rect x="8.6" y="8.6" width="12" height="12" rx="2.4" />
 		<path d="M15.4 8.6V5.8a2.4 2.4 0 0 0-2.4-2.4H5.8a2.4 2.4 0 0 0-2.4 2.4V13a2.4 2.4 0 0 0 2.4 2.4h2.8" />
+	{:else if name === 'more'}
+		<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3" />
 	{:else if name === 'info'}
 		<circle cx="12" cy="12" r="9" />
 		<path d="M12 11v5.5M12 7.6h.01" />

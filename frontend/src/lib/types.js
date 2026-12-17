@@ -86,6 +86,14 @@
  */
 
 /**
+ * @typedef {object} LineupChange
+ * @property {number} team_id
+ * @property {number} player_id
+ * @property {string} player_name
+ * @property {'in'|'out'} kind
+ */
+
+/**
  * @typedef {object} Match
  * @property {number} id
  * @property {number} sort_index
@@ -96,6 +104,7 @@
  * @property {number} home_score
  * @property {number} away_score
  * @property {Goal[]} goals
+ * @property {LineupChange[]} lineup_changes
  */
 
 /**
@@ -150,7 +159,8 @@
  * @property {{ name: string, color: string, player_ids: number[] }[]} teams
  * @property {{ home_team_index: number, away_team_index: number, home_score: number,
  *   away_score: number,
- *   goals: { player_id: number, own_goal: boolean, assist_player_id: number|null }[]
+ *   goals: { player_id: number, own_goal: boolean, assist_player_id: number|null }[],
+ *   lineup_changes: { team_index: number, player_id: number, kind: 'in'|'out' }[]
  * }[]} matches
  */
 

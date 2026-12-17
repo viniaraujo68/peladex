@@ -2,7 +2,13 @@
 	import { tick } from 'svelte';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { sortable } from '@viniaraujo68/plinth/attachments';
-	import { Combobox, DragHandle, SegmentedControl, Select } from '@viniaraujo68/plinth/components';
+	import {
+		Combobox,
+		DragHandle,
+		Dropdown,
+		SegmentedControl,
+		Select
+	} from '@viniaraujo68/plinth/components';
 	import { confirm } from '@viniaraujo68/plinth/confirm';
 	import { toast } from '@viniaraujo68/plinth/toast';
 	import { formatMatchdayDate } from '$lib/format.svelte.js';
@@ -15,6 +21,7 @@
 		clampScore,
 		creditedSide,
 		goalTally,
+		matchTeamOf,
 		moveGoalCredit,
 		scoreOf,
 		setScore,
@@ -92,6 +99,7 @@
 	/** @typedef {{ key: number, name: string, color: string, playerIds: number[] }} TeamDraft */
 	/** @typedef {import('$lib/matchDraft.js').GoalDraft} GoalDraft */
 	/** @typedef {import('$lib/matchDraft.js').MatchDraft} MatchDraft */
+	/** @typedef {import('$lib/matchDraft.js').LineupChangeDraft} LineupChangeDraft */
 
 	let teamKeys = 0;
 	const nextTeamKey = () => ++teamKeys;
@@ -133,6 +141,11 @@
 				playerId: g.player_id,
 				ownGoal: g.own_goal,
 				assistId: g.assist_player_id
+			})),
+			lineupChanges: (m.lineup_changes ?? []).map((c) => ({
+				playerId: c.player_id,
+				team: order.indexOf(c.team_id),
+				kind: c.kind
 			}))
 		}));
 	}
@@ -172,6 +185,15 @@
 	let activeTeam = $state(0);
 	let openMatches = $state(/** @type {number[]} */ ([]));
 	let editingGoal = $state(/** @type {{ match: number, goal: number }|null} */ (null));
+	let editingLineup = $state(/** @type {number|null} */ (null));
+	let completerPick = $state(
+		/** @type {Record<'home'|'away', string|null>} */ ({ home: null, away: null })
+	);
+	let replacedPick = $state(
+		/** @type {Record<'home'|'away', string|null>} */ ({ home: null, away: null })
+	);
+	/** @type {Record<number, Dropdown|undefined>} */
+	const matchMenus = {};
 	let formError = $state('');
 	let submitting = $state(false);
 	let picker = $state(
@@ -191,8 +213,15 @@
 	const teamOf = (playerId) => assigned.get(playerId);
 
 	const rosterPlayers = $derived(players.filter((p) => p.active || assigned.has(p.id)));
-	const playingIds = $derived([...assigned.keys()]);
-	const mvpPlaying = $derived(mvpId !== '' && assigned.has(Number(mvpId)));
+	const playingIds = $derived(
+		new Set([
+			...assigned.keys(),
+			...matches.flatMap((m) =>
+				m.lineupChanges.filter((c) => c.kind === 'in').map((c) => c.playerId)
+			)
+		])
+	);
+	const mvpPlaying = $derived(mvpId !== '' && playingIds.has(Number(mvpId)));
 	const sameDay = $derived(
 		existingDays.find((day) => day.date === date && day.id !== matchday?.id) ?? null
 	);
@@ -215,7 +244,7 @@
 
 	/** @type {import('@viniaraujo68/plinth/components').SelectOption[]} */
 	const mvpOptions = $derived(
-		playingIds
+		[...playingIds]
 			.map((id) => ({ value: String(id), label: nameById.get(id) ?? '?' }))
 			.sort((a, b) => a.label.localeCompare(b.label, localeTag()))
 	);
@@ -255,6 +284,7 @@
 		picker = null;
 		activeTeam = 0;
 		editingGoal = null;
+		editingLineup = null;
 	}
 
 	/** @param {string} value */
@@ -283,16 +313,22 @@
 	/** @param {number} index */
 	function removeTeam(index) {
 		teams = teams.filter((_, i) => i !== index);
+		/** @param {number} team */
+		const shift = (team) => (team > index ? team - 1 : team);
 		matches = matches
 			.filter((m) => m.home !== index && m.away !== index)
 			.map((m) => ({
 				...m,
-				home: m.home > index ? m.home - 1 : m.home,
-				away: m.away > index ? m.away - 1 : m.away
+				home: shift(m.home),
+				away: shift(m.away),
+				lineupChanges: m.lineupChanges
+					.filter((c) => c.team !== index)
+					.map((c) => ({ ...c, team: shift(c.team) }))
 			}));
 		if (activeTeam >= teams.length) activeTeam = Math.max(0, teams.length - 1);
 		openMatches = [];
 		editingGoal = null;
+		editingLineup = null;
 	}
 
 	/**
@@ -308,7 +344,8 @@
 		matches = matches.map((m) => ({
 			...m,
 			home: position.get(m.home) ?? m.home,
-			away: position.get(m.away) ?? m.away
+			away: position.get(m.away) ?? m.away,
+			lineupChanges: m.lineupChanges.map((c) => ({ ...c, team: position.get(c.team) ?? c.team }))
 		}));
 		activeTeam = position.get(activeTeam) ?? activeTeam;
 	}
@@ -330,9 +367,13 @@
 
 	/** @param {number} home @param {number} away */
 	async function addMatch(home, away) {
-		matches = [...matches, { home, away, homeScore: 0, awayScore: 0, goals: [] }];
+		matches = [
+			...matches,
+			{ home, away, homeScore: 0, awayScore: 0, goals: [], lineupChanges: [] }
+		];
 		openMatches = [matches.length - 1];
 		editingGoal = null;
+		editingLineup = null;
 		await tick();
 		document
 			.getElementById(`match-${matches.length - 1}`)
@@ -350,6 +391,7 @@
 			? openMatches.filter((i) => i !== index)
 			: [...openMatches, index];
 		if (editingGoal?.match === index) editingGoal = null;
+		if (editingLineup === index) editingLineup = null;
 	}
 
 	/** @param {number} index */
@@ -357,6 +399,7 @@
 		matches = matches.filter((_, i) => i !== index);
 		openMatches = openMatches.filter((i) => i !== index).map((i) => (i > index ? i - 1 : i));
 		editingGoal = null;
+		editingLineup = null;
 	}
 
 	/** @param {number} matchIndex @param {'home'|'away'} side @param {number} delta */
@@ -425,12 +468,9 @@
 
 	/** @param {MatchDraft} match @param {GoalDraft} goal */
 	function assistOptions(match, goal) {
-		const team = assigned.get(goal.playerId);
+		const team = matchTeamOf(match, goal.playerId, teamOf);
 		if (team === undefined) return [];
-		return (teams[team]?.playerIds ?? [])
-			.filter((id) => id !== goal.playerId)
-			.map((id) => ({ id, name: nameById.get(id) ?? '?' }))
-			.sort((a, b) => a.name.localeCompare(b.name, localeTag()));
+		return sidePlayers(match, team).filter((player) => player.id !== goal.playerId);
 	}
 
 	/** @param {MatchDraft} match */
@@ -440,11 +480,121 @@
 		return tally.home !== match.homeScore || tally.away !== match.awayScore;
 	}
 
-	/** @param {number} team */
-	function teamPlayers(team) {
-		return (teams[team]?.playerIds ?? [])
+	/** @param {number[]} ids */
+	function namedPlayers(ids) {
+		return ids
 			.map((id) => ({ id, name: nameById.get(id) ?? '?' }))
 			.sort((a, b) => a.name.localeCompare(b.name, localeTag()));
+	}
+
+	/** @param {number} team */
+	function teamPlayers(team) {
+		return namedPlayers(teams[team]?.playerIds ?? []);
+	}
+
+	/** @param {MatchDraft} match @param {number} team */
+	function sidePlayers(match, team) {
+		return namedPlayers([
+			...(teams[team]?.playerIds ?? []).filter((id) => !leftOut(match, id)),
+			...match.lineupChanges
+				.filter((c) => c.kind === 'in' && c.team === team)
+				.map((c) => c.playerId)
+		]);
+	}
+
+	/** @param {MatchDraft} match @param {LineupChangeDraft} change */
+	function lineupChangeValid(match, change) {
+		if (change.team !== match.home && change.team !== match.away) return false;
+		const team = assigned.get(change.playerId);
+		if (change.kind === 'out') return team === change.team;
+		return team !== match.home && team !== match.away;
+	}
+
+	/** @param {MatchDraft} match @param {number} playerId */
+	function leftOut(match, playerId) {
+		return match.lineupChanges.some((c) => c.playerId === playerId && c.kind === 'out');
+	}
+
+	/** @param {LineupChangeDraft} change */
+	function lineupChangeLabel(change) {
+		return `${change.kind === 'in' ? '+' : '−'}${nameById.get(change.playerId) ?? '?'}`;
+	}
+
+	/** @param {LineupChangeDraft} change */
+	function lineupChangeTitle(change) {
+		const name = nameById.get(change.playerId) ?? '?';
+		return t(change.kind === 'in' ? 'day.completedTeam' : 'day.satOut', { name });
+	}
+
+	/** @param {MatchDraft} match */
+	function completerOptions(match) {
+		const changed = new Set(match.lineupChanges.map((c) => c.playerId));
+		return rosterPlayers
+			.filter((p) => !changed.has(p.id))
+			.map((p) => ({ player: p, team: assigned.get(p.id) }))
+			.filter(({ team }) => team !== match.home && team !== match.away)
+			.sort(
+				(a, b) =>
+					Number(a.team === undefined) - Number(b.team === undefined) ||
+					a.player.name.localeCompare(b.player.name, localeTag())
+			)
+			.map(({ player, team }) => ({
+				value: String(player.id),
+				label:
+					team === undefined
+						? player.name
+						: t('common.withNote', { label: player.name, note: teamLabel(team) })
+			}));
+	}
+
+	/** @param {MatchDraft} match @param {number} team */
+	function replacedOptions(match, team) {
+		return teamPlayers(team)
+			.filter((player) => !leftOut(match, player.id))
+			.map((player) => ({ value: String(player.id), label: player.name }));
+	}
+
+	/** @param {number} matchIndex */
+	function openLineup(matchIndex) {
+		matchMenus[matchIndex]?.close();
+		completerPick = { home: null, away: null };
+		replacedPick = { home: null, away: null };
+		editingGoal = null;
+		editingLineup = editingLineup === matchIndex ? null : matchIndex;
+	}
+
+	/** @param {number} matchIndex @param {LineupChangeDraft[]} changes */
+	function putLineupChanges(matchIndex, changes) {
+		const match = matches[matchIndex];
+		const ids = new Set(changes.map((c) => c.playerId));
+		match.lineupChanges = [...match.lineupChanges.filter((c) => !ids.has(c.playerId)), ...changes];
+	}
+
+	/** @param {number} matchIndex @param {number} playerId */
+	function removeLineupChange(matchIndex, playerId) {
+		const match = matches[matchIndex];
+		match.lineupChanges = match.lineupChanges.filter((c) => c.playerId !== playerId);
+	}
+
+	/** @param {number} matchIndex @param {number} team @param {number} playerId */
+	function toggleLeftOut(matchIndex, team, playerId) {
+		if (leftOut(matches[matchIndex], playerId)) removeLineupChange(matchIndex, playerId);
+		else putLineupChanges(matchIndex, [{ playerId, team, kind: 'out' }]);
+	}
+
+	/** @param {number} matchIndex @param {'home'|'away'} side */
+	function addCompleter(matchIndex, side) {
+		const match = matches[matchIndex];
+		const completer = completerPick[side];
+		if (completer === null) return;
+		const team = side === 'home' ? match.home : match.away;
+		/** @type {LineupChangeDraft[]} */
+		const changes = [{ playerId: Number(completer), team, kind: 'in' }];
+		const replaced = replacedPick[side];
+		if (replaced !== null) changes.push({ playerId: Number(replaced), team, kind: 'out' });
+		putLineupChanges(matchIndex, changes);
+		completerPick[side] = null;
+		replacedPick[side] = null;
 	}
 
 	/** @param {MatchDraft} match @param {number} playerId */
@@ -503,15 +653,26 @@
 		if (matches.some((m) => m.goals.length > m.homeScore + m.awayScore)) {
 			found.push(t('day.tooManyGoals'));
 		}
+		for (const [index, match] of matches.entries()) {
+			const stale = match.lineupChanges.find((c) => !lineupChangeValid(match, c));
+			if (stale) {
+				found.push(
+					t('day.lineupStaleProblem', { n: index + 1, name: nameById.get(stale.playerId) ?? '?' })
+				);
+				break;
+			}
+		}
 		if (trackScorers) {
 			for (const [index, match] of matches.entries()) {
 				const stray = match.goals.find((goal) => creditedSide(match, goal, teamOf) === null);
 				if (stray) {
 					found.push(
-						t('day.goalOffMatchProblem', {
-							n: index + 1,
-							name: nameById.get(stray.playerId) ?? '?'
-						})
+						t(
+							leftOut(match, stray.playerId)
+								? 'day.goalLeftOutProblem'
+								: 'day.goalOffMatchProblem',
+							{ n: index + 1, name: nameById.get(stray.playerId) ?? '?' }
+						)
 					);
 					break;
 				}
@@ -548,7 +709,11 @@
 				color: team.color,
 				playerIds: [...team.playerIds]
 			})),
-			matches: matches.map((m) => ({ ...m, goals: m.goals.map((g) => ({ ...g })) })),
+			matches: matches.map((m) => ({
+				...m,
+				goals: m.goals.map((g) => ({ ...g })),
+				lineupChanges: m.lineupChanges.map((c) => ({ ...c }))
+			})),
 			picker
 		};
 	}
@@ -595,6 +760,7 @@
 		activeTeam = 0;
 		openMatches = matches.length ? [matches.length - 1] : [];
 		editingGoal = null;
+		editingLineup = null;
 	}
 
 	const restoreDraft = () => applyDraft(draft.take(date));
@@ -679,6 +845,11 @@
 					player_id: g.playerId,
 					own_goal: g.ownGoal,
 					assist_player_id: trackAssists && !g.ownGoal ? g.assistId : null
+				})),
+				lineup_changes: m.lineupChanges.map((c) => ({
+					team_index: position.get(c.team) ?? c.team,
+					player_id: c.playerId,
+					kind: c.kind
 				}))
 			}))
 		};
@@ -958,6 +1129,11 @@
 						<span class="fname">{teamLabel(match.away)}</span>
 					</span>
 					<span class="fend">
+						{#if match.lineupChanges.length}
+							<span class="fchanges" title={t('day.lineupChanged')}>
+								<Icon name="players" class="size-4" />
+							</span>
+						{/if}
 						{#if mismatched(match)}
 							<Icon name="warning" class="size-4 text-[var(--ink-warning)]" />
 						{/if}
@@ -977,6 +1153,26 @@
 							>
 								{t('day.collapseMatch')}
 							</button>
+							{#if match.home !== match.away}
+								<span class="mmenu">
+									<Dropdown
+										bind:this={matchMenus[index]}
+										class="mmenu-trigger hit-44"
+										aria-label={t('day.matchMenu', { n: index + 1 })}
+										panelClass="menu w-60 rounded-box border border-base-content/10 bg-base-100 p-2 shadow-lg"
+									>
+										<Icon name="more" class="size-4" />
+										{#snippet content()}
+											<li>
+												<button type="button" onclick={() => openLineup(index)}>
+													<Icon name="players" class="size-4" />
+													{t('day.lineupMenuItem')}
+												</button>
+											</li>
+										{/snippet}
+									</Dropdown>
+								</span>
+							{/if}
 							<button
 								type="button"
 								class="mx hit-44"
@@ -1007,6 +1203,160 @@
 						</select>
 					</div>
 
+					{#snippet changeChip(/** @type {LineupChangeDraft} */ change)}
+						{@const valid = lineupChangeValid(match, change)}
+						<button
+							type="button"
+							class="lchip"
+							class:out={change.kind === 'out'}
+							class:stale={!valid}
+							title={valid
+								? lineupChangeTitle(change)
+								: t('day.lineupStale', { name: nameById.get(change.playerId) ?? '?' })}
+							onclick={() => openLineup(index)}
+						>
+							{#if !valid}<Icon name="warning" class="size-3" />{/if}
+							{lineupChangeLabel(change)}
+						</button>
+					{/snippet}
+					{#if match.lineupChanges.length}
+						<div class="lchips">
+							{#each [match.home, match.away] as team, sideIndex (sideIndex)}
+								<div class="lchipcol" class:away={sideIndex === 1}>
+									{#each match.lineupChanges.filter((c) => c.team === team) as change (change.playerId)}
+										{@render changeChip(change)}
+									{/each}
+								</div>
+							{/each}
+							{#if match.lineupChanges.some((c) => c.team !== match.home && c.team !== match.away)}
+								<div class="lchipcol wide">
+									{#each match.lineupChanges.filter((c) => c.team !== match.home && c.team !== match.away) as change (change.playerId)}
+										{@render changeChip(change)}
+									{/each}
+								</div>
+							{/if}
+						</div>
+					{/if}
+
+					{#if editingLineup === index && match.home !== match.away}
+						<div class="goaledit">
+							<div class="ge-head">
+								<span class="ge-title">{t('day.lineupTitle', { n: index + 1 })}</span>
+								<button
+									type="button"
+									class="btn btn-ghost btn-sm hit-44"
+									onclick={() => (editingLineup = null)}
+								>
+									{t('common.close')}
+								</button>
+							</div>
+							<p class="lhint">{t('day.lineupHint')}</p>
+
+							{#each [match.home, match.away] as team, sideIndex (sideIndex)}
+								{@const side = sideIndex === 0 ? 'home' : 'away'}
+								{@const completers = match.lineupChanges.filter(
+									(c) => c.kind === 'in' && c.team === team && lineupChangeValid(match, c)
+								)}
+								<div class="lside">
+									<span class="sidehead">
+										<TeamCrest name={teamLabel(team)} color={teams[team]?.color} />
+										{teamLabel(team)}
+									</span>
+
+									{#if teamPlayers(team).length}
+										<span class="blabel">{t('day.leftOut')}</span>
+										<div class="scorers">
+											{#each teamPlayers(team) as player (player.id)}
+												{@const out = leftOut(match, player.id)}
+												<button
+													type="button"
+													class="gchip"
+													class:satout={out}
+													aria-pressed={out}
+													onclick={() => toggleLeftOut(index, team, player.id)}
+												>
+													{player.name}
+												</button>
+											{/each}
+										</div>
+									{/if}
+
+									<span class="blabel" id="completer-{index}-{side}">{t('day.completers')}</span>
+									{#if completers.length}
+										<div class="scorers">
+											{#each completers as change (change.playerId)}
+												<span class="lchip">
+													{lineupChangeLabel(change)}
+													<button
+														type="button"
+														class="lchip-x hit-44"
+														aria-label={t('day.removeLineupChange', {
+															name: nameById.get(change.playerId) ?? '?'
+														})}
+														onclick={() => removeLineupChange(index, change.playerId)}
+													>
+														<Icon name="close" class="size-3" />
+													</button>
+												</span>
+											{/each}
+										</div>
+									{/if}
+									<div class="ladd">
+										<Combobox
+											options={completerOptions(match)}
+											bind:value={
+												() => completerPick[side], (value) => (completerPick[side] = value ?? null)
+											}
+											placeholder={t('day.completerSearch')}
+											emptyLabel={t('day.completerNoMatch')}
+											clearable={completerPick[side] !== null}
+											clearLabel={t('common.remove')}
+											aria-labelledby="completer-{index}-{side}"
+											class="min-w-0 flex-[2_1_12rem]"
+										/>
+										{#if completerPick[side] !== null && replacedOptions(match, team).length}
+											<Select
+												options={replacedOptions(match, team)}
+												bind:value={
+													() => replacedPick[side], (value) => (replacedPick[side] = value ?? null)
+												}
+												placeholder={t('day.replacing')}
+												clearable={replacedPick[side] !== null}
+												clearLabel={t('common.remove')}
+												aria-label={t('day.replacingLabel')}
+												class="min-w-0 flex-[1_1_9rem]"
+											/>
+										{/if}
+										<button
+											type="button"
+											class="btn btn-sm btn-soft btn-primary"
+											disabled={completerPick[side] === null}
+											onclick={() => addCompleter(index, side)}
+										>
+											{t('common.add')}
+										</button>
+									</div>
+								</div>
+							{/each}
+
+							{#each match.lineupChanges.filter((c) => !lineupChangeValid(match, c)) as change (change.playerId)}
+								<p class="flex w-full items-start gap-2 text-xs text-[var(--ink-warning)]">
+									<Icon name="warning" class="size-4 shrink-0" />
+									<span>
+										{t('day.lineupStale', { name: nameById.get(change.playerId) ?? '?' })}
+										<button
+											type="button"
+											class="btn btn-soft btn-error btn-xs hit-44 ml-1"
+											onclick={() => removeLineupChange(index, change.playerId)}
+										>
+											{t('common.remove')}
+										</button>
+									</span>
+								</p>
+							{/each}
+						</div>
+					{/if}
+
 					{#if match.home === match.away}
 						<p class="mwarn">{t('day.sameTeamTwice')}</p>
 					{:else if trackScorers}
@@ -1030,7 +1380,7 @@
 								<Icon name="chevron" class="size-3" />
 							</button>
 						{/snippet}
-						{#if teams[match.home]?.playerIds.length || teams[match.away]?.playerIds.length}
+						{#if sidePlayers(match, match.home).length || sidePlayers(match, match.away).length}
 							<div class="sides">
 								{#each [match.home, match.away] as team, sideIndex (team)}
 									{@const side = sideIndex === 0 ? 'home' : 'away'}
@@ -1040,7 +1390,7 @@
 											{teamLabel(team)}
 										</span>
 										<div class="scorers">
-											{#each teamPlayers(team) as player (player.id)}
+											{#each sidePlayers(match, team) as player (player.id)}
 												{@const count = goalsBy(match, player.id)}
 												<button
 													type="button"
@@ -1073,7 +1423,9 @@
 										<p class="flex w-full items-start gap-2 text-xs text-[var(--ink-warning)]">
 											<Icon name="warning" class="size-4 shrink-0" />
 											<span>
-												{t('day.goalOffMatch', { name: nameById.get(goal.playerId) ?? '?' })}
+												{t(leftOut(match, goal.playerId) ? 'day.goalLeftOut' : 'day.goalOffMatch', {
+													name: nameById.get(goal.playerId) ?? '?'
+												})}
 												<button
 													type="button"
 													class="btn btn-soft btn-error btn-xs hit-44 ml-1"
@@ -1575,6 +1927,24 @@
 	.mx:hover {
 		color: var(--color-error);
 	}
+	.mmenu {
+		display: contents;
+	}
+	.mmenu :global(.mmenu-trigger) {
+		display: grid;
+		place-items: center;
+		width: 32px;
+		min-height: 36px;
+		background: none;
+		border: 0;
+		border-radius: var(--radius-field);
+		color: var(--ink-muted);
+		cursor: pointer;
+	}
+	.mmenu :global(.mmenu-trigger:hover),
+	.mmenu :global(.mmenu-trigger[aria-expanded='true']) {
+		color: var(--color-base-content);
+	}
 	.scorers {
 		display: flex;
 		flex-wrap: wrap;
@@ -1679,6 +2049,91 @@
 	.mwarn {
 		font-size: 0.76rem;
 		color: var(--color-error);
+	}
+	.fchanges {
+		display: inline-flex;
+	}
+	.lchips {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 5px 12px;
+	}
+	.lchipcol {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 5px;
+		min-width: 0;
+	}
+	.lchipcol.away {
+		justify-content: flex-end;
+	}
+	.lchipcol.wide {
+		grid-column: 1 / -1;
+	}
+	.lchip {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		min-height: 28px;
+		padding: 2px 9px;
+		border: 0;
+		border-radius: 999px;
+		background: color-mix(in oklch, var(--color-base-content) 8%, transparent);
+		color: var(--color-base-content);
+		font: inherit;
+		font-size: 0.74rem;
+		font-weight: 600;
+		cursor: pointer;
+	}
+	span.lchip {
+		cursor: default;
+		padding-right: 2px;
+	}
+	.lchip.out {
+		color: var(--ink-muted);
+	}
+	.lchip.stale {
+		background: color-mix(in oklch, var(--color-warning) 18%, transparent);
+		color: var(--ink-warning);
+	}
+	.lchip-x {
+		display: grid;
+		place-items: center;
+		width: 22px;
+		height: 22px;
+		border: 0;
+		border-radius: 999px;
+		background: none;
+		color: var(--ink-muted);
+		cursor: pointer;
+	}
+	.lchip-x:hover {
+		color: var(--color-error);
+	}
+	.lhint {
+		font-size: 0.76rem;
+		color: var(--ink-muted);
+	}
+	.lside {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+	.lside + .lside {
+		padding-top: 10px;
+		border-top: 1px solid color-mix(in oklch, var(--color-base-content) 9%, transparent);
+	}
+	.ladd {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px;
+	}
+	.gchip.satout {
+		border-style: solid;
+		border-color: color-mix(in oklch, var(--color-warning) 55%, transparent);
+		color: var(--ink-warning);
+		text-decoration: line-through;
 	}
 	.savebar {
 		position: sticky;
