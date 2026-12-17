@@ -55,11 +55,33 @@ def rates_before_each_day(matchdays: list[models.Matchday],
     return rates
 
 
+def _with_fixed_goalkeeper(team: models.Team, roster: Roster) -> dict[int, list[str]]:
+    keeper = next((member.player_id for member in team.members if member.goalkeeper), None)
+    if keeper is None:
+        return roster.preferences
+    preferences = {
+        member.player_id: [
+            code for code in roster.preferences.get(member.player_id, [])
+            if roster.lines[code] != lineup.GOALKEEPER
+        ]
+        for member in team.members
+    }
+    preferences[keeper] = [lineup.GOALKEEPER]
+    return preferences
+
+
 def team_members(team: models.Team, group: models.Group,
                  roster: Roster) -> list[schemas.TeamMemberOut]:
     member_ids = [member.player_id for member in team.members]
-    placements = lineup.place_team(team.matchday_id, member_ids, roster.preferences, roster.lines,
-                                   group, roster.rates_before.get(team.matchday_id, {}))
+    keepers = {member.player_id for member in team.members if member.goalkeeper}
+    placements = lineup.place_team(
+        team.matchday_id,
+        member_ids,
+        _with_fixed_goalkeeper(team, roster),
+        roster.lines,
+        group,
+        roster.rates_before.get(team.matchday_id, {}),
+    )
     return [
         schemas.TeamMemberOut(
             player_id=player_id,
@@ -67,6 +89,7 @@ def team_members(team: models.Team, group: models.Group,
             line=placements[player_id].line,
             position=placements[player_id].position,
             photo_version=roster.photos.get(player_id),
+            goalkeeper=player_id in keepers,
         )
         for player_id in sorted(member_ids, key=lambda pid: roster.names.get(pid, ""))
     ]

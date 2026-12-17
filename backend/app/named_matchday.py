@@ -42,12 +42,18 @@ class NamedGoal(BaseModel):
 class NamedLineupChange(BaseModel):
     team: schemas.TeamName = Field(description="One of the two teams of this match.")
     player: schemas.PlayerName
-    kind: Literal["in", "out"] = Field(
+    kind: Literal["in", "out", "goalkeeper"] = Field(
         description=(
             '"in": the player played this match for that team without being in its lineup '
             "(a completer, from the resting team or from nobody's lineup). "
             '"out": the player is in that team\'s lineup but did not play this match. '
-            'A player who played "in place of" another is one "in" and one "out" on the same team.'
+            'A player who played "in place of" another is one "in" and one "out" on the same team. '
+            '"goalkeeper": the player kept goal for that team in this match without being in the '
+            "lineup of either team of the match (a rotating goalkeeper). On days when the "
+            "goalkeepers are on no team, list the goalkeeper of each team in every match: the "
+            "team that stays keeps its goalkeeper and the team that comes on takes the goalkeeper "
+            "of the team that left. A goalkeeper fixed to one team all day goes in "
+            "NamedTeam.goalkeeper instead."
         ),
     )
 
@@ -84,6 +90,14 @@ class NamedTeam(BaseModel):
         description=(
             "The players lined up on this team. Names match the group's players ignoring case "
             "and accents; a name the group does not have is a new player."
+        ),
+    )
+    goalkeeper: schemas.PlayerName | None = Field(
+        default=None,
+        description=(
+            "The team's fixed goalkeeper: one of its players who kept goal for it all day. Leave "
+            'empty on days when the goalkeepers rotate between the teams: those go in each '
+            'match\'s lineup_changes with kind "goalkeeper".'
         ),
     )
 
@@ -179,6 +193,7 @@ class _Resolution:
 
 def _referenced_players(day: NamedMatchday) -> list[str]:
     referenced = [player for team in day.teams for player in team.players]
+    referenced += [team.goalkeeper for team in day.teams if team.goalkeeper]
     for match in day.matches:
         referenced += [change.player for change in match.lineup_changes]
         for goal in match.goals:
@@ -253,7 +268,10 @@ def _canonical(
         "venue": venue.name if venue else day.venue,
         "mvp": player(day.mvp) if day.mvp else None,
         "teams": [
-            team_in.model_copy(update={"players": [player(name) for name in team_in.players]})
+            team_in.model_copy(update={
+                "players": [player(name) for name in team_in.players],
+                "goalkeeper": player(team_in.goalkeeper) if team_in.goalkeeper else None,
+            })
             for team_in in day.teams
         ],
         "matches": [
@@ -357,7 +375,11 @@ def _payload(
         mvp_player_id=player_id(day.mvp) if day.mvp else None,
         notes=(day.notes or "").strip(),
         teams=[
-            schemas.TeamIn(name=team.name, player_ids=[player_id(name) for name in team.players])
+            schemas.TeamIn(
+                name=team.name,
+                player_ids=[player_id(name) for name in team.players],
+                goalkeeper_id=player_id(team.goalkeeper) if team.goalkeeper else None,
+            )
             for team in day.teams
         ],
         matches=[

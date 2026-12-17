@@ -101,7 +101,7 @@ elas que o WhatsApp desdobra quando alguém manda o link. O SSR renderiza sempre
 Uma pelada entra por um de dois caminhos, e os dois passam pelas mesmas regras:
 
 - **A tela** (`/groups/<id>/matchdays/new`): escala os times e lança cada jogo com placar,
-  gols, assistências e quem completou ou ficou de fora.
+  gols, assistências, quem completou ou ficou de fora e quem jogou no gol.
 - **O MCP** (`/mcp`, veja [Servidor MCP](#servidor-mcp)): o assistente transforma a anotação
   da pessoa numa pelada estruturada — os times com os jogadores, os jogos com placar, gols e
   mudanças de escalação — e chama `preview_matchday`, que mostra a pelada e a tabela do dia
@@ -120,12 +120,23 @@ No MCP, jogadores, times e local vão **por nome**:
   sem estar na escalação dele (do time que descansa, ou de ninguém) é uma mudança `in` naquele
   jogo; quem estava escalado e não jogou é `out`; "no lugar de" é um `in` e um `out` no mesmo
   time.
+- **Goleiro fixo é do time; goleiro de rodízio é do jogo.** O goleiro que fica num time o dia
+  todo vai em `goalkeeper` do time (e está na escalação dele). Quando os goleiros não são de
+  nenhum time — cada um fica num gol, e o time que entra herda o goleiro do time que saiu —
+  cada jogo lista o goleiro de cada time como uma mudança `goalkeeper`. Na tela, os goleiros
+  de rodízio se escolhem no primeiro jogo e seguem sozinhos pelos jogos seguintes; trocar o
+  goleiro de um jogo, ou trocá-los de lado, refaz o rodízio dali para frente. O goleiro de
+  rodízio conta como jogador nos jogos em que pegou (vitórias, gols, duplas, rivais e
+  presença), mas não leva título, como o completante.
 - **Gol contra conta para o outro time** e vai com `own_goal`, no nome de quem fez.
 
 A pelada é **recusada** quando há erro estrutural (time jogando contra si mesmo, jogo ou
 mudança de um time que não está escalado, dois times com o mesmo nome, jogador em dois times,
 mais gols do que o placar, gol de quem não joga aquele jogo, completante que já joga aquele
-jogo, assistência de alguém de outro time, MVP fora da escalação, pelada sem nenhum jogo, data
+jogo, goleiro fixo fora da escalação do time, goleiro de rodízio que está na escalação de um dos
+times do jogo, dois goleiros no mesmo time num jogo, goleiro de rodízio num time cujo goleiro
+fixo joga aquele jogo, assistência de alguém de outro time, MVP fora da escalação, pelada sem
+nenhum jogo, data
 que já tem pelada no grupo) ou quando algo passa dos limites: data antes de 01/01/2000 ou mais
 de um ano à frente, nome de jogador ou local com mais de 80 caracteres, nome de time com mais
 de 40, mais de 40 jogadores num time, mais de 20 times, 60 jogos, 300 gols ou 800 nomes de

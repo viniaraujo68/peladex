@@ -55,6 +55,7 @@
  * @property {'goalkeeper'|'defense'|'midfield'|'attack'|'bench'} line
  * @property {string|null} position
  * @property {string|null} photo_version
+ * @property {boolean} goalkeeper
  */
 
 /**
@@ -90,7 +91,7 @@
  * @property {number} team_id
  * @property {number} player_id
  * @property {string} player_name
- * @property {'in'|'out'} kind
+ * @property {'in'|'out'|'goalkeeper'} kind
  */
 
 /**
@@ -156,11 +157,12 @@
  * @property {number|null} venue_id
  * @property {number|null} mvp_player_id
  * @property {string} notes
- * @property {{ name: string, color: string, player_ids: number[] }[]} teams
+ * @property {{ name: string, color: string, player_ids: number[],
+ *   goalkeeper_id: number|null }[]} teams
  * @property {{ home_team_index: number, away_team_index: number, home_score: number,
  *   away_score: number,
  *   goals: { player_id: number, own_goal: boolean, assist_player_id: number|null }[],
- *   lineup_changes: { team_index: number, player_id: number, kind: 'in'|'out' }[]
+ *   lineup_changes: { team_index: number, player_id: number, kind: 'in'|'out'|'goalkeeper' }[]
  * }[]} matches
  */
 

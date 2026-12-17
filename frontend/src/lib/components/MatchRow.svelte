@@ -1,6 +1,7 @@
 <script>
 	import { t, teamName } from '$lib/i18n.svelte.js';
 	import GoalMark from './GoalMark.svelte';
+	import Icon from './Icon.svelte';
 	import TeamCrest from './TeamCrest.svelte';
 
 	/**
@@ -20,6 +21,8 @@
 	 *   awayGoals?: RowGoal[],
 	 *   homeChanges?: RowChange[],
 	 *   awayChanges?: RowChange[],
+	 *   homeKeeper?: string|null,
+	 *   awayKeeper?: string|null,
 	 *   showGoals?: boolean,
 	 *   showAssist?: boolean
 	 * }}
@@ -35,6 +38,8 @@
 		awayGoals = [],
 		homeChanges = [],
 		awayChanges = [],
+		homeKeeper = null,
+		awayKeeper = null,
 		showGoals = true,
 		showAssist = false
 	} = $props();
@@ -59,14 +64,21 @@
 			{change.kind === 'in' ? '+' : '−'}{change.player}
 		</span>
 	{/snippet}
-	{#if homeChanges.length + awayChanges.length > 0}
+	{#snippet keeperChip(/** @type {string} */ keeper)}
+		<span class="badge badge-soft badge-xs change keeper" title={t('day.keptGoal', { name: keeper })}>
+			<Icon name="glove" class="size-3" />{keeper}
+		</span>
+	{/snippet}
+	{#if homeChanges.length + awayChanges.length > 0 || homeKeeper || awayKeeper}
 		<span class="ccol home">
 			{#each homeChanges as change (change.key)}
 				{@render changeChip(change)}
 			{/each}
+			{#if homeKeeper}{@render keeperChip(homeKeeper)}{/if}
 		</span>
 		<span></span>
 		<span class="ccol away">
+			{#if awayKeeper}{@render keeperChip(awayKeeper)}{/if}
 			{#each awayChanges as change (change.key)}
 				{@render changeChip(change)}
 			{/each}
@@ -159,6 +171,10 @@
 		font-weight: 600;
 	}
 	.change.out {
+		color: var(--ink-muted);
+	}
+	.change.keeper {
+		gap: 3px;
 		color: var(--ink-muted);
 	}
 	.gcol {

@@ -201,7 +201,7 @@ def present_players(matchday: models.Matchday) -> set[int]:
         present.update(
             change.player_id
             for change in match.lineup_changes
-            if change.kind == models.LINEUP_IN
+            if change.kind != models.LINEUP_OUT
         )
     return present
 

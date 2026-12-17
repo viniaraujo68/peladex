@@ -7,7 +7,8 @@ from typing import NamedTuple
 
 from . import models
 
-FIELD_LINES = ("goalkeeper", "defense", "midfield", "attack")
+GOALKEEPER = "goalkeeper"
+FIELD_LINES = (GOALKEEPER, "defense", "midfield", "attack")
 OUTFIELD_LINES = FIELD_LINES[1:]
 BENCH = "bench"
 GOALKEEPER_SLOTS = 1

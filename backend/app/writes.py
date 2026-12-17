@@ -109,12 +109,18 @@ def validate_payload(db: DBSession, group_id: int, body: schemas.MatchdayCreate)
                     "The same player is on two teams of the matchday.",
                 )
             seen[player_id] = index
+        if team.goalkeeper_id is not None and team.goalkeeper_id not in team.player_ids:
+            raise api_error(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "goalkeeper_not_in_team",
+                f"The goalkeeper of team {team.name} is not in its lineup.",
+            )
 
     completers = {
         change.player_id
         for match in body.matches
         for change in match.lineup_changes
-        if change.kind == models.LINEUP_IN
+        if change.kind != models.LINEUP_OUT
     }
     if (
         body.mvp_player_id is not None
@@ -155,6 +161,7 @@ def validate_payload(db: DBSession, group_id: int, body: schemas.MatchdayCreate)
                 "A match lists more goals than its score.",
             )
         playing = _validate_lineup_changes(match, seen)
+        _validate_goalkeepers(match, body.teams)
         for goal in match.goals:
             if goal.player_id not in playing:
                 _refuse_scorer(goal, match, seen)
@@ -220,7 +227,38 @@ def _validate_lineup_changes(match: schemas.MatchIn, seen: dict[int, int]) -> di
                 "completer_in_match",
                 "A player who completes a team already plays that match.",
             )
+        if change.kind == models.LINEUP_GOALKEEPER and seen.get(change.player_id) in sides:
+            raise api_error(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "goalkeeper_in_match",
+                "A rotating goalkeeper is in the lineup of one of the teams of that match.",
+            )
     return match_team_indexes(match, seen)
+
+
+def _validate_goalkeepers(match: schemas.MatchIn, teams: list[schemas.TeamIn]) -> None:
+    left_out = {
+        change.player_id for change in match.lineup_changes if change.kind == models.LINEUP_OUT
+    }
+    for team_index in (match.home_team_index, match.away_team_index):
+        rotating = [
+            change for change in match.lineup_changes
+            if change.kind == models.LINEUP_GOALKEEPER and change.team_index == team_index
+        ]
+        if len(rotating) > 1:
+            raise api_error(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "two_goalkeepers",
+                "A team has two goalkeepers in the same match.",
+            )
+        fixed = teams[team_index].goalkeeper_id
+        if rotating and fixed is not None and fixed not in left_out:
+            raise api_error(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "fixed_goalkeeper_plays",
+                "A team's fixed goalkeeper plays that match: mark him out to put another "
+                "goalkeeper in.",
+            )
 
 
 def _refuse_scorer(goal: schemas.GoalIn, match: schemas.MatchIn, seen: dict[int, int]) -> None:
@@ -292,7 +330,11 @@ def apply_payload(db: DBSession, matchday: models.Matchday,
         db.flush()
         team_ids.append(team.id)
         for player_id in team_in.player_ids:
-            db.add(models.TeamMember(team_id=team.id, player_id=player_id))
+            db.add(models.TeamMember(
+                team_id=team.id,
+                player_id=player_id,
+                goalkeeper=player_id == team_in.goalkeeper_id,
+            ))
             seen[player_id] = index
 
     for index, match_in in enumerate(body.matches):
