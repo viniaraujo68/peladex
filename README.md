@@ -125,7 +125,8 @@ No MCP, jogadores, times e local vão **por nome**:
   nenhum time — cada um fica num gol, e o time que entra herda o goleiro do time que saiu —
   cada jogo lista o goleiro de cada time como uma mudança `goalkeeper`. Na tela, os goleiros
   de rodízio se escolhem no primeiro jogo e seguem sozinhos pelos jogos seguintes; trocar o
-  goleiro de um jogo, ou trocá-los de lado, refaz o rodízio dali para frente. O goleiro de
+  goleiro de um jogo (escolher o do outro lado troca os dois) refaz o rodízio dali para
+  frente. O goleiro de
   rodízio conta como jogador nos jogos em que pegou (vitórias, gols, duplas, rivais e
   presença), mas não leva título, como o completante.
 - **Gol contra conta para o outro time** e vai com `own_goal`, no nome de quem fez.

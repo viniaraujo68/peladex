@@ -25,8 +25,7 @@
 		propagateGoalkeepers,
 		refreshGoalkeepers,
 		rotatingSides,
-		setGoalkeeper,
-		swapGoalkeepers
+		setGoalkeeper
 	} from '$lib/goalkeepers.js';
 	import { GOALKEEPER_POSITION } from '$lib/positions.js';
 	import { nextMatch } from '$lib/rotation.js';
@@ -677,12 +676,6 @@
 			keeper === null ? null : Number(keeper),
 			keeperSetup
 		);
-		autoRotation = !anyGoalkeeper(matches);
-	}
-
-	/** @param {number} matchIndex */
-	function swapMatchKeepers(matchIndex) {
-		matches = swapGoalkeepers(matches, matchIndex, keeperSetup);
 		autoRotation = !anyGoalkeeper(matches);
 	}
 
@@ -1558,7 +1551,6 @@
 					</ul>
 				{/if}
 				{#if pickingKeepers}
-					<p class="lhint">{t('day.goalkeepersHint')}</p>
 					<PlayerChipPicker
 						id="keeper-search"
 						players={keeperCandidates}
@@ -1751,7 +1743,6 @@
 									{t('common.close')}
 								</button>
 							</div>
-							<p class="lhint">{t('day.lineupHint')}</p>
 
 							{#each [match.home, match.away] as team, sideIndex (sideIndex)}
 								{@const side = sideIndex === 0 ? 'home' : 'away'}
@@ -1845,20 +1836,6 @@
 								</div>
 							{/each}
 
-							{#if showsKeepers(match)}
-								<div class="gkswap">
-									{#if rotatingSides(match, keeperSetup).length === 2}
-										<button
-											type="button"
-											class="btn btn-sm btn-soft"
-											onclick={() => swapMatchKeepers(index)}
-										>
-											{t('day.swapGoalkeepers')}
-										</button>
-									{/if}
-									<p class="lhint">{t('day.goalkeeperHint')}</p>
-								</div>
-							{/if}
 
 							{#each match.lineupChanges.filter((c) => !lineupChangeValid(match, c)) as change (`${change.kind}:${change.playerId}`)}
 								<p class="flex w-full items-start gap-2 text-xs text-[var(--ink-warning)]">
@@ -2631,10 +2608,6 @@
 	.lchip-x:hover {
 		color: var(--color-error);
 	}
-	.lhint {
-		font-size: 0.76rem;
-		color: var(--ink-muted);
-	}
 	.lside {
 		display: flex;
 		flex-direction: column;
@@ -2667,12 +2640,6 @@
 	.gkfixed {
 		font-size: 0.78rem;
 		color: var(--ink-muted);
-	}
-	.gkswap {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 8px;
 	}
 	.gkmark {
 		display: inline-grid;
