@@ -492,14 +492,17 @@ class _MatchdayBuilder:
                            team=team or team_raw.strip(), **_score_params(match))
                 return
         names = {**self.known, **self.roster, **self.completers}
+        listed = bool(re.search(r"[,;/]", body))
         for item in re.split(r"[,;/]", body):
+            if not item.strip():
+                continue
             in_place = IN_PLACE_OF_RE.match(item.strip())
             if in_place and kind == LINEUP_IN:
                 replaced_team = self.mark_out(line, match, team, in_place.group("replaced"), text)
                 if replaced_team is not None:
                     self.mark_in(line, match, replaced_team, in_place.group("player"), text)
                 continue
-            for raw in split_names(item, names):
+            for raw in [item.strip()] if listed else split_names(item, names):
                 if kind == LINEUP_OUT:
                     self.mark_out(line, match, team, raw, text)
                 else:
@@ -595,7 +598,11 @@ class _MatchdayBuilder:
     def resolve_goals(self, line: int, match: ParsedMatch, text_body: str, text: str) -> None:
         roster = self.match_roster(match)
         pool = {key: name for key, (name, _) in roster.items()}
-        names = {**self.roster, **self.completers, **pool}
+        names = {
+            normalize(name): name
+            for team in (match.home_team, match.away_team)
+            for name in self.team_players(team)
+        } | pool
 
         entries: list[_GoalEntry] = []
         pending_own_goal = False

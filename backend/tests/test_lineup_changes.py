@@ -133,6 +133,27 @@ def test_lineup_change_names_split_like_team_names():
     ]
 
 
+def test_a_comma_list_of_completers_keeps_each_name_whole():
+    result = parse(
+        "2026-09-16\nBRANCO: ana, bia\nAZUL: caio\n"
+        "BRANCO 0x0 AZUL\nComplete azul: zeca, joao pedro,\n"
+    )
+    assert result.ok, result.issues
+    assert changes(result.matchdays[0].matches[0]) == [
+        ("zeca", "azul", "in"),
+        ("joao pedro", "azul", "in"),
+    ]
+
+
+def test_a_goal_line_splits_names_only_by_the_two_teams_of_the_match():
+    result = parse(
+        "2026-09-16\nBRANCO: ana, bia\nAZUL: caio\nVERDE: ana bia, zeca\n"
+        "BRANCO 2x0 AZUL: ana bia\n"
+    )
+    assert result.ok, result.issues
+    assert [g.player for g in result.matchdays[0].matches[0].goals] == ["ana", "bia"]
+
+
 def test_a_goal_by_a_left_out_player_with_a_long_name_is_an_error():
     result = parse(
         "2026-09-16\nBRANCO: joao victor, bia\nAZUL: caio\n"
