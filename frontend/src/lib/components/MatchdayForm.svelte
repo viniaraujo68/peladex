@@ -17,6 +17,7 @@
 	import { i18n, localeTag, t, teamName } from '$lib/i18n.svelte.js';
 	import {
 		GOALKEEPER,
+		anyGoalkeeper,
 		fixedKeeperPlays,
 		goalkeeperChangeValid,
 		goalkeeperOf,
@@ -207,6 +208,7 @@
 	let keeperIds = $state(seedKeepers(teams, matches));
 	let keeperQuery = $state('');
 	let pickingKeepers = $state(false);
+	let firstKeeperSetup = false;
 	// svelte-ignore state_referenced_locally
 	let mvpId = $state(/** @type {string} */ (String(matchday?.mvp_player_id ?? '')));
 	// svelte-ignore state_referenced_locally
@@ -364,7 +366,7 @@
 
 	/** @param {number} index */
 	function removeTeam(index) {
-		const hadKeeper = teams[index]?.goalkeeperId != null;
+		const removedKeeper = teams[index]?.goalkeeperId ?? null;
 		const firstGone = matches.findIndex((m) => m.home === index || m.away === index);
 		teams = teams.filter((_, i) => i !== index);
 		/** @param {number} team */
@@ -379,8 +381,8 @@
 					.filter((c) => c.team !== index)
 					.map((c) => ({ ...c, team: shift(c.team) }))
 			}));
+		if (removedKeeper !== null) keeperIds = keeperIds.filter((id) => id !== removedKeeper);
 		if (firstGone !== -1) repropagate(firstGone);
-		if (hadKeeper) refreshKeepers();
 		if (activeTeam >= teams.length) activeTeam = Math.max(0, teams.length - 1);
 		openMatches = [];
 		editingGoal = null;
@@ -413,7 +415,7 @@
 		if (keeperIds.includes(playerId)) {
 			if (current === activeTeam) makeRotating(playerId);
 			else makeFixed(playerId, activeTeam);
-			refreshKeepers();
+			keepersChanged();
 			return;
 		}
 		teams = teams.map((team, index) => {
@@ -475,6 +477,16 @@
 		matches = refreshGoalkeepers(matches, keeperSetup);
 	}
 
+	function keepersChanged() {
+		if (firstKeeperSetup || !anyGoalkeeper(matches)) repropagate(0);
+		else refreshKeepers();
+	}
+
+	function toggleKeeperPicking() {
+		pickingKeepers = !pickingKeepers;
+		firstKeeperSetup = pickingKeepers && !anyGoalkeeper(matches);
+	}
+
 	/** @param {number} matchIndex @param {'home'|'away'} side @param {number} team */
 	function setMatchTeam(matchIndex, side, team) {
 		const match = matches[matchIndex];
@@ -511,6 +523,7 @@
 	}
 
 	function reconcileKeepers() {
+		const wasFixed = new Set(fixedKeepers);
 		teams = teams.map((t) => ({
 			...t,
 			goalkeeperId:
@@ -518,7 +531,7 @@
 		}));
 		keeperIds = keeperIds.filter((id) => {
 			const team = assigned.get(id);
-			if (team === undefined || teams[team].goalkeeperId === id) return true;
+			if (!wasFixed.has(id) || team === undefined || teams[team].goalkeeperId === id) return true;
 			if (teams[team].goalkeeperId !== null) return false;
 			teams[team].goalkeeperId = id;
 			return true;
@@ -535,14 +548,14 @@
 		keeperIds = [...keeperIds, playerId];
 		const team = assigned.get(playerId);
 		if (team !== undefined) makeFixed(playerId, team);
-		refreshKeepers();
+		keepersChanged();
 	}
 
 	/** @param {number} playerId */
 	function removeKeeper(playerId) {
 		keeperIds = keeperIds.filter((id) => id !== playerId);
 		teams = teams.map((t) => (t.goalkeeperId === playerId ? { ...t, goalkeeperId: null } : t));
-		refreshKeepers();
+		keepersChanged();
 	}
 
 	/** @param {number} playerId */
@@ -556,22 +569,24 @@
 		if (mode === null || mode === keeperMode(playerId)) return;
 		if (mode === 'rotating') makeRotating(playerId);
 		else makeFixed(playerId, Number(mode));
-		refreshKeepers();
+		keepersChanged();
 	}
 
 	/** @param {number} matchIndex @param {number} team @param {string|null} keeper */
 	function setMatchKeeper(matchIndex, team, keeper) {
+		firstKeeperSetup = false;
 		matches = setGoalkeeper(
 			matches,
 			matchIndex,
 			team,
 			keeper === null ? null : Number(keeper),
-			keeperSetup,
+			keeperSetup
 		);
 	}
 
 	/** @param {number} matchIndex */
 	function swapMatchKeepers(matchIndex) {
+		firstKeeperSetup = false;
 		matches = swapGoalkeepers(matches, matchIndex, keeperSetup);
 	}
 
@@ -1403,7 +1418,7 @@
 						type="button"
 						class="btn btn-ghost btn-sm"
 						aria-expanded={pickingKeepers}
-						onclick={() => (pickingKeepers = !pickingKeepers)}
+						onclick={toggleKeeperPicking}
 					>
 						{#if pickingKeepers}
 							{t('day.goalkeepersDone')}

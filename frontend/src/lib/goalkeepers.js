@@ -9,6 +9,11 @@
 
 export const GOALKEEPER = 'goalkeeper';
 
+/** @param {KeeperMatch[]} matches */
+export function anyGoalkeeper(matches) {
+	return matches.some((m) => m.lineupChanges.some((c) => c.kind === GOALKEEPER));
+}
+
 /** @param {KeeperMatch} match @param {number} team @returns {number|null} */
 export function goalkeeperOf(match, team) {
 	return (
@@ -77,16 +82,14 @@ function withKeepers(match, keepers) {
 }
 
 /**
- * Gives each side that takes a rotating goalkeeper the first proposal that still fits, then any
- * free goalkeeper. A match between a team and itself is left as it is.
- *
  * @template {KeeperMatch} M
  * @param {M} match @param {KeeperSetup} setup @param {Map<number, number|null>[]} proposals
+ * @param {number[]} [leftEmpty]
  * @returns {M}
  */
-function resolve(match, setup, proposals) {
+function resolve(match, setup, proposals, leftEmpty = []) {
 	if (match.home === match.away) return match;
-	const sides = rotatingSides(match, setup);
+	const sides = rotatingSides(match, setup).filter((team) => !leftEmpty.includes(team));
 	/** @type {Map<number, number>} */
 	const keepers = new Map();
 	/** @param {number|null|undefined} id @returns {id is number} */
@@ -146,9 +149,9 @@ export function propagateGoalkeepers(matches, from, setup) {
 }
 
 /**
- * Keeps every goalkeeper that is still valid where he is and only fills the sides left empty or
- * holding one who no longer fits, first with the goalkeeper the rotation carries from the match
- * before, then with any free one.
+ * Keeps every goalkeeper that is still valid where he is and replaces only the ones who no longer
+ * fit: first with the goalkeeper the rotation carries from the match before, then with any free
+ * one, or with nobody. A side without a goalkeeper stays without one.
  *
  * @template {KeeperMatch} M
  * @param {M[]} matches @param {KeeperSetup} setup
@@ -157,8 +160,11 @@ export function propagateGoalkeepers(matches, from, setup) {
 export function refreshGoalkeepers(matches, setup) {
 	const out = matches.slice();
 	for (let index = 0; index < out.length; index += 1) {
-		const continuity = index === 0 ? new Map() : carried(out[index - 1], out[index]);
-		out[index] = resolve(out[index], setup, [current(out[index]), continuity]);
+		const match = out[index];
+		const held = current(match);
+		const continuity = index === 0 ? new Map() : carried(out[index - 1], match);
+		const empty = [match.home, match.away].filter((team) => held.get(team) == null);
+		out[index] = resolve(match, setup, [held, continuity], empty);
 	}
 	return out;
 }
