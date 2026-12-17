@@ -334,6 +334,11 @@ def test_the_mcp_previews_commits_and_reads_the_goalkeepers(api, mcp_account):
         {"team": "verde", "player": "nico", "kind": "goalkeeper"},
         {"team": "azul", "player": "gil", "kind": "goalkeeper"},
     ]
+    assert [match["goalkeepers"] for match in shown["matches"]] == [
+        {"home": "zeca", "away": "nico"},
+        {"home": "zeca", "away": "nico"},
+        {"home": "nico", "away": "gil"},
+    ]
 
     mcp_account.ok(
         "commit_matchday",
@@ -361,3 +366,34 @@ def test_the_mcp_refuses_a_fixed_goalkeeper_outside_the_team(api, mcp_account):
     preview = mcp_account.ok("preview_matchday", group=group["slug"], matchday=matchday)
     assert preview["ok"] is False
     assert [issue["code"] for issue in preview["issues"]] == ["goalkeeper_not_in_team"]
+
+
+def test_the_mcp_preview_names_the_goalkeeper_of_each_side_of_every_match(api, mcp_account):
+    api.group()
+    group = api.last_group
+    matchday = {
+        **FIXED,
+        "teams": [*FIXED["teams"], {"name": "verde", "players": ["biel", "beto"]}],
+        "matches": [
+            *FIXED["matches"],
+            {
+                "home": "branco",
+                "away": "verde",
+                "home_score": 0,
+                "away_score": 0,
+                "lineup_changes": [
+                    {"team": "branco", "player": "zeca", "kind": "out"},
+                    {"team": "branco", "player": "gil", "kind": "goalkeeper"},
+                ],
+            },
+            {"home": "azul", "away": "verde", "home_score": 0, "away_score": 0},
+        ],
+    }
+
+    preview = mcp_account.ok("preview_matchday", group=group["slug"], matchday=matchday)
+
+    assert preview["ok"] is True, preview["issues"]
+    shown = preview["matchday"]["matches"]
+    assert shown[0]["goalkeepers"] == {"home": "zeca", "away": None}
+    assert shown[1]["goalkeepers"] == {"home": "gil", "away": None}
+    assert "goalkeepers" not in shown[2]

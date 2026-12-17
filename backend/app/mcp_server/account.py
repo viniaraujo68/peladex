@@ -55,10 +55,10 @@ account owns. It never deletes anything and never replaces a day that already ex
 recorded day is done in the app. To record a day, turn the user's notes into the matchday \
 structure of preview_matchday: teams with their players and fixed goalkeeper, matches with \
 score, goals and lineup changes, including the goalkeepers who rotate between the teams. \
-Always show the user the preview_matchday result and wait for a clear yes before calling \
-commit_matchday. commit_matchday only takes the preview_token of a preview of the same \
-matchday and group, issued in the last 15 minutes: any change to the matchday needs a new \
-preview, shown to the user again.
+Always show the user the preview_matchday result, laid out as that tool's description says, \
+and wait for a clear yes before calling commit_matchday. commit_matchday only takes the \
+preview_token of a preview of the same matchday and group, issued in the last 15 minutes: any \
+change to the matchday needs a new preview, shown to the user again.
 """
 WRITE = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False,
                         open_world_hint=False)
@@ -200,12 +200,43 @@ def _issues(issues: list[named_matchday.Issue]) -> list[dict[str, str]]:
     ]
 
 
+def _goalkeeper(
+    match: named_matchday.NamedMatch,
+    team: str,
+    fixed: dict[str, str],
+) -> str | None:
+    changes = [change for change in match.lineup_changes if change.team == team]
+    rotating = next((change.player for change in changes if change.kind == "goalkeeper"), None)
+    left_out = {change.player for change in changes if change.kind == "out"}
+    keeper = fixed.get(team)
+    return rotating or (keeper if keeper not in left_out else None)
+
+
+def _match_goalkeepers(
+    match: named_matchday.NamedMatch,
+    fixed: dict[str, str],
+) -> dict[str, Any]:
+    home = _goalkeeper(match, match.home, fixed)
+    away = _goalkeeper(match, match.away, fixed)
+    return {"goalkeepers": {"home": home, "away": away}} if home or away else {}
+
+
+def _champion(out: named_matchday.Preview) -> dict[str, Any]:
+    if out.card is None or out.card.champion_team_id is None:
+        return {}
+    return {"champion": next(
+        row.name for row in out.card.standings if row.team_id == out.card.champion_team_id
+    )}
+
+
 def _shown_matchday(out: named_matchday.Preview) -> dict[str, Any]:
     day = out.day
+    fixed = {team.name: team.goalkeeper for team in day.teams if team.goalkeeper}
     return {
         "date": day.date,
         "venue": out.card.venue_name if out.card else day.venue,
         "mvp": day.mvp,
+        **_champion(out),
         **({"notes": day.notes} if day.notes else {}),
         **({"already_exists": True} if out.already_exists else {}),
         "teams": [
@@ -234,6 +265,7 @@ def _shown_matchday(out: named_matchday.Preview) -> dict[str, Any]:
                     {"team": change.team, "player": change.player, "kind": change.kind}
                     for change in match.lineup_changes
                 ]} if match.lineup_changes else {}),
+                **_match_goalkeepers(match, fixed),
             }
             for match in day.matches
         ],
@@ -333,7 +365,24 @@ def register_account_tools(server: MCPServer) -> None:
             "that would be created and every error or warning. Errors block saving; warnings do "
             "not. When there are no errors it returns a preview_token, which commit_matchday "
             "requires. Call it before commit_matchday, after turning the user's notes into the "
-            "matchday structure."
+            "matchday structure.\n\n"
+            "Show the user the whole result before asking anything, in the user's language and "
+            "with the site's words, laid out in this order and leaving nothing out:\n"
+            "1. A heading with the date (DD/MM/YYYY) and the venue, then one line with the "
+            "champion, the MVP and the new players, marked as to be created.\n"
+            "2. The notes, when there are any.\n"
+            "3. A table of the teams: team | lineup, with 🧤 after a fixed goalkeeper.\n"
+            "4. A table of the matches in order: # | the match with its score and the winner in "
+            "bold | the goals, each scorer with the assist in parentheses and own goals marked | "
+            "the lineup changes, +player for in and −player for out, each with its team | the "
+            "goalkeepers, home × away, from goalkeepers. Drop the lineup changes column on a day "
+            "without any and the goalkeepers column on a day without goalkeepers.\n"
+            "5. The day's table: team | points | wins | draws | losses.\n"
+            "6. Every warning, each starting with ⚠️, and every error, each starting with ❌, "
+            "said in plain words.\n"
+            "When there are errors, put them right after the heading, say that the day cannot be "
+            "saved yet, show the parts of the day the errors are about and how to fix them, and "
+            "do not ask to save. Otherwise end by asking whether to save it."
         ),
     )
     def preview_matchday(group: GroupArg, matchday: MatchdayArg) -> str:

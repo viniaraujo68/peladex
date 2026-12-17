@@ -253,6 +253,7 @@ def test_a_preview_shows_the_whole_day_and_saves_nothing(api, mcp_account):
         "date": "2026-09-30",
         "venue": "Campo Novo",
         "mvp": "tico",
+        "champion": "branco",
         "notes": "chuva no segundo tempo",
         "teams": [
             {"name": "branco", "players": ["tico", "bento", "duda"]},
@@ -288,6 +289,17 @@ def test_a_preview_shows_the_whole_day_and_saves_nothing(api, mcp_account):
     assert api.get(f"/api/groups/{group['id']}/venues").json()[0]["name"] == "Campo do Ze"
     assert len(api.get(f"/api/groups/{group['id']}/venues").json()) == 1
     assert len(api.get(f"/api/groups/{group['id']}/matchdays").json()) == 1
+
+
+def test_a_day_that_ends_level_at_the_top_has_no_champion(api, mcp_account):
+    api.group()
+    group = api.last_group
+    level = {**NEXT_DAY, "matches": [{**NEXT_DAY["matches"][0], "home_score": 0, "goals": []}]}
+
+    preview = mcp_account.ok("preview_matchday", group=group["slug"], matchday=level)
+
+    assert preview["ok"], preview["issues"]
+    assert "champion" not in preview["matchday"]
 
 
 @pytest.mark.parametrize(
