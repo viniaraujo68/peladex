@@ -1,5 +1,10 @@
 <script module>
-	export const GOALKEEPERS_FOCUS = /** @type {string} */ ('goalkeepers');
+	export const GOALKEEPER_IDS = [
+		'goalkeepers_conceded',
+		'goalkeepers_clean_sheets',
+		'goalkeepers_win_rate',
+		'goalkeepers_matches'
+	];
 </script>
 
 <script>
@@ -8,6 +13,9 @@
 	import { fold } from '$lib/fold.js';
 	import { formatAverage, formatRate } from '$lib/format.svelte.js';
 	import { localeTag, t } from '$lib/i18n.svelte.js';
+	import { revealListRows } from '$lib/scroll.js';
+	import BoardDeck from './BoardDeck.svelte';
+	import ColumnList from './ColumnList.svelte';
 	import FocusView from './FocusView.svelte';
 	import LeaderBoardCard from './LeaderBoardCard.svelte';
 
@@ -24,165 +32,194 @@
 	/** @typedef {import('$lib/types.js').Goalkeeping} Goalkeeping */
 	/**
 	 * @typedef {{
-	 *   row: import('$lib/types.js').PlayerRow,
-	 *   keeper: Goalkeeping,
-	 *   rank: number|null
-	 * }} Entry
+	 *   id: string,
+	 *   title: string,
+	 *   value: (keeper: Goalkeeping) => number,
+	 *   format: (value: number) => string,
+	 *   detail: (keeper: Goalkeeping) => string,
+	 *   lowerWins?: boolean
+	 * }} Board
 	 */
-	/** @typedef {'conceded'|'matches'|'cleanSheets'|'winRate'} SortId */
 
 	const PREVIEW_COUNT = 5;
 
-	/**
-	 * @type {Record<SortId, {
-	 *   label: string,
-	 *   value: (keeper: Goalkeeping) => number,
-	 *   lowerWins?: boolean
-	 * }>}
-	 */
-	const SORTS = {
-		conceded: {
-			label: 'goalkeepers.sortConceded',
+	let query = $state('');
+	let focusView = $state(/** @type {HTMLElement|undefined} */ (undefined));
+
+	/** @param {Goalkeeping} keeper */
+	const matchesIn = (keeper) => t('common.matches', { count: keeper.matches });
+
+	/** @type {Board[]} */
+	const BOARDS = [
+		{
+			id: 'goalkeepers_conceded',
+			title: 'goalkeepers.sortConceded',
 			value: (keeper) => keeper.goals_conceded_per_match,
+			format: formatAverage,
+			detail: (keeper) =>
+				t('metric.detail.goals_conceded', { count: keeper.goals_conceded, matches: matchesIn(keeper) }),
 			lowerWins: true
 		},
-		matches: { label: 'goalkeepers.sortMatches', value: (keeper) => keeper.matches },
-		cleanSheets: { label: 'goalkeepers.sortCleanSheets', value: (keeper) => keeper.clean_sheet_rate },
-		winRate: { label: 'goalkeepers.sortWinRate', value: (keeper) => keeper.win_rate }
-	};
+		{
+			id: 'goalkeepers_clean_sheets',
+			title: 'goalkeepers.sortCleanSheets',
+			value: (keeper) => keeper.clean_sheet_rate,
+			format: formatRate,
+			detail: (keeper) =>
+				t('goalkeepers.detailCleanSheets', { count: keeper.clean_sheets, matches: matchesIn(keeper) })
+		},
+		{
+			id: 'goalkeepers_win_rate',
+			title: 'goalkeepers.sortWinRate',
+			value: (keeper) => keeper.win_rate,
+			format: formatRate,
+			detail: (keeper) =>
+				t('metric.detailRate', { wins: keeper.wins, draws: keeper.draws, losses: keeper.losses })
+		},
+		{
+			id: 'goalkeepers_matches',
+			title: 'goalkeepers.sortMatches',
+			value: (keeper) => keeper.matches,
+			format: String,
+			detail: (keeper) => t('metric.detailDays', { count: keeper.matchdays })
+		}
+	];
 
-	let sortId = $state(/** @type {SortId} */ ('conceded'));
-	let query = $state('');
-
-	const sort = $derived(SORTS[sortId]);
-	const sortOptions = $derived(
-		/** @type {SortId[]} */ (Object.keys(SORTS)).map((id) => ({
-			value: id,
-			label: t(SORTS[id].label)
-		}))
-	);
-
-	/** @param {(typeof SORTS)[SortId]} spec @returns {Entry[]} */
-	function ranked({ value, lowerWins }) {
-		const direction = lowerWins ? 1 : -1;
-		const keepers = ranking
+	const keepers = $derived(
+		ranking
 			.filter((row) => row.goalkeeping)
 			.map((row) => ({ row, keeper: /** @type {Goalkeeping} */ (row.goalkeeping) }))
-			.sort(
-				(a, b) =>
-					direction * (value(a.keeper) - value(b.keeper)) ||
-					b.keeper.matches - a.keeper.matches ||
-					a.row.name.localeCompare(b.row.name, localeTag())
-			);
-		const ranks = competitionRanks(keepers, (entry) => value(entry.keeper));
-		return keepers.map((entry, index) => ({ ...entry, rank: ranks[index] }));
+	);
+
+	/** @param {Board} board */
+	function ranked({ value, lowerWins }) {
+		const direction = lowerWins ? 1 : -1;
+		const sorted = [...keepers].sort(
+			(a, b) =>
+				direction * (value(a.keeper) - value(b.keeper)) ||
+				b.keeper.matches - a.keeper.matches ||
+				a.row.name.localeCompare(b.row.name, localeTag())
+		);
+		const ranks = competitionRanks(sorted, (entry) => value(entry.keeper));
+		return sorted.map((entry, index) => ({ ...entry, rank: ranks[index] }));
 	}
 
-	const board = $derived(ranked(SORTS.conceded).slice(0, PREVIEW_COUNT));
-	const focused = $derived(focus === GOALKEEPERS_FOCUS);
+	const boards = $derived(
+		BOARDS.map((board) => {
+			const scoring = ranked(board).filter(
+				({ keeper }) => board.lowerWins || board.value(keeper) > 0
+			);
+			const shown = scoring.slice(0, PREVIEW_COUNT);
+			const last = shown.at(-1);
+			const tiedOut = last
+				? scoring.slice(PREVIEW_COUNT).filter((entry) => entry.rank === last.rank).length
+				: 0;
+			return { board, shown, tiedOut };
+		})
+	);
+
+	const focused = $derived(BOARDS.find((board) => board.id === focus) ?? null);
+	const boardOptions = $derived(BOARDS.map((board) => ({ value: board.id, label: t(board.title) })));
 
 	const full = $derived.by(() => {
 		if (!focused) return [];
 		const term = fold(query);
-		return ranked(sort).filter(({ row }) => !term || fold(row.name).includes(term));
+		return ranked(focused).filter(({ row }) => !term || fold(row.name).includes(term));
 	});
 
 	/** @param {string|null} id */
-	function openFocus(id) {
+	async function openFocus(id) {
 		query = '';
-		sortId = 'conceded';
-		onFocus(id);
+		const opening = id !== null && !focused;
+		await onFocus(id);
+		if (opening && focusView) revealListRows(focusView);
 	}
 </script>
-
-{#snippet keeperTable(/** @type {Entry[]} */ rows)}
-	<div class="scroll">
-		<table class="table table-sm">
-			<thead>
-				<tr>
-					<th class="rank">#</th>
-					<th>{t('ranking.player')}</th>
-					<th class="num">{t('goalkeepers.matches')}</th>
-					<th class="num">{t('goalkeepers.conceded')}</th>
-					<th class="num">{t('goalkeepers.cleanSheets')}</th>
-					<th class="num">{t('ranking.winRate')}</th>
-				</tr>
-			</thead>
-			<tbody>
-				{#each rows as entry (entry.row.player_id)}
-					<tr>
-						<td class="rank" data-top={entry.rank !== null && entry.rank <= 3}>{entry.rank}</td>
-						<td class="name">
-							<a class="link-hover" href={playerHref(entry.row.player_id)}>{entry.row.name}</a>
-						</td>
-						<td class="num">{entry.keeper.matches}</td>
-						<td class="num strong">{formatAverage(entry.keeper.goals_conceded_per_match)}</td>
-						<td class="num">
-							{entry.keeper.clean_sheets}
-							<span class="muted share">({formatRate(entry.keeper.clean_sheet_rate)})</span>
-						</td>
-						<td class="num">{formatRate(entry.keeper.win_rate)}</td>
-					</tr>
-				{/each}
-			</tbody>
-		</table>
-	</div>
-{/snippet}
 
 {#if focused}
 	<FocusView
 		backLabel={t('goalkeepers.back')}
 		bind:query
 		onBack={() => openFocus(null)}
-		title={t(sort.label)}
+		title={t(focused.title)}
+		bind:element={focusView}
 	>
 		{#snippet controls()}
 			<Select
-				options={sortOptions}
-				value={sortId}
+				options={boardOptions}
+				value={focused.id}
 				aria-label={t('players.sortBy')}
-				onchange={(id) => id && (sortId = /** @type {SortId} */ (id))}
+				onchange={(id) => id && openFocus(id)}
 				class="w-full sm:max-w-xs"
 			/>
 		{/snippet}
 		{#if full.length === 0}
 			<p class="nobody">{query ? t('players.noResults', { query }) : t('leaders.empty')}</p>
 		{:else}
-			{@render keeperTable(full)}
+			<ColumnList count={full.length}>
+				{#each full as entry (entry.row.player_id)}
+					<li class="krow">
+						<span class="rank" data-top={entry.rank !== null && entry.rank <= 3}>{entry.rank}</span>
+						<a class="kname link-hover" href={playerHref(entry.row.player_id)}>{entry.row.name}</a>
+						<span class="kdetail">{focused.detail(entry.keeper)}</span>
+						<span class="kvalue">{focused.format(focused.value(entry.keeper))}</span>
+					</li>
+				{/each}
+			</ColumnList>
 		{/if}
 	</FocusView>
-{:else if board.length > 0}
-	<section class="keepers">
-		<h3 class="font-semibold">{t('goalkeepers.title')}</h3>
-		<LeaderBoardCard
-			title={t('goalkeepers.board')}
-			onMore={() => openFocus(GOALKEEPERS_FOCUS)}
-		>
-			{@render keeperTable(board)}
-		</LeaderBoardCard>
-	</section>
+{:else if keepers.length > 0}
+	<BoardDeck count={boards.length} label={t('goalkeepers.title')}>
+		{#snippet head()}<h3 class="font-semibold">{t('goalkeepers.title')}</h3>{/snippet}
+		{#each boards as { board, shown, tiedOut } (board.id)}
+			<LeaderBoardCard
+				title={t(board.title)}
+				empty={shown.length === 0 ? t('leaders.empty') : null}
+				onMore={() => openFocus(board.id)}
+			>
+				<ol class="list">
+					{#each shown as entry (entry.row.player_id)}
+						<li class="krow compact">
+							<span class="rank" data-top={entry.rank !== null && entry.rank <= 3}>
+								{entry.rank}
+							</span>
+							<a class="kname link-hover" href={playerHref(entry.row.player_id)}>
+								{entry.row.name}
+							</a>
+							<span class="kvalue">{board.format(board.value(entry.keeper))}</span>
+						</li>
+					{/each}
+				</ol>
+				{#if tiedOut > 0}
+					<p class="tied">{t('leaders.tiedOut', { count: tiedOut })}</p>
+				{/if}
+			</LeaderBoardCard>
+		{/each}
+	</BoardDeck>
 {/if}
 
 <style>
-	.keepers {
+	.list {
 		display: flex;
 		flex-direction: column;
+	}
+	.krow {
+		display: grid;
+		grid-template-columns: 2.1em minmax(0, 1fr) auto auto;
+		align-items: center;
 		gap: 10px;
+		padding: 7px 8px;
+		border-bottom: 1px solid color-mix(in oklch, var(--color-base-content) 7%, transparent);
 	}
-	.scroll {
-		overflow-x: auto;
+	.krow:last-child {
+		border-bottom: 0;
 	}
-	.table {
-		font-size: 0.875rem;
-	}
-	.table th {
-		font-size: 0.7rem;
-		font-weight: 600;
-		vertical-align: bottom;
-		color: var(--ink-muted);
+	.krow.compact {
+		grid-template-columns: 1.8em minmax(0, 1fr) auto;
+		padding: 5px 0;
 	}
 	.rank {
-		width: 2.1em;
+		font-size: 0.85rem;
 		font-variant-numeric: tabular-nums;
 		text-align: center;
 		color: var(--ink-muted);
@@ -191,39 +228,38 @@
 		font-weight: 700;
 		color: var(--ink-primary);
 	}
-	.name {
+	.kname {
 		font-weight: 600;
 		overflow-wrap: anywhere;
 	}
-	.num {
+	.kdetail {
+		font-size: 0.72rem;
+		color: var(--ink-muted);
 		text-align: right;
-		font-variant-numeric: tabular-nums;
 	}
-	td.num {
-		white-space: nowrap;
-	}
-	.strong {
+	.kvalue {
+		min-width: 3.4em;
 		font-weight: 700;
+		font-variant-numeric: tabular-nums;
+		text-align: right;
 		color: var(--ink-primary);
 	}
-	.muted {
-		font-size: 0.75rem;
+	.tied,
+	.nobody {
+		font-size: 0.74rem;
 		color: var(--ink-muted);
-	}
-	@media (max-width: 560px) {
-		.table :where(th, td) {
-			padding-inline: 4px;
-		}
-		.table th {
-			letter-spacing: 0;
-		}
-		.share {
-			display: block;
-		}
 	}
 	.nobody {
 		padding: 12px 8px 0;
-		font-size: 0.74rem;
-		color: var(--ink-muted);
+	}
+	@media (max-width: 560px) {
+		.krow:not(.compact) {
+			grid-template-columns: 2.1em minmax(0, 1fr) auto;
+		}
+		.kdetail {
+			grid-column: 2 / 4;
+			grid-row: 2;
+			text-align: left;
+		}
 	}
 </style>
