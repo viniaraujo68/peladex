@@ -106,6 +106,64 @@ def test_a_lineup_change_before_any_match_is_an_error():
     assert not result.ok
 
 
+def test_the_short_team_is_judged_after_every_change_of_the_match():
+    result = parse(
+        "2026-09-16\nBRANCO: ana, bia, gil\nAZUL: caio, davi, hugo\nVERDE: edu\n"
+        "BRANCO 0x1 AZUL: edu\nComplete: edu\nFora: davi\n",
+        outfield_players=3,
+    )
+    assert result.ok, result.issues
+    match = result.matchdays[0].matches[0]
+    assert changes(match) == [("davi", "azul", "out"), ("edu", "azul", "in")]
+    assert [(g.player, g.team) for g in match.goals] == [("edu", "azul")]
+
+
+def test_lineup_change_names_split_like_team_names():
+    result = parse(
+        "2026-09-16\nBRANCO: ana, bia\nAZUL: caio\nVERDE: edu, fabio\n"
+        "BRANCO 0x0 AZUL\nComplete azul: edu fabio\nFora: ana bia\n"
+    )
+    assert result.ok, result.issues
+    assert result.new_players == ["ana", "bia", "caio", "edu", "fabio"]
+    assert changes(result.matchdays[0].matches[0]) == [
+        ("edu", "azul", "in"),
+        ("fabio", "azul", "in"),
+        ("ana", "branco", "out"),
+        ("bia", "branco", "out"),
+    ]
+
+
+def test_a_goal_by_a_left_out_player_with_a_long_name_is_an_error():
+    result = parse(
+        "2026-09-16\nBRANCO: joao victor, bia\nAZUL: caio\n"
+        "BRANCO 1x0 AZUL: joao victor\nFora: joao victor\n"
+    )
+    assert "scorer_left_out" in codes(result)
+    assert not result.ok
+
+
+def test_teams_named_like_a_lineup_change_still_import():
+    result = parse(
+        "2026-09-16\nCASA: ana\nFORA: caio\nCASA 1x0 FORA: ana\nFORA 0x0 CASA\n"
+        "Fora: caio\n"
+    )
+    assert result.ok, result.issues
+    first, second = result.matchdays[0].matches
+    assert (first.home_team, first.away_team) == ("casa", "fora")
+    assert changes(second) == [("caio", "fora", "out")]
+
+
+def test_a_match_takes_a_bounded_number_of_lineup_changes():
+    home = ", ".join(f"p{n}" for n in range(40))
+    away = ", ".join(f"q{n}" for n in range(40))
+    result = parse(
+        f"2026-09-16\nBRANCO: {home}\nAZUL: {away}\nBRANCO 0x0 AZUL\n"
+        f"Fora: {home}, {away}\nComplete branco: zeca\n"
+    )
+    assert "too_many_lineup_changes" in codes(result)
+    assert not result.ok
+
+
 def test_a_completer_on_no_team_is_a_new_player_and_can_be_the_mvp():
     result = parse(OUTSIDER + "MVP: zeca\n")
     assert result.ok, result.issues
@@ -173,6 +231,12 @@ def test_partners_rivals_and_combos_count_only_the_shared_matches(api, group):
         json={"together": [ids["edu"], ids["ana"]], "against": []},
     ).json()
     assert (combo["matchdays"], combo["matches"], combo["wins"]) == (1, 1, 1)
+
+    nobody = api.post(
+        f"/api/groups/{group}/combo",
+        json={"together": [], "against": [ids["edu"]]},
+    ).json()
+    assert (nobody["matchdays"], nobody["matches"]) == (0, 0)
 
 
 def test_a_completer_on_no_team_counts_as_present(api, group):

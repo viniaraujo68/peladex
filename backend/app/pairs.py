@@ -135,6 +135,8 @@ def _combo_side(
     together: list[int],
     against: list[int],
 ) -> int | None:
+    if not together:
+        return None
     for team_id, player_ids in sides.items():
         opponents = sides[opponent_of(match, team_id)]
         if all(pid in player_ids for pid in together) and all(pid in opponents for pid in against):

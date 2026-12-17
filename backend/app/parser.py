@@ -24,6 +24,7 @@ MAX_NAME_TOKENS = 8
 MAX_NAME_LENGTH = 80
 MAX_TEAM_NAME_LENGTH = 40
 MAX_TEAM_PLAYERS = 40
+MAX_MATCH_LINEUP_CHANGES = 2 * MAX_TEAM_PLAYERS
 MAX_MATCHDAY_TEAMS = 20
 MAX_MATCHDAY_MATCHES = 60
 MAX_MATCHDAY_GOALS = 300
@@ -132,6 +133,7 @@ ISSUE_MESSAGES = {
     "left_out_not_in_match": "\u201c{player}\u201d is not lined up for {home} or {away}.",
     "duplicate_lineup_change": "\u201c{player}\u201d already has a change in {home} x {away}.",
     "scorer_left_out": "\u201c{player}\u201d scored in {home} x {away}, but was marked out of that match.",
+    "too_many_lineup_changes": "{home} x {away} has more than {limit} lineup changes.",
     "bad_date": "Could not read the date \u201c{value}\u201d.",
     "outside_matchday": "Line outside a matchday.",
     "unexpected_line": "Could not understand this line.",
@@ -345,6 +347,7 @@ class _MatchdayBuilder:
         self.roster: dict[str, str] = {}
         self.team_of: dict[str, str] = {}
         self.completers: dict[str, str] = {}
+        self.unplaced: list[tuple[ParsedMatch, int, str, str]] = []
         self.pending_goals: list[tuple[ParsedMatch, int, str, str]] = []
         self.issues: list[ParseIssue] = []
         self.new_players: list[str] = []
@@ -488,22 +491,33 @@ class _MatchdayBuilder:
                 self.issue(line, SEVERITY_ERROR, "lineup_change_off_match", text,
                            team=team or team_raw.strip(), **_score_params(match))
                 return
-        for item in re.split(r"[,;]", body):
-            if not item.strip():
-                continue
-            if kind == LINEUP_OUT:
-                self.mark_out(line, match, team, item.strip(), text)
-                continue
+        names = {**self.known, **self.roster, **self.completers}
+        for item in re.split(r"[,;/]", body):
             in_place = IN_PLACE_OF_RE.match(item.strip())
-            if in_place:
+            if in_place and kind == LINEUP_IN:
                 replaced_team = self.mark_out(line, match, team, in_place.group("replaced"), text)
                 if replaced_team is not None:
                     self.mark_in(line, match, replaced_team, in_place.group("player"), text)
-            else:
-                self.mark_in(line, match, team, item.strip(), text)
+                continue
+            for raw in split_names(item, names):
+                if kind == LINEUP_OUT:
+                    self.mark_out(line, match, team, raw, text)
+                else:
+                    self.mark_in(line, match, team, raw, text)
 
     def changed_in(self, match: ParsedMatch, key: str) -> bool:
-        return any(normalize(change.player) == key for change in match.lineup_changes)
+        return any(normalize(change.player) == key for change in match.lineup_changes) or any(
+            pending is match and normalize(player) == key
+            for pending, _, player, _ in self.unplaced
+        )
+
+    def room_for_change(self, line: int, match: ParsedMatch, text: str) -> bool:
+        pending = sum(1 for unplaced in self.unplaced if unplaced[0] is match)
+        if len(match.lineup_changes) + pending < MAX_MATCH_LINEUP_CHANGES:
+            return True
+        self.issue(line, SEVERITY_ERROR, "too_many_lineup_changes", text,
+                   limit=MAX_MATCH_LINEUP_CHANGES, **_score_params(match))
+        return False
 
     def mark_out(self, line: int, match: ParsedMatch, team: str | None, raw: str,
                  text: str) -> str | None:
@@ -517,6 +531,8 @@ class _MatchdayBuilder:
         if self.changed_in(match, key):
             self.issue(line, SEVERITY_ERROR, "duplicate_lineup_change", text,
                        player=player, **_score_params(match))
+            return None
+        if not self.room_for_change(line, match, text):
             return None
         match.lineup_changes.append(ParsedLineupChange(lineup_team, player, LINEUP_OUT))
         return lineup_team
@@ -540,17 +556,27 @@ class _MatchdayBuilder:
             self.issue(line, SEVERITY_ERROR, "duplicate_lineup_change", text,
                        player=player, **_score_params(match))
             return
-        team = team or self.short_team(match)
-        if team is None:
-            self.issue(line, SEVERITY_ERROR, "completer_team_unknown", text,
-                       player=player, **_score_params(match))
+        if not self.room_for_change(line, match, text):
             return
         if key not in self.known and key not in self.roster and key not in self.completers:
             self.new_players.append(player)
             self.warn_similar(line, player, key, text)
         if lineup_team is None:
             self.completers.setdefault(key, player)
-        match.lineup_changes.append(ParsedLineupChange(team, player, LINEUP_IN))
+        if team is None:
+            self.unplaced.append((match, line, player, text))
+        else:
+            match.lineup_changes.append(ParsedLineupChange(team, player, LINEUP_IN))
+
+    def place_completers(self) -> None:
+        for match, line, player, text in self.unplaced:
+            team = self.short_team(match)
+            if team is None:
+                self.issue(line, SEVERITY_ERROR, "completer_team_unknown", text,
+                           player=player, **_score_params(match))
+            else:
+                match.lineup_changes.append(ParsedLineupChange(team, player, LINEUP_IN))
+        self.unplaced.clear()
 
     def short_team(self, match: ParsedMatch) -> str | None:
         sizes = {match.home_team: 0, match.away_team: 0}
@@ -569,11 +595,12 @@ class _MatchdayBuilder:
     def resolve_goals(self, line: int, match: ParsedMatch, text_body: str, text: str) -> None:
         roster = self.match_roster(match)
         pool = {key: name for key, (name, _) in roster.items()}
+        names = {**self.roster, **self.completers, **pool}
 
         entries: list[_GoalEntry] = []
         pending_own_goal = False
         for segment, annotation in split_annotations(text_body):
-            for raw in split_names(segment, pool):
+            for raw in split_names(segment, names):
                 bare = BARE_MULT_RE.match(raw.strip())
                 if bare:
                     if entries:
@@ -675,6 +702,7 @@ class _MatchdayBuilder:
         return resolved
 
     def finish(self) -> ParsedMatchday:
+        self.place_completers()
         for match, line, text_body, text in self.pending_goals:
             self.resolve_goals(line, match, text_body, text)
         if self.day.date is None:
@@ -732,6 +760,20 @@ class _MatchdayBuilder:
                     player=self.day.mvp,
                 )
         return self.day
+
+
+def _lineup_change_line(
+    builder: _MatchdayBuilder | None,
+    head: str,
+    head_key: str,
+    line: str,
+) -> bool:
+    word = head_key.partition(" ")[0]
+    if word not in COMPLETER_HEADS | LEFT_OUT_HEADS:
+        return False
+    if MATCH_RE.match(head) or COLON_MATCH_RE.match(line):
+        return False
+    return word in COMPLETER_HEADS or (builder is not None and bool(builder.day.matches))
 
 
 def parse(
@@ -817,7 +859,7 @@ def parse(
                 builder.day.notes = (builder.day.notes + "\n" + value).strip()
             continue
 
-        if sep and head_key.partition(" ")[0] in COMPLETER_HEADS | LEFT_OUT_HEADS:
+        if sep and _lineup_change_line(builder, head, head_key, line):
             if builder is None:
                 builder = _MatchdayBuilder(index, known, track_scorers, today, outfield_players)
             builder.add_lineup_changes(index, last_match, head_key, tail, line)
