@@ -208,7 +208,8 @@
 	let keeperIds = $state(seedKeepers(teams, matches));
 	let keeperQuery = $state('');
 	let pickingKeepers = $state(false);
-	let firstKeeperSetup = false;
+	// svelte-ignore state_referenced_locally
+	let autoRotation = !anyGoalkeeper(matches);
 	// svelte-ignore state_referenced_locally
 	let mvpId = $state(/** @type {string} */ (String(matchday?.mvp_player_id ?? '')));
 	// svelte-ignore state_referenced_locally
@@ -413,9 +414,10 @@
 		const current = assigned.get(playerId);
 		editingGoal = null;
 		if (keeperIds.includes(playerId)) {
+			const fixedBefore = fixedKeepers;
 			if (current === activeTeam) makeRotating(playerId);
 			else makeFixed(playerId, activeTeam);
-			keepersChanged();
+			keepersChanged(fixedBefore);
 			return;
 		}
 		teams = teams.map((team, index) => {
@@ -471,20 +473,28 @@
 	/** @param {number} from */
 	function repropagate(from) {
 		matches = propagateGoalkeepers(matches, from, keeperSetup);
+		autoRotation ||= !anyGoalkeeper(matches);
 	}
 
 	function refreshKeepers() {
 		matches = refreshGoalkeepers(matches, keeperSetup);
+		autoRotation ||= !anyGoalkeeper(matches);
 	}
 
-	function keepersChanged() {
-		if (firstKeeperSetup || !anyGoalkeeper(matches)) repropagate(0);
-		else refreshKeepers();
+	/** @param {(number|null)[]} fixedBefore */
+	function settleKeepers(fixedBefore) {
+		const from = matches.findIndex((m) =>
+			[m.home, m.away].some((team) => fixedKeepers[team] !== fixedBefore[team])
+		);
+		refreshKeepers();
+		if (from !== -1) repropagate(from);
 	}
 
-	function toggleKeeperPicking() {
-		pickingKeepers = !pickingKeepers;
-		firstKeeperSetup = pickingKeepers && !anyGoalkeeper(matches);
+	/** @param {(number|null)[]} fixedBefore */
+	function keepersChanged(fixedBefore) {
+		autoRotation ||= !anyGoalkeeper(matches);
+		if (autoRotation) repropagate(0);
+		else settleKeepers(fixedBefore);
 	}
 
 	/** @param {number} matchIndex @param {'home'|'away'} side @param {number} team */
@@ -523,7 +533,7 @@
 	}
 
 	function reconcileKeepers() {
-		const wasFixed = new Set(fixedKeepers);
+		const fixedBefore = fixedKeepers;
 		teams = teams.map((t) => ({
 			...t,
 			goalkeeperId:
@@ -531,12 +541,12 @@
 		}));
 		keeperIds = keeperIds.filter((id) => {
 			const team = assigned.get(id);
-			if (!wasFixed.has(id) || team === undefined || teams[team].goalkeeperId === id) return true;
+			if (!fixedBefore.includes(id) || team === undefined || teams[team].goalkeeperId === id) return true;
 			if (teams[team].goalkeeperId !== null) return false;
 			teams[team].goalkeeperId = id;
 			return true;
 		});
-		refreshKeepers();
+		settleKeepers(fixedBefore);
 	}
 
 	/** @param {number} playerId */
@@ -545,17 +555,19 @@
 			removeKeeper(playerId);
 			return;
 		}
+		const fixedBefore = fixedKeepers;
 		keeperIds = [...keeperIds, playerId];
 		const team = assigned.get(playerId);
 		if (team !== undefined) makeFixed(playerId, team);
-		keepersChanged();
+		keepersChanged(fixedBefore);
 	}
 
 	/** @param {number} playerId */
 	function removeKeeper(playerId) {
+		const fixedBefore = fixedKeepers;
 		keeperIds = keeperIds.filter((id) => id !== playerId);
 		teams = teams.map((t) => (t.goalkeeperId === playerId ? { ...t, goalkeeperId: null } : t));
-		keepersChanged();
+		keepersChanged(fixedBefore);
 	}
 
 	/** @param {number} playerId */
@@ -567,14 +579,14 @@
 	/** @param {number} playerId @param {string|null} mode */
 	function setKeeperMode(playerId, mode) {
 		if (mode === null || mode === keeperMode(playerId)) return;
+		const fixedBefore = fixedKeepers;
 		if (mode === 'rotating') makeRotating(playerId);
 		else makeFixed(playerId, Number(mode));
-		keepersChanged();
+		keepersChanged(fixedBefore);
 	}
 
 	/** @param {number} matchIndex @param {number} team @param {string|null} keeper */
 	function setMatchKeeper(matchIndex, team, keeper) {
-		firstKeeperSetup = false;
 		matches = setGoalkeeper(
 			matches,
 			matchIndex,
@@ -582,12 +594,13 @@
 			keeper === null ? null : Number(keeper),
 			keeperSetup
 		);
+		autoRotation = !anyGoalkeeper(matches);
 	}
 
 	/** @param {number} matchIndex */
 	function swapMatchKeepers(matchIndex) {
-		firstKeeperSetup = false;
 		matches = swapGoalkeepers(matches, matchIndex, keeperSetup);
+		autoRotation = !anyGoalkeeper(matches);
 	}
 
 	/** @param {number} team */
@@ -1029,6 +1042,8 @@
 			homeScore: clampScore(m.homeScore),
 			awayScore: clampScore(m.awayScore)
 		}));
+		autoRotation = !anyGoalkeeper(matches);
+		pickingKeepers = false;
 		picker = restorePicker(s.picker, new Set(rosterPlayers.map((p) => p.id)), teams.length);
 		activeTeam = 0;
 		openMatches = matches.length ? [matches.length - 1] : [];
@@ -1418,7 +1433,7 @@
 						type="button"
 						class="btn btn-ghost btn-sm"
 						aria-expanded={pickingKeepers}
-						onclick={toggleKeeperPicking}
+						onclick={() => (pickingKeepers = !pickingKeepers)}
 					>
 						{#if pickingKeepers}
 							{t('day.goalkeepersDone')}
