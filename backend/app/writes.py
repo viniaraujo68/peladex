@@ -76,6 +76,7 @@ def validate_payload(db: DBSession, group_id: int, body: schemas.MatchdayCreate)
             referenced.add(goal.player_id)
             if goal.assist_player_id is not None:
                 referenced.add(goal.assist_player_id)
+        referenced.update(change.player_id for change in match.lineup_changes)
     if body.mvp_player_id is not None:
         referenced.add(body.mvp_player_id)
 
@@ -109,7 +110,17 @@ def validate_payload(db: DBSession, group_id: int, body: schemas.MatchdayCreate)
                 )
             seen[player_id] = index
 
-    if body.mvp_player_id is not None and body.mvp_player_id not in seen:
+    completers = {
+        change.player_id
+        for match in body.matches
+        for change in match.lineup_changes
+        if change.kind == models.LINEUP_IN
+    }
+    if (
+        body.mvp_player_id is not None
+        and body.mvp_player_id not in seen
+        and body.mvp_player_id not in completers
+    ):
         raise api_error(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "mvp_not_playing",
@@ -143,26 +154,10 @@ def validate_payload(db: DBSession, group_id: int, body: schemas.MatchdayCreate)
                 "too_many_goals",
                 "A match lists more goals than its score.",
             )
+        playing = _validate_lineup_changes(match, seen)
         for goal in match.goals:
-            if goal.player_id not in seen:
-                raise api_error(
-                    status.HTTP_400_BAD_REQUEST,
-                    "scorer_not_playing",
-                    "A scorer is not on any team of the matchday.",
-                )
-            off_match = seen[goal.player_id] not in (match.home_team_index, match.away_team_index)
-            if off_match and goal.own_goal:
-                raise api_error(
-                    status.HTTP_400_BAD_REQUEST,
-                    "own_goal_off_match",
-                    "An own goal is by someone who does not play that match.",
-                )
-            if off_match:
-                raise api_error(
-                    status.HTTP_422_UNPROCESSABLE_CONTENT,
-                    "scorer_team_not_in_match",
-                    "A scorer's team is not one of the two teams of that match.",
-                )
+            if goal.player_id not in playing:
+                _refuse_scorer(goal, match, seen)
             if goal.assist_player_id is None:
                 continue
             if goal.own_goal:
@@ -177,7 +172,7 @@ def validate_payload(db: DBSession, group_id: int, body: schemas.MatchdayCreate)
                     "self_assist",
                     "A player cannot assist their own goal.",
                 )
-            if seen.get(goal.assist_player_id) != seen[goal.player_id]:
+            if playing.get(goal.assist_player_id) != playing[goal.player_id]:
                 raise api_error(
                     status.HTTP_400_BAD_REQUEST,
                     "assist_other_team",
@@ -185,11 +180,82 @@ def validate_payload(db: DBSession, group_id: int, body: schemas.MatchdayCreate)
                 )
 
 
+def match_team_indexes(match: schemas.MatchIn, seen: dict[int, int]) -> dict[int, int]:
+    sides = (match.home_team_index, match.away_team_index)
+    playing = {player_id: index for player_id, index in seen.items() if index in sides}
+    for change in match.lineup_changes:
+        if change.kind == models.LINEUP_OUT:
+            playing.pop(change.player_id, None)
+        else:
+            playing[change.player_id] = change.team_index
+    return playing
+
+
+def _validate_lineup_changes(match: schemas.MatchIn, seen: dict[int, int]) -> dict[int, int]:
+    sides = (match.home_team_index, match.away_team_index)
+    changed: set[int] = set()
+    for change in match.lineup_changes:
+        if change.team_index not in sides:
+            raise api_error(
+                status.HTTP_400_BAD_REQUEST,
+                "lineup_change_off_match",
+                "A lineup change points to a team that does not play that match.",
+            )
+        if change.player_id in changed:
+            raise api_error(
+                status.HTTP_400_BAD_REQUEST,
+                "duplicate_lineup_change",
+                "A player has two lineup changes in the same match.",
+            )
+        changed.add(change.player_id)
+        if change.kind == models.LINEUP_OUT and seen.get(change.player_id) != change.team_index:
+            raise api_error(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "left_out_not_in_team",
+                "A player marked as out of a match is not on that team.",
+            )
+        if change.kind == models.LINEUP_IN and seen.get(change.player_id) in sides:
+            raise api_error(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "completer_in_match",
+                "A player who completes a team already plays that match.",
+            )
+    return match_team_indexes(match, seen)
+
+
+def _refuse_scorer(goal: schemas.GoalIn, match: schemas.MatchIn, seen: dict[int, int]) -> None:
+    if goal.player_id not in seen:
+        raise api_error(
+            status.HTTP_400_BAD_REQUEST,
+            "scorer_not_playing",
+            "A scorer is not on any team of the matchday.",
+        )
+    if seen[goal.player_id] in (match.home_team_index, match.away_team_index):
+        raise api_error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "scorer_left_out",
+            "A scorer was marked as out of that match.",
+        )
+    if goal.own_goal:
+        raise api_error(
+            status.HTTP_400_BAD_REQUEST,
+            "own_goal_off_match",
+            "An own goal is by someone who does not play that match.",
+        )
+    raise api_error(
+        status.HTTP_422_UNPROCESSABLE_CONTENT,
+        "scorer_team_not_in_match",
+        "A scorer's team is not one of the two teams of that match.",
+    )
+
+
 def clear_children(db: DBSession, matchday_id: int) -> None:
     team_ids = select(models.Team.id).where(models.Team.matchday_id == matchday_id)
     match_ids = select(models.Match.id).where(models.Match.matchday_id == matchday_id)
     opts = {"synchronize_session": False}
     db.execute(sa_delete(models.Goal).where(models.Goal.match_id.in_(match_ids)),
+               execution_options=opts)
+    db.execute(sa_delete(models.LineupChange).where(models.LineupChange.match_id.in_(match_ids)),
                execution_options=opts)
     db.execute(sa_delete(models.Match).where(models.Match.matchday_id == matchday_id),
                execution_options=opts)
@@ -218,7 +284,7 @@ def apply_payload(db: DBSession, matchday: models.Matchday,
     db.flush()
 
     team_ids: list[int] = []
-    team_of_player: dict[int, int] = {}
+    seen: dict[int, int] = {}
     for index, team_in in enumerate(body.teams):
         team = models.Team(matchday_id=matchday.id, name=team_in.name.strip(),
                            color=team_in.color, sort_index=index)
@@ -227,7 +293,7 @@ def apply_payload(db: DBSession, matchday: models.Matchday,
         team_ids.append(team.id)
         for player_id in team_in.player_ids:
             db.add(models.TeamMember(team_id=team.id, player_id=player_id))
-            team_of_player[player_id] = team.id
+            seen[player_id] = index
 
     for index, match_in in enumerate(body.matches):
         home_id = team_ids[match_in.home_team_index]
@@ -239,8 +305,16 @@ def apply_payload(db: DBSession, matchday: models.Matchday,
         )
         db.add(match)
         db.flush()
+        playing = match_team_indexes(match_in, seen)
+        for change_in in match_in.lineup_changes:
+            db.add(models.LineupChange(
+                match_id=match.id,
+                team_id=team_ids[change_in.team_index],
+                player_id=change_in.player_id,
+                kind=change_in.kind,
+            ))
         for goal_in in match_in.goals:
-            credited = credited_team(team_of_player[goal_in.player_id], goal_in.own_goal,
+            credited = credited_team(team_ids[playing[goal_in.player_id]], goal_in.own_goal,
                                      home_id, away_id)
             db.add(models.Goal(match_id=match.id, player_id=goal_in.player_id,
                                team_id=credited, own_goal=goal_in.own_goal,

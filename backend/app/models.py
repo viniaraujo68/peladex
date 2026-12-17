@@ -196,6 +196,28 @@ class Match(SQLModel, table=True):
         back_populates="match",
         sa_relationship_kwargs={"cascade": "all, delete-orphan"},
     )
+    lineup_changes: list["LineupChange"] = Relationship(
+        back_populates="match",
+        sa_relationship_kwargs={"cascade": "all, delete-orphan"},
+    )
+
+
+LINEUP_IN = "in"
+LINEUP_OUT = "out"
+
+
+class LineupChange(SQLModel, table=True):
+    __tablename__ = "lineup_change"
+    __table_args__ = (
+        UniqueConstraint("match_id", "player_id", name="uq_lineup_change_match_player"),
+    )
+    id: int | None = Field(default=None, primary_key=True)
+    match_id: int = Field(foreign_key="match.id", index=True)
+    team_id: int = Field(foreign_key="team.id", index=True)
+    player_id: int = Field(foreign_key="player.id", index=True)
+    kind: str
+
+    match: Match | None = Relationship(back_populates="lineup_changes")
 
 
 class Goal(SQLModel, table=True):

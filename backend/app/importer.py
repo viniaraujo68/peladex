@@ -15,7 +15,12 @@ PREVIEW_STANDING_FIELDS = ("played", "wins", "draws", "losses", "goals_for", "go
 
 def parse(db: DBSession, group: models.Group, text: str) -> parser.ParseResult:
     known = db.exec(select(models.Player.name).where(models.Player.group_id == group.id)).all()
-    return parser.parse(text, list(known), track_scorers=group.track_scorers)
+    return parser.parse(
+        text,
+        list(known),
+        track_scorers=group.track_scorers,
+        outfield_players=group.outfield_players,
+    )
 
 
 def taken_flags(db: DBSession, group_id: int, days: list[parser.ParsedMatchday]) -> list[bool]:
@@ -93,7 +98,11 @@ def _transient_matchday(group: models.Group,
         team.members = [models.TeamMember(team_id=team.id, player_id=player_id)
                         for player_id in team_in.player_ids]
         teams.append(team)
-    team_of_player = {member.player_id: team.id for team in teams for member in team.members}
+    seen = {
+        member.player_id: index
+        for index, team in enumerate(teams)
+        for member in team.members
+    }
     goal_ids = count(1)
     matches: list[models.Match] = []
     for index, match_in in enumerate(payload.matches):
@@ -102,12 +111,22 @@ def _transient_matchday(group: models.Group,
         match = models.Match(id=-(index + 1), matchday_id=PREVIEW_MATCHDAY_ID, sort_index=index,
                              home_team_id=home_id, away_team_id=away_id,
                              home_score=match_in.home_score, away_score=match_in.away_score)
+        playing = writes.match_team_indexes(match_in, seen)
         match.goals = [
             models.Goal(id=next(goal_ids), match_id=match.id, player_id=goal_in.player_id,
-                        team_id=writes.credited_team(team_of_player[goal_in.player_id],
+                        team_id=writes.credited_team(teams[playing[goal_in.player_id]].id,
                                                      goal_in.own_goal, home_id, away_id),
                         own_goal=goal_in.own_goal, assist_player_id=goal_in.assist_player_id)
             for goal_in in match_in.goals
+        ]
+        match.lineup_changes = [
+            models.LineupChange(
+                match_id=match.id,
+                team_id=teams[change_in.team_index].id,
+                player_id=change_in.player_id,
+                kind=change_in.kind,
+            )
+            for change_in in match_in.lineup_changes
         ]
         matches.append(match)
     matchday.teams = teams
@@ -170,6 +189,14 @@ def preview(db: DBSession, group: models.Group,
                         schemas.ImportGoalPreview(player=g.player, team=g.team,
                                                   own_goal=g.own_goal, assist=g.assist)
                         for g in m.goals
+                    ],
+                    lineup_changes=[
+                        schemas.ImportLineupChangePreview(
+                            team=change.team,
+                            player=change.player,
+                            kind=change.kind,
+                        )
+                        for change in m.lineup_changes
                     ],
                 )
                 for m in day.matches
@@ -239,6 +266,14 @@ def build_payload(day: parser.ParsedMatchday, group: models.Group,
                         assist_player_id=player_id(g.assist) if g.assist else None,
                     )
                     for g in match.goals
+                ],
+                lineup_changes=[
+                    schemas.LineupChangeIn(
+                        team_index=team_index[change.team],
+                        player_id=player_id(change.player),
+                        kind=change.kind,
+                    )
+                    for change in match.lineup_changes
                 ],
             )
             for match in day.matches

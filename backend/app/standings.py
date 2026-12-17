@@ -1,5 +1,5 @@
 from collections import defaultdict
-from collections.abc import Hashable, Iterable
+from collections.abc import Hashable, Iterable, Iterator
 from dataclasses import dataclass, field
 from itertools import groupby
 
@@ -153,34 +153,88 @@ def champion_team_id(tallies: dict[int, TeamTally], group: models.Group) -> int 
     return leaders[0].team.id
 
 
+def opponent_of(match: models.Match, team_id: int) -> int:
+    return match.away_team_id if team_id == match.home_team_id else match.home_team_id
+
+
+def lineups(matchday: models.Matchday) -> dict[int, list[int]]:
+    return {team.id: [member.player_id for member in team.members] for team in matchday.teams}
+
+
+def match_sides(match: models.Match, teams: dict[int, list[int]]) -> dict[int, list[int]]:
+    sides = {
+        team_id: list(teams.get(team_id, []))
+        for team_id in (match.home_team_id, match.away_team_id)
+    }
+    for change in match.lineup_changes:
+        side = sides.get(change.team_id)
+        if side is None:
+            continue
+        if change.kind == models.LINEUP_OUT:
+            if change.player_id in side:
+                side.remove(change.player_id)
+        elif change.player_id not in side:
+            side.append(change.player_id)
+    return sides
+
+
+def played_matches(
+    matchday: models.Matchday,
+) -> Iterator[tuple[models.Match, dict[int, list[int]]]]:
+    teams = lineups(matchday)
+    for match in sorted(matchday.matches, key=lambda m: (m.sort_index, m.id or 0)):
+        yield match, match_sides(match, teams)
+
+
+def appearances(matchday: models.Matchday) -> dict[int, list[tuple[models.Match, int]]]:
+    played: dict[int, list[tuple[models.Match, int]]] = defaultdict(list)
+    for match, sides in played_matches(matchday):
+        for team_id, player_ids in sides.items():
+            for player_id in player_ids:
+                played[player_id].append((match, team_id))
+    return played
+
+
+def present_players(matchday: models.Matchday) -> set[int]:
+    present = {member.player_id for team in matchday.teams for member in team.members}
+    for match in matchday.matches:
+        present.update(
+            change.player_id
+            for change in match.lineup_changes
+            if change.kind == models.LINEUP_IN
+        )
+    return present
+
+
 def partner_records(matchdays: list[models.Matchday],
                     group: models.Group) -> dict[tuple[int, int], dict]:
     records: dict[tuple[int, int], dict] = defaultdict(
         lambda: {"days": 0, "matches": 0, "points": 0}
     )
     for matchday in matchdays:
-        tallies = tally(matchday, group)
-        for team in matchday.teams:
-            row = tallies[team.id]
-            if row.played == 0:
-                continue
-            ids = sorted(member.player_id for member in team.members)
-            for index, first in enumerate(ids):
-                for second in ids[index + 1:]:
-                    record = records[(first, second)]
-                    record["days"] += 1
-                    record["matches"] += row.played
-                    record["points"] += row.points
+        shared: set[tuple[int, int]] = set()
+        for match, sides in played_matches(matchday):
+            for team_id, player_ids in sides.items():
+                scored, conceded = scores(match, at_home=team_id == match.home_team_id)
+                points = result_points(scored, conceded, group)
+                ids = sorted(player_ids)
+                for index, first in enumerate(ids):
+                    for second in ids[index + 1:]:
+                        record = records[(first, second)]
+                        record["matches"] += 1
+                        record["points"] += points
+                        shared.add((first, second))
+        for pair in shared:
+            records[pair]["days"] += 1
     return records
 
 
 def head_to_heads(matchdays: list[models.Matchday]) -> dict[tuple[int, int], Meeting]:
     table: dict[tuple[int, int], Meeting] = defaultdict(Meeting)
     for matchday in matchdays:
-        members = {team.id: [m.player_id for m in team.members] for team in matchday.teams}
-        for match in matchday.matches:
-            for home_player in members.get(match.home_team_id, []):
-                for away_player in members.get(match.away_team_id, []):
+        for match, sides in played_matches(matchday):
+            for home_player in sides[match.home_team_id]:
+                for away_player in sides[match.away_team_id]:
                     is_flipped = home_player > away_player
                     key = (away_player, home_player) if is_flipped else (home_player, away_player)
                     ours, theirs = scores(match, at_home=not is_flipped)

@@ -140,6 +140,8 @@ def delete_player(group_id: schemas.PathId, player_id: schemas.PathId, _: models
     player = _group_player(db, group_id, player_id)
     has_history = db.exec(
         select(models.TeamMember).where(models.TeamMember.player_id == player_id)
+    ).first() or db.exec(
+        select(models.LineupChange).where(models.LineupChange.player_id == player_id)
     ).first()
     if has_history:
         player.active = False
