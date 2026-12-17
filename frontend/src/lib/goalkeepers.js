@@ -194,22 +194,3 @@ export function setGoalkeeper(matches, index, team, keeper, setup) {
 	out[index] = withKeepers(match, keepers);
 	return propagateGoalkeepers(out, index + 1, setup);
 }
-
-/**
- * @template {KeeperMatch} M
- * @param {M[]} matches @param {number} index @param {KeeperSetup} setup
- * @returns {M[]}
- */
-export function swapGoalkeepers(matches, index, setup) {
-	const match = matches[index];
-	if (rotatingSides(match, setup).length < 2) return matches;
-	/** @type {Map<number, number>} */
-	const keepers = new Map();
-	const home = goalkeeperOf(match, match.home);
-	const away = goalkeeperOf(match, match.away);
-	if (away !== null) keepers.set(match.home, away);
-	if (home !== null) keepers.set(match.away, home);
-	const out = matches.slice();
-	out[index] = withKeepers(match, keepers);
-	return propagateGoalkeepers(out, index + 1, setup);
-}
