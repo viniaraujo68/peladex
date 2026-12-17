@@ -898,6 +898,7 @@ export default {
 	'goalkeepers.back': '← All goalkeepers',
 	'goalkeepers.sortConceded': 'Fewest goals conceded per match',
 	'goalkeepers.sortMatches': 'Most matches in goal',
+	'goalkeepers.sortMatchesPerMatchday': 'Matches in goal per matchday',
 	'goalkeepers.sortCleanSheets': 'Clean sheet rate',
 	'goalkeepers.detailCleanSheets': {
 		one: '{count} clean sheet in {matches}',

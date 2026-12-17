@@ -45,6 +45,17 @@
 				t('metric.detailRate', { wins: keeper.wins, draws: keeper.draws, losses: keeper.losses })
 		},
 		{
+			id: 'goalkeepers_matches_per_matchday',
+			label: 'goalkeepers.sortMatchesPerMatchday',
+			value: (keeper) => keeper.matches / keeper.matchdays,
+			format: formatAverage,
+			detail: (keeper) =>
+				t('metric.detailMatches', {
+					count: keeper.matches,
+					days: t('common.days', { count: keeper.matchdays })
+				})
+		},
+		{
 			id: 'goalkeepers_matches',
 			label: 'goalkeepers.sortMatches',
 			value: (keeper) => keeper.matches,
@@ -53,11 +64,18 @@
 		}
 	];
 
+	/** @type {Record<string, string>} */
+	const MATCHES_VARIANT_LABELS = {
+		goalkeepers_matches_per_matchday: 'metric.variant.matches_per_matchday',
+		goalkeepers_matches: 'metric.variant.matches'
+	};
+	const MATCHES_VARIANTS = Object.keys(MATCHES_VARIANT_LABELS);
+
 	export const GOALKEEPER_IDS = BOARDS.map((board) => board.id);
 </script>
 
 <script>
-	import { Select } from '@viniaraujo68/plinth/components';
+	import { SegmentedControl, Select } from '@viniaraujo68/plinth/components';
 	import { competitionRanks } from '@viniaraujo68/plinth/table';
 	import { fold } from '$lib/fold.js';
 	import { localeTag } from '$lib/i18n.svelte.js';
@@ -80,6 +98,7 @@
 	const PREVIEW_COUNT = 5;
 
 	let query = $state('');
+	let matchesVariant = $state(MATCHES_VARIANTS[0]);
 	let focusView = $state(/** @type {HTMLElement|undefined} */ (undefined));
 
 	const keepers = $derived(
@@ -101,8 +120,19 @@
 		return sorted.map((entry, index) => ({ ...entry, rank: ranks[index] }));
 	}
 
+	const focused = $derived(BOARDS.find((board) => board.id === focus) ?? null);
+	const shownMatchesVariant = $derived(
+		focused && MATCHES_VARIANTS.includes(focused.id) ? focused.id : matchesVariant
+	);
+	const shownBoards = $derived(
+		BOARDS.filter((board) => !MATCHES_VARIANTS.includes(board.id) || board.id === shownMatchesVariant)
+	);
+	const variantChoices = $derived(
+		MATCHES_VARIANTS.map((id) => ({ id, label: t(MATCHES_VARIANT_LABELS[id]) }))
+	);
+
 	const boards = $derived(
-		BOARDS.map((board) => {
+		shownBoards.map((board) => {
 			const scoring = ranked(board).filter(
 				({ keeper }) => board.lowerWins || board.value(keeper) > 0
 			);
@@ -115,8 +145,12 @@
 		})
 	);
 
-	const focused = $derived(BOARDS.find((board) => board.id === focus) ?? null);
-	const boardOptions = $derived(BOARDS.map((board) => ({ value: board.id, label: t(board.label) })));
+	const boardOptions = $derived(
+		shownBoards.map((board) => ({
+			value: board.id,
+			label: t(MATCHES_VARIANTS.includes(board.id) ? 'goalkeepers.matches' : board.label)
+		}))
+	);
 
 	const full = $derived.by(() => {
 		if (!focused) return [];
@@ -127,6 +161,7 @@
 	/** @param {string|null} id */
 	async function openFocus(id) {
 		query = '';
+		if (id && MATCHES_VARIANTS.includes(id)) matchesVariant = id;
 		const opening = id !== null && !focused;
 		await onFocus(id);
 		if (opening && focusView) revealListRows(focusView);
@@ -139,6 +174,7 @@
 		bind:query
 		onBack={() => openFocus(null)}
 		title={t(focused.label)}
+		rows={full.length}
 		bind:element={focusView}
 	>
 		{#snippet controls()}
@@ -149,6 +185,14 @@
 				onchange={(id) => id && openFocus(id)}
 				class="w-full sm:max-w-xs"
 			/>
+			{#if MATCHES_VARIANTS.includes(focused.id)}
+				<SegmentedControl
+					options={variantChoices}
+					value={focused.id}
+					label={t('goalkeepers.matches')}
+					onchange={(id) => openFocus(id)}
+				/>
+			{/if}
 		{/snippet}
 		{#if full.length === 0}
 			<p class="nobody">{query ? t('players.noResults', { query }) : t('leaders.empty')}</p>
@@ -174,6 +218,18 @@
 				empty={shown.length === 0 ? t('leaders.empty') : null}
 				onMore={() => openFocus(board.id)}
 			>
+				{#snippet controls()}
+					{#if MATCHES_VARIANTS.includes(board.id)}
+						<SegmentedControl
+							size="sm"
+							class="touch"
+							options={variantChoices}
+							value={matchesVariant}
+							label={t('goalkeepers.matches')}
+							onchange={(id) => (matchesVariant = id)}
+						/>
+					{/if}
+				{/snippet}
 				<ol class="list">
 					{#each shown as entry (entry.row.player_id)}
 						<li class="krow compact">

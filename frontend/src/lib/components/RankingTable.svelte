@@ -96,7 +96,10 @@
 	const unit = $derived(visibleUnit(requestedUnit, dayView.single));
 	const unitChoices = $derived(unitOptions(dayView.single ? SINGLE_MATCH_UNITS : undefined));
 
-	const matchesMetric = $derived(metricById(unit === 'day' ? 'matches_per_matchday' : 'matches'));
+	const matchesMetric = $derived({
+		...metricById(unit === 'day' ? 'matches_per_matchday' : 'matches'),
+		outfield: false
+	});
 
 	/** @type {Map<string, import('$lib/metrics.js').Metric>} */
 	const TABLE_METRICS = new Map(

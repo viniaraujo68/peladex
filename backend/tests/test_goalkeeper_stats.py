@@ -289,3 +289,52 @@ def test_the_mcp_lists_who_concedes_the_least(api, season, mcp_public):
 
     single = mcp_public.ok("goalkeepers", group=slug, matchday_type="single")
     assert [row["name"] for row in single["goalkeepers"]] == ["gil"]
+
+
+def test_outfield_matches_leave_out_the_matches_in_goal(api, season):
+    api.record_day(
+        season,
+        {
+            "date": "2026-10-28",
+            "teams": [
+                {"name": "branco", "players": ["tico", "bento"]},
+                {"name": "azul", "players": ["duda", "lelo"]},
+                {"name": "verde", "players": ["biel", "beto"]},
+            ],
+            "matches": [
+                {
+                    "home": "branco",
+                    "away": "azul",
+                    "home_score": 0,
+                    "away_score": 0,
+                    "lineup_changes": [
+                        {"team": "branco", "player": "biel", "kind": "goalkeeper"},
+                    ],
+                },
+                {
+                    "home": "branco",
+                    "away": "verde",
+                    "home_score": 1,
+                    "away_score": 0,
+                    "goals": [{"player": "tico"}],
+                },
+                {"home": "verde", "away": "azul", "home_score": 0, "away_score": 0},
+            ],
+        },
+    )
+    rows = ranking(api, season)
+    outfield = {
+        name: (
+            row["outfield_matchdays"],
+            row["outfield_matches"],
+            row["outfield_matches_per_matchday"],
+        )
+        for name, row in rows.items()
+    }
+
+    assert (rows["gil"]["matchdays"], rows["gil"]["matches"]) == (2, 6)
+    assert outfield["gil"] == (0, 0, 0.0)
+    assert (rows["biel"]["matchdays"], rows["biel"]["matches"]) == (3, 6)
+    assert outfield["biel"] == (2, 4, 2.0)
+    assert (rows["tico"]["matchdays"], rows["tico"]["matches"]) == (3, 8)
+    assert outfield["tico"][:2] == (3, 8)
