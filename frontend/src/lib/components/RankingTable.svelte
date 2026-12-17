@@ -96,18 +96,16 @@
 	const unit = $derived(visibleUnit(requestedUnit, dayView.single));
 	const unitChoices = $derived(unitOptions(dayView.single ? SINGLE_MATCH_UNITS : undefined));
 
-	const matchesMetric = $derived({
-		...metricById(unit === 'day' ? 'matches_per_matchday' : 'matches'),
-		outfield: false
-	});
+	/** @param {MetricId} id @returns {import('$lib/metrics.js').Metric} */
+	const asColumn = (id) => ({ ...metricById(id), fixedUnit: undefined, outfield: false });
+
+	const matchesMetric = $derived(asColumn(unit === 'day' ? 'matches_per_matchday' : 'matches'));
 
 	/** @type {Map<string, import('$lib/metrics.js').Metric>} */
-	const TABLE_METRICS = new Map(
-		METRIC_COLUMNS.map((id) => [id, { ...metricById(id), fixedUnit: undefined }])
-	);
+	const TABLE_METRICS = new Map(METRIC_COLUMNS.map((id) => [id, asColumn(id)]));
 
 	/** @param {MetricId} id @returns {import('$lib/metrics.js').Metric} */
-	const tableMetric = (id) => TABLE_METRICS.get(id) ?? { ...metricById(id), fixedUnit: undefined };
+	const tableMetric = (id) => TABLE_METRICS.get(id) ?? asColumn(id);
 
 	/** @param {string} key */
 	function asMetric(key) {

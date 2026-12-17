@@ -131,7 +131,9 @@ export function isAverage(metric, unit) {
 export function metricValue(row, metric, unit) {
 	unit = metric.fixedUnit ?? unit;
 	if (metric.perUnit) return unitValue(row, /** @type {UnitField} */ (metric.id), unit);
-	if (metric.outfield) return row[metric.id === 'matches' ? 'outfield_matches' : 'outfield_matches_per_matchday'];
+	if (metric.outfield) {
+		return row[metric.id === 'matches' ? 'outfield_matches' : 'outfield_matches_per_matchday'];
+	}
 	return /** @type {number|null} */ (row[metric.id]);
 }
 
