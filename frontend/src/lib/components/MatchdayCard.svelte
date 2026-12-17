@@ -91,6 +91,7 @@
 			name: member.name,
 			line: member.line,
 			position: member.position,
+			keeper: member.goalkeeper,
 			photoUrl: photoUrl?.(member.player_id, member.photo_version) ?? null,
 			href: playerHref?.(member.player_id),
 			goals: tracking.trackScorers ? goalCounts.get(member.player_id) : 0,
@@ -122,8 +123,23 @@
 	 */
 	function changesOf(match, teamId) {
 		return (match.lineup_changes ?? [])
-			.filter((c) => c.team_id === teamId)
-			.map((c) => ({ key: c.player_id, player: c.player_name, kind: c.kind }));
+			.filter((c) => c.team_id === teamId && c.kind !== 'goalkeeper')
+			.map((c) => ({
+				key: c.player_id,
+				player: c.player_name,
+				kind: /** @type {'in'|'out'} */ (c.kind)
+			}));
+	}
+
+	/**
+	 * @param {import('$lib/types.js').Match} match
+	 * @param {number} teamId
+	 */
+	function keeperOf(match, teamId) {
+		return (
+			(match.lineup_changes ?? []).find((c) => c.team_id === teamId && c.kind === 'goalkeeper')
+				?.player_name ?? null
+		);
 	}
 
 	/**
@@ -316,6 +332,8 @@
 						awayGoals={goalsOf(match, match.away_team_id)}
 						homeChanges={changesOf(match, match.home_team_id)}
 						awayChanges={changesOf(match, match.away_team_id)}
+						homeKeeper={keeperOf(match, match.home_team_id)}
+						awayKeeper={keeperOf(match, match.away_team_id)}
 						showGoals={tracking.trackScorers}
 						showAssist={tracking.trackAssists}
 					/>

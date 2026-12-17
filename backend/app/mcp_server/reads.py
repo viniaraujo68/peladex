@@ -394,6 +394,11 @@ def _lineup_change_note(
     return {"player": change.player_name, "team": team, "kind": change.kind}
 
 
+def _goalkeeper_note(row: schemas.TeamStandingOut) -> dict[str, str]:
+    keeper = next((member.name for member in row.members if member.goalkeeper), None)
+    return {"goalkeeper": keeper} if keeper else {}
+
+
 def _day_out(day: schemas.MatchdayOut, group: models.Group) -> dict[str, Any]:
     champion = next((row.name for row in day.standings if row.team_id == day.champion_team_id),
                     None)
@@ -407,6 +412,7 @@ def _day_out(day: schemas.MatchdayOut, group: models.Group) -> dict[str, Any]:
             {
                 "name": row.name,
                 "players": [member.name for member in row.members],
+                **_goalkeeper_note(row),
                 "points": row.points,
                 "wins": row.wins,
                 "draws": row.draws,

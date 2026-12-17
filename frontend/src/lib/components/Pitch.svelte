@@ -11,6 +11,7 @@
 	 * @property {string} name
 	 * @property {'goalkeeper'|'defense'|'midfield'|'attack'|'bench'} line
 	 * @property {string|null} position
+	 * @property {boolean} [keeper]
 	 * @property {string|null} [photoUrl]
 	 * @property {string} [href]
 	 * @property {number} [goals]
@@ -43,7 +44,13 @@
 {#snippet person(/** @type {PitchPlayer} */ player)}
 	<svelte:element this={player.href ? 'a' : 'span'} href={player.href} class="player">
 		<span class="ring"><Avatar name={player.name} src={player.photoUrl} size="var(--avatar)" /></span>
-		<span class="name">{player.name}</span>
+		<span class="name">
+			{#if player.keeper}<Icon
+					name="glove"
+					class="mr-0.5 inline size-[1.1em] align-[-0.2em]"
+					label={t('day.goalkeeper')}
+				/>{/if}{player.name}
+		</span>
 		{#if player.goals || player.assists}
 			<span class="tally">
 				{#if player.goals}

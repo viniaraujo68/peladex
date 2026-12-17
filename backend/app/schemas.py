@@ -177,7 +177,7 @@ class GoalIn(BaseModel):
     assist_player_id: Id | None = None
 
 
-LineupChangeKind = Literal["in", "out"]
+LineupChangeKind = Literal["in", "out", "goalkeeper"]
 
 
 class LineupChangeIn(BaseModel):
@@ -199,6 +199,7 @@ class TeamIn(BaseModel):
     name: TeamName
     color: str = Field(default="", pattern=TEAM_COLOR_PATTERN)
     player_ids: list[Id] = Field(default=[], max_length=MAX_TEAM_PLAYERS)
+    goalkeeper_id: Id | None = None
 
 
 class MatchdayCreate(BaseModel):
@@ -246,6 +247,7 @@ class TeamMemberOut(BaseModel):
     line: PitchLine
     position: str | None = None
     photo_version: str | None = None
+    goalkeeper: bool = False
 
 
 class TeamStandingOut(BaseModel):

@@ -53,9 +53,10 @@ This connection is signed in to a Peladex account. It reads any group the public
 reads, plus the account's own groups by name, and it records new matchdays on the groups the \
 account owns. It never deletes anything and never replaces a day that already exists: fixing a \
 recorded day is done in the app. To record a day, turn the user's notes into the matchday \
-structure of preview_matchday: teams with their players, matches with score, goals and lineup \
-changes. Always show the user the preview_matchday result and wait for a clear yes before \
-calling commit_matchday. commit_matchday only takes the preview_token of a preview of the same \
+structure of preview_matchday: teams with their players and fixed goalkeeper, matches with \
+score, goals and lineup changes, including the goalkeepers who rotate between the teams. \
+Always show the user the preview_matchday result and wait for a clear yes before calling \
+commit_matchday. commit_matchday only takes the preview_token of a preview of the same \
 matchday and group, issued in the last 15 minutes: any change to the matchday needs a new \
 preview, shown to the user again.
 """
@@ -207,7 +208,14 @@ def _shown_matchday(out: named_matchday.Preview) -> dict[str, Any]:
         "mvp": day.mvp,
         **({"notes": day.notes} if day.notes else {}),
         **({"already_exists": True} if out.already_exists else {}),
-        "teams": [{"name": team.name, "players": team.players} for team in day.teams],
+        "teams": [
+            {
+                "name": team.name,
+                "players": team.players,
+                **({"goalkeeper": team.goalkeeper} if team.goalkeeper else {}),
+            }
+            for team in day.teams
+        ],
         "matches": [
             {
                 "home": match.home,

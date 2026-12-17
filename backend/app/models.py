@@ -178,6 +178,7 @@ class TeamMember(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     team_id: int = Field(foreign_key="team.id", index=True)
     player_id: int = Field(foreign_key="player.id", index=True)
+    goalkeeper: bool = False
 
     team: Team | None = Relationship(back_populates="members")
 
@@ -204,6 +205,7 @@ class Match(SQLModel, table=True):
 
 LINEUP_IN = "in"
 LINEUP_OUT = "out"
+LINEUP_GOALKEEPER = "goalkeeper"
 
 
 class LineupChange(SQLModel, table=True):

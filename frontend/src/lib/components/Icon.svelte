@@ -2,7 +2,7 @@
 	/**
 	 * @typedef {'ball'|'venue'|'players'|'calendar'|'trophy'|'globe'|'lock'|'search'
 	 *   |'warning'|'edit'|'restore'|'close'|'chevron'|'star'|'upload'|'plus'|'check'
-	 *   |'boot'|'copy'|'info'|'trash'|'more'} IconName
+	 *   |'boot'|'copy'|'info'|'trash'|'more'|'glove'} IconName
 	 */
 
 	/** @type {{ name: IconName, class?: string, label?: string }} */
@@ -88,6 +88,12 @@
 	{:else if name === 'info'}
 		<circle cx="12" cy="12" r="9" />
 		<path d="M12 11v5.5M12 7.6h.01" />
+	{:else if name === 'glove'}
+		<path
+			d="M7 18.5v-5.9L4.9 10.2a1.35 1.35 0 0 1 2-1.8L8.6 10V4.6a1.3 1.3 0 0 1 2.6 0v-.8a1.3 1.3 0 0 1 2.6 0v.8a1.3 1.3 0 0 1 2.6 0v1.8a1.3 1.3 0 0 1 2.6 0V13c0 2.4-.9 4.2-2 5.5Z"
+		/>
+		<path d="M11.2 4.6V10M13.8 4.6V10M16.4 6.4V10" />
+		<rect x="6.4" y="18.5" width="11.2" height="3" rx="1" />
 	{:else if name === 'boot'}
 		<path
 			d="M5 5.4h3.1c.8 0 1.5.6 1.66 1.4l.73 3.6c.13.66.63 1.18 1.29 1.33l5.2 1.18c2.23.5 3.82 2.48 3.82 4.77v.44H5c-.66 0-1.2-.54-1.2-1.2V6.6c0-.66.54-1.2 1.2-1.2Z"

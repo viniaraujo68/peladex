@@ -1,12 +1,16 @@
 import { localeTag } from './i18n.svelte.js';
 
+/** @type {import('./matchDraft.js').LineupChangeKind[]} */
+const LINEUP_KINDS = ['in', 'out', 'goalkeeper'];
+
 /**
  * @typedef {object} DraftState
  * @property {string} date
  * @property {string} venueId
  * @property {string} mvpId
  * @property {string} notes
- * @property {{ name: string, color: string, playerIds: number[] }[]} teams
+ * @property {{ name: string, color: string, playerIds: number[], goalkeeperId: number|null }[]} teams
+ * @property {number[]} keeperIds
  * @property {import('./matchDraft.js').MatchDraft[]} matches
  * @property {any} picker
  */
@@ -40,8 +44,10 @@ function normalized(state, fallbackDate) {
 		teams: (state.teams ?? []).map((/** @type {any} */ team) => ({
 			name: team.name ?? '',
 			color: team.color ?? '',
-			playerIds: [...(team.playerIds ?? [])]
+			playerIds: [...(team.playerIds ?? [])],
+			goalkeeperId: team.goalkeeperId ?? null
 		})),
+		keeperIds: [...(state.keeperIds ?? [])],
 		matches: (state.matches ?? []).map((/** @type {any} */ match) => ({
 			home: match.home ?? 0,
 			away: match.away ?? 1,
@@ -55,7 +61,7 @@ function normalized(state, fallbackDate) {
 			lineupChanges: (match.lineupChanges ?? []).map((/** @type {any} */ change) => ({
 				playerId: change.playerId,
 				team: change.team ?? 0,
-				kind: change.kind === 'out' ? 'out' : 'in'
+				kind: LINEUP_KINDS.includes(change.kind) ? change.kind : 'in'
 			}))
 		})),
 		picker: state.picker
