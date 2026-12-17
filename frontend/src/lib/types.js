@@ -175,6 +175,21 @@
  */
 
 /**
+ * @typedef {object} Goalkeeping
+ * @property {number} matchdays
+ * @property {number} matches
+ * @property {number} wins
+ * @property {number} draws
+ * @property {number} losses
+ * @property {number} win_rate
+ * @property {number} goals_conceded
+ * @property {number} goals_conceded_per_match
+ * @property {number} clean_sheets
+ * @property {number} clean_sheet_rate
+ * @property {number} best_clean_sheet_streak
+ */
+
+/**
  * @typedef {object} PlayerRow
  * @property {number} player_id
  * @property {string} name
@@ -229,6 +244,7 @@
  * @property {number} absent_matchdays
  * @property {number|null} rank
  * @property {number|null} previous_rank
+ * @property {Goalkeeping|null} goalkeeping
  */
 
 /**

@@ -321,6 +321,20 @@ class FormEntry(BaseModel):
     champion: bool
 
 
+class GoalkeepingOut(BaseModel):
+    matchdays: int
+    matches: int
+    wins: int
+    draws: int
+    losses: int
+    win_rate: float
+    goals_conceded: int
+    goals_conceded_per_match: float
+    clean_sheets: int
+    clean_sheet_rate: float
+    best_clean_sheet_streak: int
+
+
 class PlayerRow(BaseModel):
     player_id: int
     name: str
@@ -375,6 +389,7 @@ class PlayerRow(BaseModel):
     absent_matchdays: int
     rank: int | None = None
     previous_rank: int | None = None
+    goalkeeping: GoalkeepingOut | None = None
 
 
 class StatsOut(BaseModel):

@@ -35,6 +35,12 @@ may not track them at all: group_summary tells.
 - Pair and rivalry numbers add up the matches of every matchday the two players shared. \
 Pairs with fewer than min_matchdays matchdays are left out on purpose, so never conclude \
 anything from one or two.
+- Goalkeeping numbers (a player's goalkeeping, the goalkeepers tool) count only the matches \
+the player was recorded in goal: as his team's fixed goalkeeper, or as the rotating goalkeeper \
+of that match. Days recorded without goalkeepers count for nobody. Its win_rate and \
+clean_sheet_rate go from 0 to 1 like win_rate. Say how many matches in goal back each number: \
+there is no minimum, and a few matches say little. In Portuguese: in goal = "no gol", goals \
+conceded = "gols sofridos", clean sheet = "jogo sem sofrer gol".
 - In the ranking, qualified=false marks players with too few matchdays to be ranked: mention \
 them apart. Counters that are zero (titles, mvp_count, own_goals) are left out of each row.
 - A period with date_from after date_to, or outside the group's matchdays, is an error that \
@@ -107,7 +113,8 @@ def register_reads(server: MCPServer, open_group: OpenGroup, group_doc: str) -> 
         "One player's record: totals, streaks, the latest matchdays, and how the player's teams did "
         "with and against each other player. In partners, win_rate is with that partner and "
         "win_rate_without is the player's other matches; in opponents, win_rate is against that "
-        "opponent. delta is the difference, and best/worst are ordered by it."))
+        "opponent. delta is the difference, and best/worst are ordered by it. goalkeeping, "
+        "present only when the player kept goal in the period, is his record in those matches."))
     def player(
         group: GroupArg,
         name: Annotated[str, Field(description="The player's name as in the roster, or a part of it.")],
@@ -121,6 +128,30 @@ def register_reads(server: MCPServer, open_group: OpenGroup, group_doc: str) -> 
             found = open_group(db, group)
             period = reads.resolve_period(db, found, matchday_type, date_from, date_to, last_months)
             return dumps(reads.player(db, found, name, period, min_matchdays))
+
+    @server.tool(
+        structured_output=False,
+        annotations=READ_ONLY,
+        description=(
+            "Players who kept goal in the period, the fewest goals conceded per match in goal "
+            "first, ties broken by more matches in goal. Each row is the record of the matches "
+            "the player was in goal only: matches, goals conceded, clean sheets (matches without "
+            "conceding), the longest run of them, and the results. goalkeepers_total counts "
+            "every goalkeeper of the period, including the ones listed."
+        ),
+    )
+    def goalkeepers(
+        group: GroupArg,
+        matchday_type: MatchdayTypeArg = None,
+        date_from: DateFromArg = None,
+        date_to: DateToArg = None,
+        last_months: LastMonthsArg = None,
+        limit: _limit(50, "goalkeepers") = 10,
+    ) -> str:
+        with DBSession(engine) as db:
+            found = open_group(db, group)
+            period = reads.resolve_period(db, found, matchday_type, date_from, date_to, last_months)
+            return dumps(reads.goalkeepers(db, found, period, limit))
 
     @server.tool(
         structured_output=False,
