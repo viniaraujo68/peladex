@@ -546,6 +546,8 @@ export default {
 	'day.addGoalkeepers': 'Adicionar goleiros',
 	'day.goalkeepersDone': 'Pronto',
 	'day.goalkeeperSearch': 'Buscar quem jogou no gol',
+	'day.goalkeeperShowAll': 'Mostrar todos',
+	'day.goalkeeperOnlyKeepers': 'Só goleiros',
 	'day.goalkeeperRotating': 'Rodízio',
 	'day.goalkeeperFixedOf': 'Fixo do {team}',
 	'day.goalkeeperModeLabel': 'Como {name} jogou no gol',

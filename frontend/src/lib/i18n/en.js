@@ -552,6 +552,8 @@ export default {
 	'day.addGoalkeepers': 'Add goalkeepers',
 	'day.goalkeepersDone': 'Done',
 	'day.goalkeeperSearch': 'Search who kept goal',
+	'day.goalkeeperShowAll': 'Show all',
+	'day.goalkeeperOnlyKeepers': 'Only goalkeepers',
 	'day.goalkeeperRotating': 'Rotating',
 	'day.goalkeeperFixedOf': 'Fixed for {team}',
 	'day.goalkeeperModeLabel': 'How {name} kept goal',
