@@ -3,6 +3,8 @@
 /** @type {Line[]} */
 export const LINES = ['goalkeeper', 'defense', 'midfield', 'attack'];
 
+export const GOALKEEPER_POSITION = 'goalkeeper';
+
 /** @type {Line[]} */
 export const FIELD_ROWS = [...LINES].reverse();
 
