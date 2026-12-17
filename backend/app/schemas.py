@@ -27,6 +27,13 @@ TEAM_COLOR_PATTERN = r"^(#[0-9a-fA-F]{6})?$"
 BLANK_NAME = "blank_name"
 
 
+def without_nul(value: str) -> str:
+    return value.replace("\x00", "")
+
+
+Notes = Annotated[str, Field(max_length=MAX_NOTES_LENGTH), AfterValidator(without_nul)]
+
+
 def required_name(value: str) -> str:
     cleaned = clean_text(value)
     if not cleaned:
@@ -198,7 +205,7 @@ class MatchdayCreate(BaseModel):
     date: date
     venue_id: Id | None = None
     mvp_player_id: Id | None = None
-    notes: str = Field(default="", max_length=MAX_NOTES_LENGTH)
+    notes: Notes = ""
     teams: list[TeamIn] = Field(default=[], max_length=MAX_MATCHDAY_TEAMS)
     matches: list[MatchIn] = []
 
