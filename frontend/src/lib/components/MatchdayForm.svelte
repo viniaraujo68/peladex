@@ -20,7 +20,9 @@
 		fixedKeeperPlays,
 		goalkeeperChangeValid,
 		goalkeeperOf,
+		keeperAvailable,
 		propagateGoalkeepers,
+		refreshGoalkeepers,
 		rotatingSides,
 		setGoalkeeper,
 		swapGoalkeepers
@@ -253,7 +255,7 @@
 	);
 	const fixedKeepers = $derived(teams.map((team) => team.goalkeeperId));
 	const rotatingKeepers = $derived(keeperIds.filter((id) => !fixedKeepers.includes(id)));
-	const keeperSetup = $derived({ rotating: rotatingKeepers, fixed: fixedKeepers });
+	const keeperSetup = $derived({ rotating: rotatingKeepers, fixed: fixedKeepers, teamOf });
 
 	/** @type {import('@viniaraujo68/plinth/components').SelectOption[]} */
 	const keeperModeOptions = $derived([
@@ -264,10 +266,12 @@
 		}))
 	]);
 
-	/** @type {import('@viniaraujo68/plinth/components').SelectOption[]} */
-	const rotatingOptions = $derived(
-		rotatingKeepers.map((id) => ({ value: String(id), label: nameById.get(id) ?? '?' }))
-	);
+	/** @param {MatchDraft} match */
+	function keeperOptions(match) {
+		return rotatingKeepers
+			.filter((id) => keeperAvailable(match, id, keeperSetup))
+			.map((id) => ({ value: String(id), label: nameById.get(id) ?? '?' }));
+	}
 	const mvpPlaying = $derived(mvpId !== '' && playingIds.has(Number(mvpId)));
 	const sameDay = $derived(
 		existingDays.find((day) => day.date === date && day.id !== matchday?.id) ?? null
@@ -375,7 +379,8 @@
 					.filter((c) => c.team !== index)
 					.map((c) => ({ ...c, team: shift(c.team) }))
 			}));
-		repropagate(hadKeeper ? 0 : firstGone === -1 ? matches.length : firstGone);
+		if (firstGone !== -1) repropagate(firstGone);
+		if (hadKeeper) refreshKeepers();
 		if (activeTeam >= teams.length) activeTeam = Math.max(0, teams.length - 1);
 		openMatches = [];
 		editingGoal = null;
@@ -408,7 +413,7 @@
 		if (keeperIds.includes(playerId)) {
 			if (current === activeTeam) makeRotating(playerId);
 			else makeFixed(playerId, activeTeam);
-			repropagate(0);
+			refreshKeepers();
 			return;
 		}
 		teams = teams.map((team, index) => {
@@ -466,10 +471,15 @@
 		matches = propagateGoalkeepers(matches, from, keeperSetup);
 	}
 
+	function refreshKeepers() {
+		matches = refreshGoalkeepers(matches, keeperSetup);
+	}
+
 	/** @param {number} matchIndex @param {'home'|'away'} side @param {number} team */
 	function setMatchTeam(matchIndex, side, team) {
-		matches[matchIndex][side] = team;
-		repropagate(matchIndex);
+		const match = matches[matchIndex];
+		match[side] = team;
+		if (match.home !== match.away) repropagate(matchIndex);
 	}
 
 	/** @param {number} playerId @param {number} team */
@@ -513,7 +523,7 @@
 			teams[team].goalkeeperId = id;
 			return true;
 		});
-		repropagate(0);
+		refreshKeepers();
 	}
 
 	/** @param {number} playerId */
@@ -525,14 +535,14 @@
 		keeperIds = [...keeperIds, playerId];
 		const team = assigned.get(playerId);
 		if (team !== undefined) makeFixed(playerId, team);
-		repropagate(0);
+		refreshKeepers();
 	}
 
 	/** @param {number} playerId */
 	function removeKeeper(playerId) {
 		keeperIds = keeperIds.filter((id) => id !== playerId);
 		teams = teams.map((t) => (t.goalkeeperId === playerId ? { ...t, goalkeeperId: null } : t));
-		repropagate(0);
+		refreshKeepers();
 	}
 
 	/** @param {number} playerId */
@@ -546,7 +556,7 @@
 		if (mode === null || mode === keeperMode(playerId)) return;
 		if (mode === 'rotating') makeRotating(playerId);
 		else makeFixed(playerId, Number(mode));
-		repropagate(0);
+		refreshKeepers();
 	}
 
 	/** @param {number} matchIndex @param {number} team @param {string|null} keeper */
@@ -556,18 +566,13 @@
 			matchIndex,
 			team,
 			keeper === null ? null : Number(keeper),
-			keeperSetup
+			keeperSetup,
 		);
 	}
 
 	/** @param {number} matchIndex */
 	function swapMatchKeepers(matchIndex) {
 		matches = swapGoalkeepers(matches, matchIndex, keeperSetup);
-	}
-
-	/** @param {number} matchIndex @param {number[]} playerIds */
-	function afterLineupChange(matchIndex, playerIds) {
-		if (playerIds.some((id) => fixedKeepers.includes(id))) repropagate(matchIndex);
 	}
 
 	/** @param {number} team */
@@ -697,8 +702,8 @@
 		if (change.team !== match.home && change.team !== match.away) return false;
 		const team = assigned.get(change.playerId);
 		if (change.kind === 'out') return team === change.team;
-		if (team === match.home || team === match.away) return false;
-		return change.kind !== GOALKEEPER || goalkeeperChangeValid(match, change, keeperSetup);
+		if (change.kind === GOALKEEPER) return goalkeeperChangeValid(match, change, keeperSetup);
+		return team !== match.home && team !== match.away;
 	}
 
 	/** @param {MatchDraft} match @param {number} playerId */
@@ -774,13 +779,14 @@
 	function removeLineupChange(matchIndex, playerId) {
 		const match = matches[matchIndex];
 		match.lineupChanges = match.lineupChanges.filter((c) => c.playerId !== playerId);
+		refreshKeepers();
 	}
 
 	/** @param {number} matchIndex @param {number} team @param {number} playerId */
 	function toggleLeftOut(matchIndex, team, playerId) {
 		if (leftOut(matches[matchIndex], playerId)) removeLineupChange(matchIndex, playerId);
 		else putLineupChanges(matchIndex, [{ playerId, team, kind: 'out' }]);
-		afterLineupChange(matchIndex, [playerId]);
+		refreshKeepers();
 	}
 
 	/** @param {number} matchIndex @param {'home'|'away'} side */
@@ -794,7 +800,7 @@
 		const replaced = replacedPick[side];
 		if (replaced !== null) changes.push({ playerId: Number(replaced), team, kind: 'out' });
 		putLineupChanges(matchIndex, changes);
-		afterLineupChange(matchIndex, changes.map((c) => c.playerId));
+		refreshKeepers();
 		completerPick[side] = null;
 		replacedPick[side] = null;
 	}
@@ -868,6 +874,16 @@
 		}
 		if (matches.some((m) => m.goals.length > m.homeScore + m.awayScore)) {
 			found.push(t('day.tooManyGoals'));
+		}
+		for (const [index, match] of matches.entries()) {
+			const ids = match.lineupChanges.map((c) => c.playerId);
+			const twice = ids.find((id, at) => ids.indexOf(id) !== at);
+			if (twice !== undefined) {
+				found.push(
+					t('day.duplicateChangeProblem', { n: index + 1, name: nameById.get(twice) ?? '?' })
+				);
+				break;
+			}
 		}
 		for (const [index, match] of matches.entries()) {
 			const stale = match.lineupChanges.find((c) => !lineupChangeValid(match, c));
@@ -1144,7 +1160,7 @@
 			<span class="gkfixed">{t('day.goalkeeperFixedNote', { name: fixedKeeperName(team) })}</span>
 		{:else}
 			<Select
-				options={rotatingOptions}
+				options={keeperOptions(match)}
 				value={keeper === null ? null : String(keeper)}
 				placeholder={t('day.noGoalkeeper')}
 				clearable={keeper !== null}
@@ -1583,14 +1599,14 @@
 						<div class="lchips">
 							{#each [match.home, match.away] as team, sideIndex (sideIndex)}
 								<div class="lchipcol" class:away={sideIndex === 1}>
-									{#each chipChanges(match, index).filter((c) => c.team === team) as change (change.playerId)}
+									{#each chipChanges(match, index).filter((c) => c.team === team) as change (`${change.kind}:${change.playerId}`)}
 										{@render changeChip(change)}
 									{/each}
 								</div>
 							{/each}
 							{#if chipChanges(match, index).some((c) => c.team !== match.home && c.team !== match.away)}
 								<div class="lchipcol wide">
-									{#each chipChanges(match, index).filter((c) => c.team !== match.home && c.team !== match.away) as change (change.playerId)}
+									{#each chipChanges(match, index).filter((c) => c.team !== match.home && c.team !== match.away) as change (`${change.kind}:${change.playerId}`)}
 										{@render changeChip(change)}
 									{/each}
 								</div>
@@ -1649,7 +1665,7 @@
 									<span class="blabel" id="completer-{index}-{side}">{t('day.completers')}</span>
 									{#if completers.length}
 										<div class="scorers">
-											{#each completers as change (change.playerId)}
+											{#each completers as change (`${change.kind}:${change.playerId}`)}
 												<span class="lchip">
 													{lineupChangeLabel(change)}
 													<button
@@ -1719,7 +1735,7 @@
 								</div>
 							{/if}
 
-							{#each match.lineupChanges.filter((c) => !lineupChangeValid(match, c)) as change (change.playerId)}
+							{#each match.lineupChanges.filter((c) => !lineupChangeValid(match, c)) as change (`${change.kind}:${change.playerId}`)}
 								<p class="flex w-full items-start gap-2 text-xs text-[var(--ink-warning)]">
 									<Icon name="warning" class="size-4 shrink-0" />
 									<span>

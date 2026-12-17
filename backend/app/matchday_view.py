@@ -16,6 +16,8 @@ from .player_stats import (
 )
 from .standings import champion_team_id, count_goals, ranked_tallies, tally, win_rate
 
+GOALKEEPER_POSITION = "goalkeeper"
+
 
 def venue_names(db: DBSession, group_id: int) -> dict[int, str]:
     rows = db.exec(select(models.Venue).where(models.Venue.group_id == group_id)).all()
@@ -55,8 +57,11 @@ def rates_before_each_day(matchdays: list[models.Matchday],
     return rates
 
 
-def _with_fixed_goalkeeper(team: models.Team, roster: Roster) -> dict[int, list[str]]:
-    keeper = next((member.player_id for member in team.members if member.goalkeeper), None)
+def _with_fixed_goalkeeper(
+    team: models.Team,
+    keeper: int | None,
+    roster: Roster,
+) -> dict[int, list[str]]:
     if keeper is None:
         return roster.preferences
     preferences = {
@@ -66,18 +71,18 @@ def _with_fixed_goalkeeper(team: models.Team, roster: Roster) -> dict[int, list[
         ]
         for member in team.members
     }
-    preferences[keeper] = [lineup.GOALKEEPER]
+    preferences[keeper] = [GOALKEEPER_POSITION]
     return preferences
 
 
 def team_members(team: models.Team, group: models.Group,
                  roster: Roster) -> list[schemas.TeamMemberOut]:
     member_ids = [member.player_id for member in team.members]
-    keepers = {member.player_id for member in team.members if member.goalkeeper}
+    keeper = next((member.player_id for member in team.members if member.goalkeeper), None)
     placements = lineup.place_team(
         team.matchday_id,
         member_ids,
-        _with_fixed_goalkeeper(team, roster),
+        _with_fixed_goalkeeper(team, keeper, roster),
         roster.lines,
         group,
         roster.rates_before.get(team.matchday_id, {}),
@@ -89,7 +94,7 @@ def team_members(team: models.Team, group: models.Group,
             line=placements[player_id].line,
             position=placements[player_id].position,
             photo_version=roster.photos.get(player_id),
-            goalkeeper=player_id in keepers,
+            goalkeeper=player_id == keeper,
         )
         for player_id in sorted(member_ids, key=lambda pid: roster.names.get(pid, ""))
     ]
