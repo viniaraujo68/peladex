@@ -502,8 +502,14 @@ def _snapshot(matchdays: list[models.Matchday], group: models.Group,
     return _Snapshot(days, agg, history, _win_rate_ranks(agg, len(days), group))
 
 
-def _ranking(current: _Snapshot, previous_ranks: dict[int, int], group: models.Group,
-             names: dict[int, str]) -> list[schemas.PlayerRow]:
+def _ranking(
+    current: _Snapshot,
+    previous_ranks: dict[int, int],
+    group: models.Group,
+    names: dict[int, str],
+    *,
+    with_goalkeeping: bool,
+) -> list[schemas.PlayerRow]:
     total = len(current.matchdays)
     ranking = [
         player_row(
@@ -514,7 +520,11 @@ def _ranking(current: _Snapshot, previous_ranks: dict[int, int], group: models.G
             current.history.get(pid, []),
             total,
             (current.ranks.get(pid), previous_ranks.get(pid)),
-            goalkeeping=goalkeeping_record(current.history.get(pid, []), group),
+            goalkeeping=(
+                goalkeeping_record(current.history.get(pid, []), group)
+                if with_goalkeeping
+                else None
+            ),
         )
         for pid, bucket in current.agg.items()
     ]
@@ -538,8 +548,10 @@ def compute_stats(db: DBSession, group: models.Group, period: schemas.Period, *,
 
     return schemas.StatsOut(
         matchday_types=days,
-        ranking=_ranking(current, previous.ranks, group, names),
-        previous_ranking=_ranking(previous, {}, group, names) if total > 1 else [],
+        ranking=_ranking(current, previous.ranks, group, names, with_goalkeeping=True),
+        previous_ranking=(
+            _ranking(previous, {}, group, names, with_goalkeeping=False) if total > 1 else []
+        ),
         total_matchdays=total,
         min_qualifying_matchdays=min_qualifying_matchdays(total),
         total_matches=len(matches),
