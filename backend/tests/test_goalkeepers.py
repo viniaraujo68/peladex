@@ -238,11 +238,36 @@ def test_a_rotating_goalkeeper_replaces_a_fixed_one_marked_out(api, group, squad
     assert by_name(api, group)["gil"]["matches"] == 1
 
 
-def test_a_fixed_goalkeeper_of_the_resting_team_may_keep_goal_for_another(api, group, squad):
+def test_a_fixed_goalkeeper_of_the_resting_team_may_not_keep_goal_for_another(api, group, squad):
     body = day_body(squad, [keeper(squad, "biel", 0)], {2: squad["biel"]})
     r = api.post(f"/api/groups/{group}/matchdays", json=body)
-    assert r.status_code == 201, r.text
-    assert by_name(api, group)["biel"]["matches"] == 1
+    assert r.status_code == 422, r.text
+    assert r.json()["detail"]["code"] == "fixed_goalkeeper_elsewhere"
+
+
+def test_the_mcp_refuses_a_fixed_goalkeeper_keeping_goal_for_another_team(api, mcp_account):
+    api.group()
+    group = api.last_group
+    matchday = {
+        "date": "2026-09-18",
+        "teams": [
+            {"name": "branco", "players": ["tico", "zeca"], "goalkeeper": "zeca"},
+            {"name": "azul", "players": ["duda"]},
+            {"name": "verde", "players": ["biel"]},
+        ],
+        "matches": [
+            {
+                "home": "azul",
+                "away": "verde",
+                "home_score": 0,
+                "away_score": 0,
+                "lineup_changes": [{"team": "azul", "player": "zeca", "kind": "goalkeeper"}],
+            },
+        ],
+    }
+    preview = mcp_account.ok("preview_matchday", group=group["slug"], matchday=matchday)
+    assert preview["ok"] is False
+    assert [issue["code"] for issue in preview["issues"]] == ["fixed_goalkeeper_elsewhere"]
 
 
 def test_editing_a_matchday_replaces_its_goalkeepers(api, group, squad):

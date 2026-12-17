@@ -491,6 +491,11 @@ export default {
 	'apiError.duplicate_lineup_change': 'A player has two lineup changes in the same match.',
 	'apiError.left_out_not_in_team': 'Someone who sat a match out has to be in that team\'s lineup.',
 	'apiError.completer_in_match': 'Someone who filled in for a team already plays that match for another team.',
+	'apiError.goalkeeper_not_in_team': 'A team\'s fixed goalkeeper has to be in its lineup.',
+	'apiError.goalkeeper_in_match': 'A rotating goalkeeper is in the lineup of one of the teams of that match.',
+	'apiError.two_goalkeepers': 'A team has two goalkeepers in the same match.',
+	'apiError.fixed_goalkeeper_plays': 'The team\'s fixed goalkeeper plays that match: mark him as sitting it out to put another goalkeeper in.',
+	'apiError.fixed_goalkeeper_elsewhere': 'A team\'s fixed goalkeeper cannot keep goal for another team.',
 	'apiError.scorer_left_out': 'A goal belongs to someone who sat that match out.',
 	'apiError.matchday_empty': 'A matchday needs two teams and at least one match.',
 	'apiError.too_many_matches': 'A matchday takes at most 60 matches.',
@@ -562,6 +567,7 @@ export default {
 	'day.keptGoal': '{name} kept goal in this match',
 	'day.goalkeeperStale': '{name} can no longer be this match’s goalkeeper.',
 	'day.goalkeeperStaleProblem': 'Match {n}: {name} can no longer be this match’s goalkeeper.',
+	'day.duplicateChangeProblem': 'Match {n}: {name} shows up twice in who played this match.',
 	'day.totalAssists': {
 		one: '{count} assist',
 		other: '{count} assists'

@@ -4,6 +4,7 @@
  * @typedef {object} KeeperSetup
  * @property {number[]} rotating
  * @property {(number|null)[]} fixed
+ * @property {(playerId: number) => number|undefined} [teamOf]
  */
 
 export const GOALKEEPER = 'goalkeeper';
@@ -29,11 +30,27 @@ export function rotatingSides(match, setup) {
 	return [match.home, match.away].filter((team) => !fixedKeeperPlays(match, team, setup));
 }
 
+/** @param {KeeperMatch} match @param {number} playerId @param {KeeperSetup} setup */
+function playsInLineup(match, playerId, setup) {
+	const team = setup.teamOf?.(playerId);
+	return team === match.home || team === match.away;
+}
+
+/** @param {KeeperMatch} match @param {number} playerId @param {KeeperSetup} setup */
+export function keeperAvailable(match, playerId, setup) {
+	return (
+		setup.rotating.includes(playerId) &&
+		!playsInLineup(match, playerId, setup) &&
+		!match.lineupChanges.some((c) => c.playerId === playerId && c.kind !== GOALKEEPER)
+	);
+}
+
 /** @param {KeeperMatch} match @param {LineupChangeDraft} change @param {KeeperSetup} setup */
 export function goalkeeperChangeValid(match, change, setup) {
 	return (
-		setup.rotating.includes(change.playerId) &&
 		rotatingSides(match, setup).includes(change.team) &&
+		!playsInLineup(match, change.playerId, setup) &&
+		!setup.fixed.includes(change.playerId) &&
 		match.lineupChanges.filter((c) => c.kind === GOALKEEPER && c.team === change.team).length === 1
 	);
 }
@@ -60,27 +77,30 @@ function withKeepers(match, keepers) {
 }
 
 /**
+ * Gives each side that takes a rotating goalkeeper the first proposal that still fits, then any
+ * free goalkeeper. A match between a team and itself is left as it is.
+ *
  * @template {KeeperMatch} M
- * @param {M} match @param {KeeperSetup} setup @param {Map<number, number|null>} proposals
+ * @param {M} match @param {KeeperSetup} setup @param {Map<number, number|null>[]} proposals
  * @returns {M}
  */
 function resolve(match, setup, proposals) {
+	if (match.home === match.away) return match;
 	const sides = rotatingSides(match, setup);
-	const busy = new Set(
-		match.lineupChanges.filter((c) => c.kind !== GOALKEEPER).map((c) => c.playerId)
-	);
-	const pool = setup.rotating.filter((id) => !busy.has(id));
 	/** @type {Map<number, number>} */
 	const keepers = new Map();
-	for (const team of sides) {
-		const proposed = proposals.get(team) ?? null;
-		if (proposed !== null && pool.includes(proposed) && ![...keepers.values()].includes(proposed)) {
-			keepers.set(team, proposed);
+	/** @param {number|null|undefined} id @returns {id is number} */
+	const fits = (id) =>
+		id != null && keeperAvailable(match, id, setup) && ![...keepers.values()].includes(id);
+	for (const choice of proposals) {
+		for (const team of sides) {
+			const proposed = choice.get(team);
+			if (!keepers.has(team) && fits(proposed)) keepers.set(team, proposed);
 		}
 	}
 	for (const team of sides) {
 		if (keepers.has(team)) continue;
-		const free = pool.find((id) => ![...keepers.values()].includes(id));
+		const free = setup.rotating.find(fits);
 		if (free !== undefined) keepers.set(team, free);
 	}
 	return withKeepers(match, keepers);
@@ -120,7 +140,25 @@ export function propagateGoalkeepers(matches, from, setup) {
 	const out = matches.slice();
 	for (let index = Math.max(0, from); index < out.length; index += 1) {
 		const proposals = index === 0 ? current(out[0]) : carried(out[index - 1], out[index]);
-		out[index] = resolve(out[index], setup, proposals);
+		out[index] = resolve(out[index], setup, [proposals]);
+	}
+	return out;
+}
+
+/**
+ * Keeps every goalkeeper that is still valid where he is and only fills the sides left empty or
+ * holding one who no longer fits, first with the goalkeeper the rotation carries from the match
+ * before, then with any free one.
+ *
+ * @template {KeeperMatch} M
+ * @param {M[]} matches @param {KeeperSetup} setup
+ * @returns {M[]}
+ */
+export function refreshGoalkeepers(matches, setup) {
+	const out = matches.slice();
+	for (let index = 0; index < out.length; index += 1) {
+		const continuity = index === 0 ? new Map() : carried(out[index - 1], out[index]);
+		out[index] = resolve(out[index], setup, [current(out[index]), continuity]);
 	}
 	return out;
 }
@@ -136,6 +174,8 @@ export function propagateGoalkeepers(matches, from, setup) {
  */
 export function setGoalkeeper(matches, index, team, keeper, setup) {
 	const match = matches[index];
+	if (!rotatingSides(match, setup).includes(team)) return matches;
+	if (keeper !== null && !keeperAvailable(match, keeper, setup)) return matches;
 	const other = team === match.home ? match.away : match.home;
 	const previous = goalkeeperOf(match, team);
 	const otherKeeper = goalkeeperOf(match, other);

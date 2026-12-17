@@ -133,14 +133,13 @@ No MCP, jogadores, times e local vão **por nome**:
 A pelada é **recusada** quando há erro estrutural (time jogando contra si mesmo, jogo ou
 mudança de um time que não está escalado, dois times com o mesmo nome, jogador em dois times,
 mais gols do que o placar, gol de quem não joga aquele jogo, completante que já joga aquele
-jogo, goleiro fixo fora da escalação do time, goleiro de rodízio que está na escalação de um dos
-times do jogo, dois goleiros no mesmo time num jogo, goleiro de rodízio num time cujo goleiro
-fixo joga aquele jogo, assistência de alguém de outro time, MVP fora da escalação, pelada sem
-nenhum jogo, data
-que já tem pelada no grupo) ou quando algo passa dos limites: data antes de 01/01/2000 ou mais
-de um ano à frente, nome de jogador ou local com mais de 80 caracteres, nome de time com mais
-de 40, mais de 40 jogadores num time, mais de 20 times, 60 jogos, 300 gols ou 800 nomes de
-jogador numa pelada, observações com mais de 2000 caracteres. O preview do MCP apenas **avisa** quando algo é
+jogo, goleiro fixo fora da escalação do time, goleiro fixo de um time pegando por outro, goleiro
+de rodízio que está na escalação de um dos times do jogo, dois goleiros no mesmo time num jogo,
+goleiro de rodízio num time cujo goleiro fixo joga aquele jogo, assistência de alguém de outro
+time, MVP fora da escalação, pelada sem nenhum jogo, data que já tem pelada no grupo) ou quando
+algo passa dos limites: data antes de 01/01/2000 ou mais de um ano à frente, nome de jogador ou
+local com mais de 80 caracteres, nome de time com mais de 40, mais de 40 jogadores num time, mais
+de 20 times, 60 jogos, 300 gols ou 800 nomes de jogador numa pelada, observações com mais de 2000 caracteres. O preview do MCP apenas **avisa** quando algo é
 suspeito mas plausível: gols anotados que não fecham com o placar, jogador novo com nome
 parecido com o de um que já existe, data que ainda vai chegar.
 

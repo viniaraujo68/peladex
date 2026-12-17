@@ -486,6 +486,11 @@ export default {
 	'apiError.duplicate_lineup_change': 'Um jogador tem duas mudanças de escalação no mesmo jogo.',
 	'apiError.left_out_not_in_team': 'Quem “não jogou” um jogo precisa estar na escalação daquele time.',
 	'apiError.completer_in_match': 'Quem completou um time já joga aquele jogo por outro time.',
+	'apiError.goalkeeper_not_in_team': 'O goleiro fixo de um time precisa estar na escalação dele.',
+	'apiError.goalkeeper_in_match': 'Um goleiro de rodízio está na escalação de um dos times daquele jogo.',
+	'apiError.two_goalkeepers': 'Um time tem dois goleiros no mesmo jogo.',
+	'apiError.fixed_goalkeeper_plays': 'O goleiro fixo do time joga aquele jogo: marque que ele não jogou para pôr outro goleiro.',
+	'apiError.fixed_goalkeeper_elsewhere': 'O goleiro fixo de um time não pode pegar por outro time.',
 	'apiError.scorer_left_out': 'Um gol é de alguém marcado como “não jogou” naquele jogo.',
 	'apiError.matchday_empty': 'A pelada precisa de dois times e pelo menos um jogo.',
 	'apiError.too_many_matches': 'Uma pelada aceita no máximo 60 jogos.',
@@ -556,6 +561,7 @@ export default {
 	'day.keptGoal': '{name} foi o goleiro neste jogo',
 	'day.goalkeeperStale': '{name} não pode mais ser o goleiro deste jogo.',
 	'day.goalkeeperStaleProblem': 'Jogo {n}: {name} não pode mais ser o goleiro deste jogo.',
+	'day.duplicateChangeProblem': 'Jogo {n}: {name} aparece duas vezes em quem jogou este jogo.',
 	'day.totalAssists': {
 		one: '{count} assistência',
 		other: '{count} assistências'

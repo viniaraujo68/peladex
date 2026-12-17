@@ -240,6 +240,16 @@ def _validate_goalkeepers(match: schemas.MatchIn, teams: list[schemas.TeamIn]) -
     left_out = {
         change.player_id for change in match.lineup_changes if change.kind == models.LINEUP_OUT
     }
+    fixed_ids = {team.goalkeeper_id for team in teams if team.goalkeeper_id is not None}
+    if any(
+        change.kind == models.LINEUP_GOALKEEPER and change.player_id in fixed_ids
+        for change in match.lineup_changes
+    ):
+        raise api_error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "fixed_goalkeeper_elsewhere",
+            "A team's fixed goalkeeper cannot keep goal for another team.",
+        )
     for team_index in (match.home_team_index, match.away_team_index):
         rotating = [
             change for change in match.lineup_changes
