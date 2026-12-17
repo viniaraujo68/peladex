@@ -15,7 +15,6 @@
 		{#if description}<p class="desc text-base-content/80" title={description}>{description}</p>{/if}
 	</div>
 	<div class="headbtns">
-		<a href={`/groups/${groupId}/matchdays/import`} class="btn">{t('group.importText')}</a>
 		<a href={`/groups/${groupId}/matchdays/new`} class="btn btn-primary">
 			{t('group.newMatchday')}
 		</a>

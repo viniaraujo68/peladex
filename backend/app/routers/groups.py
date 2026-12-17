@@ -6,7 +6,7 @@ from sqlalchemy import delete as sa_delete
 from sqlmodel import Session as DBSession
 from sqlmodel import func, select
 
-from .. import matchday_view, models, parser, players, schemas
+from .. import matchday_view, models, names, players, schemas
 from ..auth import get_current_user, require_owner
 from ..db import get_session
 from ..errors import api_error
@@ -16,7 +16,7 @@ router = APIRouter(prefix="/api/groups", tags=["groups"])
 
 
 def unique_slug(db: DBSession, name: str, group_id: int | None = None) -> str:
-    base = re.sub(r"[^a-z0-9]+", "-", parser.normalize(name)).strip("-") or "pelada"
+    base = re.sub(r"[^a-z0-9]+", "-", names.normalize(name)).strip("-") or "pelada"
     slug = base
     i = 2
     while True:

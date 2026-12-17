@@ -128,7 +128,23 @@ def test_the_public_profile_shows_the_age_and_never_the_birth_date(api):
 
 def test_the_public_group_page_never_carries_the_birth_date(api):
     group, slug = _public_group(api)
-    api.import_text(group, "2026-09-16\nA: ana, bia\nB: cris, dani\nA 1x0 B\nana\n")
+    day = {
+        "date": "2026-09-16",
+        "teams": [
+            {"name": "a", "players": ["ana", "bia"]},
+            {"name": "b", "players": ["cris", "dani"]},
+        ],
+        "matches": [
+            {
+                "home": "a",
+                "away": "b",
+                "home_score": 1,
+                "away_score": 0,
+                "goals": [{"player": "ana"}],
+            },
+        ],
+    }
+    api.record_day(group, day)
     player = next(p["id"] for p in api.get(f"/api/groups/{group}/players").json()
                   if p["name"] == "ana")
     _patch(api, group, player, birth_date="1990-01-01")

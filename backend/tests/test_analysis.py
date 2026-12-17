@@ -1,32 +1,110 @@
-SEASON = """2026-09-03
-BRANCO: ana, bia, caio
-AZUL: davi, edu, fabio
-BRANCO 1x0 AZUL: ana (bia)
-BRANCO 2x0 AZUL: ana (bia), bia
----
-2026-09-10
-BRANCO: ana, bia, davi
-AZUL: caio, edu, fabio
-BRANCO 1x0 AZUL: bia (ana)
-BRANCO 3x0 AZUL: ana, ana (bia), bia
----
-2026-09-17
-BRANCO: ana, bia, edu
-AZUL: caio, davi, fabio
-BRANCO 2x1 AZUL: ana (bia), bia, caio
-BRANCO 1x0 AZUL: ana (bia)
----
-2026-09-24
-BRANCO: ana, bia, fabio
-AZUL: caio, davi, edu
-AZUL 1x0 BRANCO: caio (davi)
-BRANCO 1x0 AZUL: ana
-"""
+SEASON = [
+    {
+        "date": "2026-09-03",
+        "teams": [
+            {"name": "branco", "players": ["ana", "bia", "caio"]},
+            {"name": "azul", "players": ["davi", "edu", "fabio"]},
+        ],
+        "matches": [
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 1,
+                "away_score": 0,
+                "goals": [{"player": "ana", "assist": "bia"}],
+            },
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 2,
+                "away_score": 0,
+                "goals": [{"player": "ana", "assist": "bia"}, {"player": "bia"}],
+            },
+        ],
+    },
+    {
+        "date": "2026-09-10",
+        "teams": [
+            {"name": "branco", "players": ["ana", "bia", "davi"]},
+            {"name": "azul", "players": ["caio", "edu", "fabio"]},
+        ],
+        "matches": [
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 1,
+                "away_score": 0,
+                "goals": [{"player": "bia", "assist": "ana"}],
+            },
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 3,
+                "away_score": 0,
+                "goals": [
+                    {"player": "ana"},
+                    {"player": "ana", "assist": "bia"},
+                    {"player": "bia"},
+                ],
+            },
+        ],
+    },
+    {
+        "date": "2026-09-17",
+        "teams": [
+            {"name": "branco", "players": ["ana", "bia", "edu"]},
+            {"name": "azul", "players": ["caio", "davi", "fabio"]},
+        ],
+        "matches": [
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 2,
+                "away_score": 1,
+                "goals": [
+                    {"player": "ana", "assist": "bia"},
+                    {"player": "bia"},
+                    {"player": "caio"},
+                ],
+            },
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 1,
+                "away_score": 0,
+                "goals": [{"player": "ana", "assist": "bia"}],
+            },
+        ],
+    },
+    {
+        "date": "2026-09-24",
+        "teams": [
+            {"name": "branco", "players": ["ana", "bia", "fabio"]},
+            {"name": "azul", "players": ["caio", "davi", "edu"]},
+        ],
+        "matches": [
+            {
+                "home": "azul",
+                "away": "branco",
+                "home_score": 1,
+                "away_score": 0,
+                "goals": [{"player": "caio", "assist": "davi"}],
+            },
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 1,
+                "away_score": 0,
+                "goals": [{"player": "ana"}],
+            },
+        ],
+    },
+]
 
 
 def seeded(api):
     group = api.group()
-    assert api.import_text(group, SEASON).status_code == 200
+    api.record_days(group, SEASON)
     return group
 
 
@@ -273,7 +351,7 @@ def test_the_combo_follows_the_period(api):
 def test_the_public_surface_exposes_the_new_views(api, client):
     group = api.group(visibility="public")
     slug = api.last_group["slug"]
-    api.import_text(group, SEASON)
+    api.record_days(group, SEASON)
     ids = players_of(api, group)
 
     assert client.get(f"/api/public/{slug}/pairs?min_matchdays=1").status_code == 200
@@ -292,7 +370,7 @@ def test_the_public_surface_exposes_the_new_views(api, client):
 def test_the_public_period_filters_the_stats_but_lists_every_matchday(api, client):
     group = api.group(visibility="public")
     slug = api.last_group["slug"]
-    api.import_text(group, SEASON)
+    api.record_days(group, SEASON)
 
     body = client.get(f"/api/public/{slug}?date_from=2026-09-10&date_to=2026-09-17").json()
     assert body["stats"]["total_matchdays"] == 2
@@ -302,7 +380,7 @@ def test_the_public_period_filters_the_stats_but_lists_every_matchday(api, clien
 def test_the_player_profile_follows_the_period_for_the_owner_and_the_public(api, client):
     group = api.group(visibility="public")
     slug = api.last_group["slug"]
-    api.import_text(group, SEASON)
+    api.record_days(group, SEASON)
     caio = players_of(api, group)["caio"]
     window = "date_from=2026-09-10&date_to=2026-09-17"
     stats = api.get(f"/api/groups/{group}/stats?{window}").json()
@@ -319,54 +397,168 @@ def test_the_player_profile_follows_the_period_for_the_owner_and_the_public(api,
         assert body["summary"]["rank"] == row["rank"]
 
 
-SPLIT_SEASON = """2026-09-03 @ Campo do Ze
-BRANCO: ana, bia
-AZUL: caio, davi
-BRANCO 2x0 AZUL: ana (bia), ana
----
-2026-09-10 @ Campo do Ze
-BRANCO: ana, caio
-AZUL: bia, davi
-BRANCO 0x1 AZUL: bia
----
-2026-09-17 @ Society
-VERDE: ana, davi
-AZUL: bia, caio
-VERDE 1x1 AZUL: ana, caio
-"""
+SPLIT_SEASON = [
+    {
+        "date": "2026-09-03",
+        "venue": "Campo do Ze",
+        "teams": [
+            {"name": "branco", "players": ["ana", "bia"]},
+            {"name": "azul", "players": ["caio", "davi"]},
+        ],
+        "matches": [
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 2,
+                "away_score": 0,
+                "goals": [{"player": "ana", "assist": "bia"}, {"player": "ana"}],
+            },
+        ],
+    },
+    {
+        "date": "2026-09-10",
+        "venue": "Campo do Ze",
+        "teams": [
+            {"name": "branco", "players": ["ana", "caio"]},
+            {"name": "azul", "players": ["bia", "davi"]},
+        ],
+        "matches": [
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 0,
+                "away_score": 1,
+                "goals": [{"player": "bia"}],
+            },
+        ],
+    },
+    {
+        "date": "2026-09-17",
+        "venue": "Society",
+        "teams": [
+            {"name": "verde", "players": ["ana", "davi"]},
+            {"name": "azul", "players": ["bia", "caio"]},
+        ],
+        "matches": [
+            {
+                "home": "verde",
+                "away": "azul",
+                "home_score": 1,
+                "away_score": 1,
+                "goals": [{"player": "ana"}, {"player": "caio"}],
+            },
+        ],
+    },
+]
 
 
-UNEVEN_DAYS = """2026-09-03
-BRANCO: ana, bia
-AZUL: davi, edu
-BRANCO 1x0 AZUL: ana
-BRANCO 1x0 AZUL: bia
-BRANCO 1x0 AZUL: ana
----
-2026-09-10
-BRANCO: ana, bia
-AZUL: davi, edu
-BRANCO 0x1 AZUL: davi
-BRANCO 0x1 AZUL: edu
----
-2026-09-17
-BRANCO: ana, caio
-AZUL: davi, bia
-BRANCO 1x0 AZUL: ana
-BRANCO 0x1 AZUL: davi
----
-2026-09-24
-BRANCO: ana, caio
-AZUL: edu, fabio
-BRANCO 1x1 AZUL: ana, edu
-BRANCO 0x0 AZUL
-BRANCO 1x1 AZUL: caio, fabio
-"""
+UNEVEN_DAYS = [
+    {
+        "date": "2026-09-03",
+        "teams": [
+            {"name": "branco", "players": ["ana", "bia"]},
+            {"name": "azul", "players": ["davi", "edu"]},
+        ],
+        "matches": [
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 1,
+                "away_score": 0,
+                "goals": [{"player": "ana"}],
+            },
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 1,
+                "away_score": 0,
+                "goals": [{"player": "bia"}],
+            },
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 1,
+                "away_score": 0,
+                "goals": [{"player": "ana"}],
+            },
+        ],
+    },
+    {
+        "date": "2026-09-10",
+        "teams": [
+            {"name": "branco", "players": ["ana", "bia"]},
+            {"name": "azul", "players": ["davi", "edu"]},
+        ],
+        "matches": [
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 0,
+                "away_score": 1,
+                "goals": [{"player": "davi"}],
+            },
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 0,
+                "away_score": 1,
+                "goals": [{"player": "edu"}],
+            },
+        ],
+    },
+    {
+        "date": "2026-09-17",
+        "teams": [
+            {"name": "branco", "players": ["ana", "caio"]},
+            {"name": "azul", "players": ["davi", "bia"]},
+        ],
+        "matches": [
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 1,
+                "away_score": 0,
+                "goals": [{"player": "ana"}],
+            },
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 0,
+                "away_score": 1,
+                "goals": [{"player": "davi"}],
+            },
+        ],
+    },
+    {
+        "date": "2026-09-24",
+        "teams": [
+            {"name": "branco", "players": ["ana", "caio"]},
+            {"name": "azul", "players": ["edu", "fabio"]},
+        ],
+        "matches": [
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 1,
+                "away_score": 1,
+                "goals": [{"player": "ana"}, {"player": "edu"}],
+            },
+            {"home": "branco", "away": "azul", "home_score": 0, "away_score": 0},
+            {
+                "home": "branco",
+                "away": "azul",
+                "home_score": 1,
+                "away_score": 1,
+                "goals": [{"player": "caio"}, {"player": "fabio"}],
+            },
+        ],
+    },
+]
 
 
 def test_pair_rates_in_the_profile_count_every_match(api):
     group = api.group()
-    api.import_text(group, UNEVEN_DAYS)
+    api.record_days(group, UNEVEN_DAYS)
     ids = players_of(api, group)
     detail = api.get(
         f"/api/groups/{group}/players/{ids['ana']}/detail?min_matchdays=1"
@@ -386,7 +578,7 @@ def test_pair_rates_in_the_profile_count_every_match(api):
 
 def test_the_profile_and_the_pair_board_agree_on_a_pair(api):
     group = api.group()
-    api.import_text(group, UNEVEN_DAYS)
+    api.record_days(group, UNEVEN_DAYS)
     ids = players_of(api, group)
     detail = api.get(
         f"/api/groups/{group}/players/{ids['ana']}/detail?min_matchdays=1"
@@ -445,21 +637,29 @@ def test_evolution_carries_cumulative_goals_and_assists(api):
     assert assists[-1] == 1
 
 
-TIED_PARTNERS = """2026-09-16
-BRANCO: ana, zeca, beto
-AZUL: caio, davi
-BRANCO 1x0 AZUL
----
-2026-09-23
-BRANCO: ana, caio
-AZUL: zeca, beto
-BRANCO 0x1 AZUL
-"""
+TIED_PARTNERS = [
+    {
+        "date": "2026-09-16",
+        "teams": [
+            {"name": "branco", "players": ["ana", "zeca", "beto"]},
+            {"name": "azul", "players": ["caio", "davi"]},
+        ],
+        "matches": [{"home": "branco", "away": "azul", "home_score": 1, "away_score": 0}],
+    },
+    {
+        "date": "2026-09-23",
+        "teams": [
+            {"name": "branco", "players": ["ana", "caio"]},
+            {"name": "azul", "players": ["zeca", "beto"]},
+        ],
+        "matches": [{"home": "branco", "away": "azul", "home_score": 0, "away_score": 1}],
+    },
+]
 
 
 def test_players_tied_in_the_profile_are_listed_by_name(api):
     group = api.group()
-    api.import_text(group, TIED_PARTNERS)
+    api.record_days(group, TIED_PARTNERS)
     ids = players_of(api, group)
     detail = api.get(f"/api/groups/{group}/players/{ids['ana']}/detail?min_matchdays=1").json()
     partners = [p["name"] for p in detail["partners"] if p["name"] in ("beto", "zeca")]

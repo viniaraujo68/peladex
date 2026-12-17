@@ -14,7 +14,6 @@
 	 *   editable?: boolean,
 	 *   showMismatch?: boolean,
 	 *   newHref?: string,
-	 *   importHref?: string,
 	 *   playerHref?: (playerId: number) => string,
 	 *   photoUrl?: (playerId: number, version: string|null) => string|null,
 	 *   groupName?: string,
@@ -30,7 +29,6 @@
 		editable = false,
 		showMismatch = true,
 		newHref = '',
-		importHref = '',
 		playerHref,
 		photoUrl,
 		groupName = '',
@@ -153,9 +151,6 @@
 		{#if newHref}
 			<div class="flex flex-wrap justify-center gap-2">
 				<a href={newHref} class="btn btn-primary">{t('group.newMatchday')}</a>
-				{#if importHref}
-					<a href={importHref} class="btn">{t('group.importText')}</a>
-				{/if}
 			</div>
 		{/if}
 	</div>

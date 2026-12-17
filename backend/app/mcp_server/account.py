@@ -4,6 +4,7 @@ import re
 import time
 from typing import Annotated, Any, Literal
 
+from fastapi import HTTPException
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.auth.settings import AuthSettings
 from mcp.server.mcpserver import MCPServer
@@ -14,9 +15,11 @@ from sqlmodel import Session as DBSession
 from sqlmodel import select
 from starlette.applications import Starlette
 
-from .. import importer, models, oauth, parser, player_stats, players, ratelimit, schemas
+from .. import models, named_matchday, oauth, player_stats, players, ratelimit, schemas
 from ..config import settings
 from ..db import engine
+from ..named_matchday import NamedMatchday, NamedMatchdayError
+from ..names import normalize
 from ..routers.groups import group_counts
 from . import reads
 from .mount import http_app
@@ -25,9 +28,9 @@ from .tools import INSTRUCTIONS, READ_ONLY, SERVER_VERSION, dumps, register_read
 PATH = oauth.MCP_PATH
 PREVIEW_TTL_SECONDS = 15 * 60
 PREVIEW_REQUIRED = (
-    "Call preview_matchday with this exact text first, show the user the result and pass its "
-    "preview_token here. A preview_token is good for 15 minutes and only for the text and group "
-    "it was issued for."
+    "Call preview_matchday with this exact matchday first, show the user the result and pass its "
+    "preview_token here. A preview_token is good for 15 minutes and only for the matchday and "
+    "group it was issued for."
 )
 RATE_LIMITED = "Too many requests. Wait a minute and try again."
 PositionCode = Literal[
@@ -49,32 +52,18 @@ ACCOUNT_INSTRUCTIONS = INSTRUCTIONS + """
 This connection is signed in to a Peladex account. It reads any group the public server \
 reads, plus the account's own groups by name, and it records new matchdays on the groups the \
 account owns. It never deletes anything and never replaces a day that already exists: fixing a \
-recorded day is done in the app. Always show the user the preview_matchday result and wait for a \
-clear yes before calling commit_matchday. commit_matchday only takes the preview_token of a \
-preview of the same text and group, issued in the last 15 minutes: any change to the text needs a \
-new preview, shown to the user again.
+recorded day is done in the app. To record a day, turn the user's notes into the matchday \
+structure of preview_matchday: teams with their players, matches with score, goals and lineup \
+changes. Always show the user the preview_matchday result and wait for a clear yes before \
+calling commit_matchday. commit_matchday only takes the preview_token of a preview of the same \
+matchday and group, issued in the last 15 minutes: any change to the matchday needs a new \
+preview, shown to the user again.
 """
-NOTES_FORMAT = """\
-Notes format, one thing per line:
-16/09/2026 @ Campo do Ze    <- the date opens a day; "@ venue" is optional
-BRANCO: tico, bento, duda   <- TEAM: its players
-BRANCO 2x1 AZUL: tico, tico (bento), lelo   <- a match, scorers after the colon
-Complete: lelo              <- under a match: lelo played it for the team a player short
-Complete: lelo no lugar de duda   <- lelo played it in place of duda, on duda's team
-Complete azul: lelo         <- names the team when both or neither are a player short
-Fora: duda                  <- duda is lined up but did not play this match
-MVP: tico
-Obs: anything else about the day   <- the day's notes
----                         <- separates one day from the next
-A completer plays only the matches listed under: write their goals as any other scorer's. \
-In the scorers, "tico (bento)" is a goal by tico assisted by bento, "tico (gc)" is an own goal \
-by tico (it counts for the other team) and "tico x2" is two goals. Scores use "2x1", "2-1" or \
-"2:1", and "MVP tico" works without the colon. Scorers may be missing: the score is what counts."""
 WRITE = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False,
                         open_world_hint=False)
 COMMIT_REFUSALS = {
-    "import_invalid": ("The text has errors. Call preview_matchday, fix what it reports and show "
-                       "the user the result before committing."),
+    "matchday_invalid": ("The matchday has errors: {details} Call preview_matchday, fix what it "
+                         "reports and show the user the result before committing."),
     "unknown_players": ("These players do not exist in the group yet: {details}. Ask the user "
                         "whether they are new people or misspelled names, then pass "
                         "create_missing_players=true to create them."),
@@ -83,20 +72,25 @@ COMMIT_REFUSALS = {
 }
 
 
-def _preview_signature(user: models.User, group_id: int, text: str, issued_at: int) -> str:
-    digest = hashlib.sha256(text.encode()).hexdigest()
+def _preview_signature(
+    user: models.User,
+    group_id: int,
+    day: NamedMatchday,
+    issued_at: int,
+) -> str:
+    digest = hashlib.sha256(day.model_dump_json().encode()).hexdigest()
     message = f"{user.id}:{group_id}:{digest}:{issued_at}".encode()
     return hmac.new(user.password_hash.encode(), message, hashlib.sha256).hexdigest()
 
 
-def issue_preview_token(user: models.User, group_id: int, text: str, now: int) -> str:
-    return f"{now}.{_preview_signature(user, group_id, text, now)}"
+def issue_preview_token(user: models.User, group_id: int, day: NamedMatchday, now: int) -> str:
+    return f"{now}.{_preview_signature(user, group_id, day, now)}"
 
 
 def check_preview_token(
     user: models.User,
     group_id: int,
-    text: str,
+    day: NamedMatchday,
     token: str,
     now: int,
 ) -> None:
@@ -105,7 +99,7 @@ def check_preview_token(
         raise ToolError(PREVIEW_REQUIRED)
     if not 0 <= now - int(issued) <= PREVIEW_TTL_SECONDS:
         raise ToolError(PREVIEW_REQUIRED)
-    expected = _preview_signature(user, group_id, text, int(issued))
+    expected = _preview_signature(user, group_id, day, int(issued))
     if not hmac.compare_digest(signature.encode(), expected.encode()):
         raise ToolError(PREVIEW_REQUIRED)
 
@@ -128,12 +122,12 @@ def _owned(db: DBSession, user_id: int, ref: str) -> models.Group | None:
     parsed = reads.parse_group_ref(ref)
     written_as_slug = ref.strip().islower() or "/" in ref or "?" in ref
     slug = parsed[0] if parsed and written_as_slug else None
-    name = parser.normalize(ref)
+    name = normalize(ref)
     groups = db.exec(select(models.Group).where(models.Group.owner_id == user_id)).all()
     by_slug = next((group for group in groups if group.slug == slug), None)
     if by_slug:
         return by_slug
-    named = [group for group in groups if parser.normalize(group.name) == name]
+    named = [group for group in groups if normalize(group.name) == name]
     if len(named) > 1:
         slugs = ", ".join(sorted(group.slug for group in named))
         raise ToolError(f"This account has more than one group named “{ref}”. "
@@ -198,79 +192,95 @@ def list_owned_groups(db: DBSession, user_id: int) -> dict[str, Any]:
     ]}
 
 
-def _issue_lines(issues: list[schemas.ImportIssueOut]) -> list[dict[str, Any]]:
+def _issues(issues: list[named_matchday.Issue]) -> list[dict[str, str]]:
     return [
-        {"line": issue.line, "severity": issue.severity, "message": issue.message,
-         **({"text": issue.text} if issue.text else {})}
+        {"severity": issue.severity, "code": issue.code, "message": issue.message}
         for issue in issues
     ]
 
 
-def preview_text(db: DBSession, group: models.Group, text: str) -> dict[str, Any]:
-    out = importer.preview(db, group, importer.parse(db, group, text))
-    token = issue_preview_token(current_user(db), group.id, text, int(time.time()))
+def _shown_matchday(out: named_matchday.Preview) -> dict[str, Any]:
+    day = out.day
     return {
-        "ok": out.ok,
-        **({"preview_token": token} if out.ok else {}),
-        "issues": _issue_lines(out.issues),
-        "new_players": out.new_players,
-        "matchdays": [
+        "date": day.date,
+        "venue": out.card.venue_name if out.card else day.venue,
+        "mvp": day.mvp,
+        **({"notes": day.notes} if day.notes else {}),
+        **({"already_exists": True} if out.already_exists else {}),
+        "teams": [{"name": team.name, "players": team.players} for team in day.teams],
+        "matches": [
             {
-                "date": day.date,
-                "venue": day.venue,
-                "mvp": day.mvp,
-                **({"notes": day.notes} if day.notes else {}),
-                "already_exists": day.already_exists,
-                "teams": [{"name": team.name, "players": team.players} for team in day.teams],
-                "matches": [
+                "home": match.home,
+                "home_score": match.home_score,
+                "away_score": match.away_score,
+                "away": match.away,
+                "goals": [
                     {
-                        "home": match.home_team,
-                        "home_score": match.home_score,
-                        "away_score": match.away_score,
-                        "away": match.away_team,
-                        "goals": [
-                            {"player": goal.player,
-                             **({"assist": goal.assist} if goal.assist else {}),
-                             **({"own_goal": True} if goal.own_goal else {})}
-                            for goal in match.goals
-                        ],
-                        **({"lineup_changes": [
-                            {"team": change.team, "player": change.player, "kind": change.kind}
-                            for change in match.lineup_changes
-                        ]} if match.lineup_changes else {}),
+                        "player": goal.player,
+                        **({"assist": goal.assist} if goal.assist else {}),
+                        **({"own_goal": True} if goal.own_goal else {}),
                     }
-                    for match in day.matches
+                    for goal in match.goals
                 ],
-                "table": [
-                    {key: row[key] for key in ("name", "points", "played", "wins", "draws",
-                                               "losses")}
-                    for row in day.standings
-                ],
+                **({"lineup_changes": [
+                    {"team": change.team, "player": change.player, "kind": change.kind}
+                    for change in match.lineup_changes
+                ]} if match.lineup_changes else {}),
             }
-            for day in out.matchdays
+            for match in day.matches
+        ],
+        "table": [
+            {
+                "name": row.name,
+                "points": row.points,
+                "played": row.played,
+                "wins": row.wins,
+                "draws": row.draws,
+                "losses": row.losses,
+            }
+            for row in (out.card.standings if out.card else [])
         ],
     }
 
 
-def commit_text(
+def preview_day(db: DBSession, group: models.Group, day: NamedMatchday) -> dict[str, Any]:
+    out = named_matchday.preview(db, group, day)
+    token = issue_preview_token(current_user(db), group.id, day, int(time.time()))
+    return {
+        "ok": out.ok,
+        **({"preview_token": token} if out.ok else {}),
+        "issues": _issues(out.issues),
+        "new_players": out.new_players,
+        "matchday": _shown_matchday(out),
+    }
+
+
+def _refusal(code: str, details: str) -> ToolError:
+    template = COMMIT_REFUSALS.get(code, COMMIT_REFUSALS["matchday_invalid"])
+    return ToolError(template.format(details=details))
+
+
+def commit_day(
     db: DBSession,
     group: models.Group,
-    text: str,
+    day: NamedMatchday,
     preview_token: str,
     create_missing_players: bool,
 ) -> dict[str, Any]:
-    check_preview_token(current_user(db), group.id, text, preview_token, int(time.time()))
-    result = importer.parse(db, group, text)
-    refused = importer.refusal(db, group, result, create_missing_players)
-    if refused:
-        code, details = refused
-        raise ToolError(COMMIT_REFUSALS[code].format(details=", ".join(details)))
-    out = importer.write(db, group, result)
+    check_preview_token(current_user(db), group.id, day, preview_token, int(time.time()))
+    try:
+        recorded = named_matchday.record(db, group, day, create_missing_players)
+    except NamedMatchdayError as error:
+        raise _refusal(error.code, ", ".join(error.details) or error.message) from None
+    except HTTPException as error:
+        code = error.detail["code"]
+        details = day.date.isoformat() if code == "matchday_exists" else error.detail["message"]
+        raise _refusal(code, details) from None
     db.commit()
     return {
-        "saved_days": [day.date for day in result.matchdays],
-        "created_players": out.created_players,
-        "warnings": _issue_lines(out.issues),
+        "saved_date": day.date,
+        "created_players": recorded.created_players,
+        "warnings": _issues(recorded.warnings),
     }
 
 
@@ -293,7 +303,9 @@ def save_positions(
 def register_account_tools(server: MCPServer) -> None:
     GroupArg = Annotated[str, Field(
         description="A group this account owns: its name or slug, as listed by my_groups.")]
-    TextArg = Annotated[str, Field(max_length=200_000, description="The day's notes.")]
+    MatchdayArg = Annotated[NamedMatchday, Field(
+        description="One matchday: its teams and lineups, its matches in order, and who scored.",
+    )]
 
     @server.tool(
         structured_output=False,
@@ -308,45 +320,48 @@ def register_account_tools(server: MCPServer) -> None:
         structured_output=False,
         annotations=READ_ONLY,
         description=(
-            "Check a matchday's notes without saving anything. Returns the matchdays as they were "
-            "understood, each day's table, the players that would be created and every error or "
-            "warning with its line. Errors block saving; warnings do not. When there are no errors "
-            "it returns a preview_token, which commit_matchday requires. Call it before "
-            "commit_matchday, rewriting the user's raw notes into the format below first.\n\n"
-            + NOTES_FORMAT
+            "Check a matchday without saving anything. Returns the matchday as it would be "
+            "saved, with every name resolved to the group's players, the day's table, the players "
+            "that would be created and every error or warning. Errors block saving; warnings do "
+            "not. When there are no errors it returns a preview_token, which commit_matchday "
+            "requires. Call it before commit_matchday, after turning the user's notes into the "
+            "matchday structure."
         ),
     )
-    def preview_matchday(group: GroupArg, text: TextArg) -> str:
+    def preview_matchday(group: GroupArg, matchday: MatchdayArg) -> str:
         with DBSession(engine) as db:
-            return dumps(preview_text(db, open_owned_group(db, group), text))
+            return dumps(preview_day(db, open_owned_group(db, group), matchday))
 
     @server.tool(
         structured_output=False,
         annotations=WRITE,
         description=(
-            "Save the matchdays of a text already checked with preview_matchday. Call it only "
-            "after the user has seen the preview and confirmed, with the preview_token of that "
-            "preview. It refuses a missing, expired or mismatched preview_token, a text with "
-            "errors, a date that already has a day, and players that do not exist yet unless "
+            "Save a matchday already checked with preview_matchday. Call it only after the user "
+            "has seen the preview and confirmed, with the same matchday and the preview_token of "
+            "that preview. It refuses a missing, expired or mismatched preview_token, a matchday "
+            "with errors, a date that already has a day, and players that do not exist yet unless "
             "create_missing_players is true."
         ),
     )
     def commit_matchday(
         group: GroupArg,
-        text: TextArg,
+        matchday: MatchdayArg,
         preview_token: Annotated[str, Field(
             max_length=200,
-            description="The preview_token from preview_matchday for this text, under 15 minutes old.",
+            description=(
+                "The preview_token from preview_matchday for this matchday, under 15 minutes old."
+            ),
         )],
         create_missing_players: Annotated[bool, Field(description=(
-            "Create the players preview_matchday listed in new_players. Only after "
-            "the user confirmed they are new people."))] = False,
+            "Create the players preview_matchday listed in new_players. Ask the user first "
+            "whether they are new people or misspelled names, and pass true only after they "
+            "confirm they are new."))] = False,
     ) -> str:
         with DBSession(engine) as db:
-            return dumps(commit_text(
+            return dumps(commit_day(
                 db,
                 open_owned_group(db, group),
-                text,
+                matchday,
                 preview_token,
                 create_missing_players,
             ))

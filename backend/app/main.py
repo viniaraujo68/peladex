@@ -17,7 +17,7 @@ from .mcp_server import account as mcp_account
 from .mcp_server import public as mcp_public
 from .mcp_server.mount import McpApp
 from .ratelimit import limiter, rate_limit_handler
-from .routers import auth, catalog, groups, imports, matchdays, oauth, public, stats
+from .routers import auth, catalog, groups, matchdays, oauth, public, stats
 from .schemas import BLANK_NAME
 
 
@@ -81,7 +81,6 @@ app.include_router(auth.router)
 app.include_router(groups.router)
 app.include_router(catalog.router)
 app.include_router(matchdays.router)
-app.include_router(imports.router)
 app.include_router(stats.router)
 app.include_router(public.router)
 app.include_router(oauth.router)

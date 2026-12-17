@@ -7,8 +7,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from sqlmodel import Session, func, select  # noqa: E402
 
-from app import models, parser, schemas, writes  # noqa: E402
+from app import models, named_matchday  # noqa: E402
 from app.db import engine, init_db  # noqa: E402
+from app.named_matchday import NamedGoal, NamedMatch, NamedMatchday, NamedTeam  # noqa: E402
 from app.security import hash_password  # noqa: E402
 from app.routers.groups import unique_slug  # noqa: E402
 
@@ -30,7 +31,6 @@ OWN_GOAL_CHANCE = 0.05
 MISSING_SCORER_CHANCE = 0.06
 ASSIST_CHANCE = 0.58
 TRACK_ASSISTS = True
-TEXT_OUTPUT = "peladas-demo.txt"
 APPLY = False
 
 ROSTER = [
@@ -43,22 +43,53 @@ ROSTER = [
     ("miro", 0.38, 0.12), ("rafa", 0.50, 0.24), ("chico", 0.64, 0.30),
 ]
 
-REAL_MATCHDAY = """16/09/2026 @ Campo do Ze
-
-BRANCO: tico, bento, duda, nando, juca, tonho, caco
-VERMELHO: lelo, biel, beto, dinho, paulo souza, jonas, lipe
-AZUL: tuca, paulo, guto, teco, miro, rafa, chico
-
-VERMELHO 0x0 AZUL
-BRANCO 0x0 AZUL
-BRANCO 1x0 VERMELHO: tico (bento)
-BRANCO 2x0 AZUL: tico, duda (tico)
-BRANCO 0x0 VERMELHO
-VERMELHO 0x0 AZUL
-AZUL 0x1 BRANCO: tonho (caco)
-BRANCO 1x1 VERMELHO: tico (bento), lelo
-
-MVP: tico"""
+REAL_MATCHDAY = {
+    "date": "2026-09-16",
+    "venue": "Campo do Ze",
+    "teams": [
+        {"name": "BRANCO", "players": ["tico", "bento", "duda", "nando", "juca", "tonho", "caco"]},
+        {
+            "name": "VERMELHO",
+            "players": ["lelo", "biel", "beto", "dinho", "paulo souza", "jonas", "lipe"],
+        },
+        {"name": "AZUL", "players": ["tuca", "paulo", "guto", "teco", "miro", "rafa", "chico"]},
+    ],
+    "matches": [
+        {"home": "VERMELHO", "away": "AZUL", "home_score": 0, "away_score": 0},
+        {"home": "BRANCO", "away": "AZUL", "home_score": 0, "away_score": 0},
+        {
+            "home": "BRANCO",
+            "away": "VERMELHO",
+            "home_score": 1,
+            "away_score": 0,
+            "goals": [{"player": "tico", "assist": "bento"}],
+        },
+        {
+            "home": "BRANCO",
+            "away": "AZUL",
+            "home_score": 2,
+            "away_score": 0,
+            "goals": [{"player": "tico"}, {"player": "duda", "assist": "tico"}],
+        },
+        {"home": "BRANCO", "away": "VERMELHO", "home_score": 0, "away_score": 0},
+        {"home": "VERMELHO", "away": "AZUL", "home_score": 0, "away_score": 0},
+        {
+            "home": "AZUL",
+            "away": "BRANCO",
+            "home_score": 0,
+            "away_score": 1,
+            "goals": [{"player": "tonho", "assist": "caco"}],
+        },
+        {
+            "home": "BRANCO",
+            "away": "VERMELHO",
+            "home_score": 1,
+            "away_score": 1,
+            "goals": [{"player": "tico", "assist": "bento"}, {"player": "lelo"}],
+        },
+    ],
+    "mvp": "tico",
+}
 
 SKILL = {name: skill for name, skill, _ in ROSTER}
 ATTACK = {name: attack for name, _, attack in ROSTER}
@@ -103,22 +134,18 @@ def pick_assist(rng: random.Random, team: list[str], scorer: str) -> str | None:
     return rng.choices(options, weights=weights, k=1)[0]
 
 
-def build_matchday(rng: random.Random, day: date) -> str:
+def build_matchday(rng: random.Random, day: date) -> NamedMatchday:
     attendees = [name for name, _, _ in ROSTER if rng.random() < ATTENDANCE]
     while len(attendees) < 18:
         missing = [name for name, _, _ in ROSTER if name not in attendees]
         attendees.append(rng.choice(missing))
     teams = draft(rng, attendees)
-
-    header = f"{day.strftime('%d/%m/%Y')} @ {rng.choice(VENUES)}"
-    lines = [header, ""]
-    for name, members in zip(TEAM_NAMES, teams):
-        lines.append(f"{name}: {', '.join(members)}")
-    lines.append("")
+    venue = rng.choice(VENUES)
 
     pairs = [(0, 1), (1, 2), (2, 0)]
     scorers_count: dict[str, int] = {}
     day_points: dict[int, int] = {0: 0, 1: 0, 2: 0}
+    matches: list[NamedMatch] = []
 
     for index in range(MATCHES_PER_DAY):
         home_index, away_index = pairs[index % 3]
@@ -137,8 +164,6 @@ def build_matchday(rng: random.Random, day: date) -> str:
             day_points[home_index] += 1
             day_points[away_index] += 1
 
-        scoreline = f"{TEAM_NAMES[home_index]} {home_goals}x{away_goals} {TEAM_NAMES[away_index]}"
-
         credited: list[tuple[str, int]] = []
         for scorer in pick_scorers(rng, home, home_goals):
             credited.append((scorer, home_index))
@@ -147,25 +172,29 @@ def build_matchday(rng: random.Random, day: date) -> str:
             credited.append((scorer, away_index))
             scorers_count[scorer] = scorers_count.get(scorer, 0) + 1
 
-        goal_line: list[str] = []
+        goals: list[NamedGoal] = []
         for position, (scorer, side) in enumerate(credited):
             last = position == len(credited) - 1
             if last and rng.random() < OWN_GOAL_CHANCE:
                 conceding = away_index if side == home_index else home_index
                 own_scorer = rng.choice(teams[conceding])
                 scorers_count[scorer] = scorers_count.get(scorer, 1) - 1
-                goal_line.append(f"{own_scorer} (gc)")
+                goals.append(NamedGoal(player=own_scorer, own_goal=True))
                 continue
-            assist = pick_assist(rng, teams[side], scorer)
-            goal_line.append(f"{scorer} ({assist})" if assist else scorer)
+            goals.append(NamedGoal(player=scorer, assist=pick_assist(rng, teams[side], scorer)))
 
-        if goal_line and len(goal_line) > 1 and rng.random() < MISSING_SCORER_CHANCE:
-            dropped = goal_line.pop(rng.randrange(len(goal_line)))
-            base = dropped.split(" (")[0]
-            if not dropped.endswith("(gc)"):
-                scorers_count[base] = scorers_count.get(base, 1) - 1
+        if len(goals) > 1 and rng.random() < MISSING_SCORER_CHANCE:
+            dropped = goals.pop(rng.randrange(len(goals)))
+            if not dropped.own_goal:
+                scorers_count[dropped.player] = scorers_count.get(dropped.player, 1) - 1
 
-        lines.append(f"{scoreline}: {', '.join(goal_line)}" if goal_line else scoreline)
+        matches.append(NamedMatch(
+            home=TEAM_NAMES[home_index],
+            away=TEAM_NAMES[away_index],
+            home_score=home_goals,
+            away_score=away_goals,
+            goals=goals,
+        ))
 
     champion = max(day_points, key=lambda k: day_points[k])
     candidates = list(teams[champion])
@@ -173,34 +202,34 @@ def build_matchday(rng: random.Random, day: date) -> str:
     if scored:
         top = max(scored, key=lambda k: scored[k])
         candidates += [top, top]
-    lines.append("")
-    lines.append(f"MVP: {rng.choice(candidates)}")
-    return "\n".join(lines)
+    return NamedMatchday(
+        date=day,
+        venue=venue,
+        teams=[
+            NamedTeam(name=name, players=members)
+            for name, members in zip(TEAM_NAMES, teams)
+        ],
+        matches=matches,
+        mvp=rng.choice(candidates),
+    )
 
 
-def build_season() -> str:
+def build_season() -> list[NamedMatchday]:
     rng = random.Random(SEED)
-    blocks = []
-    for week in range(WEEKS, 0, -1):
-        blocks.append(build_matchday(rng, LAST_GENERATED_DATE - timedelta(weeks=week - 1)))
-    blocks.append(REAL_MATCHDAY)
-    return "\n\n---\n\n".join(blocks) + "\n"
+    season = [
+        build_matchday(rng, LAST_GENERATED_DATE - timedelta(weeks=week - 1))
+        for week in range(WEEKS, 0, -1)
+    ]
+    return [*season, NamedMatchday.model_validate(REAL_MATCHDAY)]
 
 
 def main() -> None:
-    text = build_season()
-    Path(TEXT_OUTPUT).write_text(text, encoding="utf-8")
-    print(f"text written to {TEXT_OUTPUT} ({len(text.splitlines())} lines)")
-
-    result = parser.parse(text)
-    errors = [i for i in result.issues if i.severity == "error"]
-    warnings = [i for i in result.issues if i.severity == "warning"]
-    print(f"parser: {len(result.matchdays)} matchdays, {len(errors)} errors, "
-          f"{len(warnings)} warnings")
-    for issue in errors[:10]:
-        print(f"  [error] line {issue.line}: {issue.message}")
-    if errors:
-        sys.exit("the generated text has errors")
+    season = build_season()
+    players = {name for day in season for team in day.teams for name in team.players}
+    matches = sum(len(day.matches) for day in season)
+    goals = sum(len(match.goals) for day in season for match in day.matches)
+    print(f"{len(season)} matchdays from {season[0].date} to {season[-1].date}: "
+          f"{len(players)} players, {matches} matches, {goals} goals")
     if not APPLY:
         print("APPLY = False, nothing written.")
         return
@@ -225,69 +254,21 @@ def main() -> None:
         db.add(group)
         db.flush()
 
-        players: dict[str, models.Player] = {}
-        for name in result.new_players:
-            player = models.Player(group_id=group.id, name=name)
-            db.add(player)
-            db.flush()
-            players[parser.normalize(name)] = player
+        warnings = []
+        for day in season:
+            recorded = named_matchday.record(db, group, day, create_missing_players=True)
+            warnings += recorded.warnings
+        for warning in warnings[:10]:
+            print(f"  [warning] {warning.message}")
 
-        venues: dict[str, models.Venue] = {}
-        for day in result.matchdays:
-            venue_id = None
-            if day.venue:
-                key = parser.normalize(day.venue)
-                venue = venues.get(key)
-                if venue is None:
-                    venue = models.Venue(group_id=group.id, name=day.venue)
-                    db.add(venue)
-                    db.flush()
-                    venues[key] = venue
-                venue_id = venue.id
-
-            mvp = players.get(parser.normalize(day.mvp)) if day.mvp else None
-            team_index = {team.name: index for index, team in enumerate(day.teams)}
-            payload = schemas.MatchdayCreate(
-                date=day.date,
-                venue_id=venue_id,
-                mvp_player_id=mvp.id if mvp else None,
-                notes=day.notes,
-                teams=[
-                    schemas.TeamIn(
-                        name=team.name,
-                        player_ids=[players[parser.normalize(n)].id for n in team.players],
-                    )
-                    for team in day.teams
-                ],
-                matches=[
-                    schemas.MatchIn(
-                        home_team_index=team_index[match.home_team],
-                        away_team_index=team_index[match.away_team],
-                        home_score=match.home_score,
-                        away_score=match.away_score,
-                        goals=[
-                            schemas.GoalIn(
-                                player_id=players[parser.normalize(g.player)].id,
-                                own_goal=g.own_goal,
-                                assist_player_id=(
-                                    players[parser.normalize(g.assist)].id if g.assist else None
-                                ),
-                            )
-                            for g in match.goals
-                        ],
-                    )
-                    for match in day.matches
-                ],
-            )
-            writes.validate_payload(db, group.id, payload)
-            writes.apply_payload(db, models.Matchday(group_id=group.id, date=day.date), payload)
-
+        venues = db.exec(select(models.Venue).where(models.Venue.group_id == group.id)).all()
         if venues:
-            group.default_venue_id = sorted(venues.values(), key=lambda v: v.name)[0].id
+            group.default_venue_id = sorted(venues, key=lambda v: v.name)[0].id
             db.add(group)
 
         db.commit()
-        print(f"{len(result.matchdays)} matchdays written to '{group.name}' (slug: {group.slug})")
+        print(f"{len(season)} matchdays written to '{group.name}' (slug: {group.slug}), "
+              f"{len(warnings)} warnings")
         print(f"login: {OWNER_USERNAME} / {OWNER_PASSWORD}")
 
 

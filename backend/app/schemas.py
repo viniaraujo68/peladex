@@ -6,14 +6,14 @@ from fastapi import Path, Query
 from pydantic import AfterValidator, BaseModel, Field, field_validator
 from pydantic_core import PydanticCustomError
 
-from .parser import (
+from .limits import (
     MAX_MATCHDAY_TEAMS,
     MAX_NAME_LENGTH,
     MAX_NOTES_LENGTH,
     MAX_TEAM_NAME_LENGTH,
     MAX_TEAM_PLAYERS,
-    clean_text,
 )
+from .names import clean_text
 
 MAX_ID = 2**31 - 1
 MAX_SCORE = 99
@@ -542,76 +542,6 @@ class PlayerDetailOut(BaseModel):
     min_matchdays: int
     partners_by_matchdays: list[int]
     opponents_by_matchdays: list[int]
-
-
-class ImportIssueOut(BaseModel):
-    line: int
-    severity: str
-    code: str
-    message: str
-    text: str = ""
-    params: dict[str, str | int] = {}
-
-
-class ImportGoalPreview(BaseModel):
-    player: str
-    team: str
-    own_goal: bool
-    assist: str | None = None
-
-
-class ImportLineupChangePreview(BaseModel):
-    team: str
-    player: str
-    kind: LineupChangeKind
-
-
-class ImportMatchPreview(BaseModel):
-    home_team: str
-    away_team: str
-    home_score: int
-    away_score: int
-    goals: list[ImportGoalPreview]
-    lineup_changes: list[ImportLineupChangePreview] = []
-
-
-class ImportTeamPreview(BaseModel):
-    name: str
-    players: list[str]
-
-
-class ImportMatchdayPreview(BaseModel):
-    date: date | None
-    venue: str | None
-    mvp: str | None
-    notes: str
-    teams: list[ImportTeamPreview]
-    matches: list[ImportMatchPreview]
-    already_exists: bool
-    standings: list[dict] = []
-    card: MatchdayOut | None = None
-
-
-class ImportPreviewIn(BaseModel):
-    text: str = Field(max_length=200_000)
-
-
-class ImportPreviewOut(BaseModel):
-    ok: bool
-    matchdays: list[ImportMatchdayPreview]
-    issues: list[ImportIssueOut]
-    new_players: list[str]
-
-
-class ImportCommitIn(BaseModel):
-    text: str = Field(max_length=200_000)
-    create_missing_players: bool = True
-
-
-class ImportCommitOut(BaseModel):
-    created_matchday_ids: list[int]
-    created_players: list[str]
-    issues: list[ImportIssueOut]
 
 
 class PublicGroupOut(BaseModel):
