@@ -1,18 +1,66 @@
 <script module>
-	export const GOALKEEPER_IDS = [
-		'goalkeepers_conceded',
-		'goalkeepers_clean_sheets',
-		'goalkeepers_win_rate',
-		'goalkeepers_matches'
+	import { formatAverage, formatRate } from '$lib/format.svelte.js';
+	import { t } from '$lib/i18n.svelte.js';
+
+	/** @typedef {import('$lib/types.js').Goalkeeping} Goalkeeping */
+	/**
+	 * @typedef {{
+	 *   id: string,
+	 *   label: string,
+	 *   value: (keeper: Goalkeeping) => number,
+	 *   format: (value: number) => string,
+	 *   detail: (keeper: Goalkeeping) => string,
+	 *   lowerWins?: boolean
+	 * }} Board
+	 */
+
+	/** @param {Goalkeeping} keeper */
+	const matchesIn = (keeper) => t('common.matches', { count: keeper.matches });
+
+	/** @type {Board[]} */
+	const BOARDS = [
+		{
+			id: 'goalkeepers_conceded',
+			label: 'goalkeepers.sortConceded',
+			value: (keeper) => keeper.goals_conceded_per_match,
+			format: formatAverage,
+			detail: (keeper) =>
+				t('metric.detail.goals_conceded', { count: keeper.goals_conceded, matches: matchesIn(keeper) }),
+			lowerWins: true
+		},
+		{
+			id: 'goalkeepers_clean_sheets',
+			label: 'goalkeepers.sortCleanSheets',
+			value: (keeper) => keeper.clean_sheet_rate,
+			format: formatRate,
+			detail: (keeper) =>
+				t('goalkeepers.detailCleanSheets', { count: keeper.clean_sheets, matches: matchesIn(keeper) })
+		},
+		{
+			id: 'goalkeepers_win_rate',
+			label: 'goalkeepers.sortWinRate',
+			value: (keeper) => keeper.win_rate,
+			format: formatRate,
+			detail: (keeper) =>
+				t('metric.detailRate', { wins: keeper.wins, draws: keeper.draws, losses: keeper.losses })
+		},
+		{
+			id: 'goalkeepers_matches',
+			label: 'goalkeepers.sortMatches',
+			value: (keeper) => keeper.matches,
+			format: String,
+			detail: (keeper) => t('metric.detailDays', { count: keeper.matchdays })
+		}
 	];
+
+	export const GOALKEEPER_IDS = BOARDS.map((board) => board.id);
 </script>
 
 <script>
 	import { Select } from '@viniaraujo68/plinth/components';
 	import { competitionRanks } from '@viniaraujo68/plinth/table';
 	import { fold } from '$lib/fold.js';
-	import { formatAverage, formatRate } from '$lib/format.svelte.js';
-	import { localeTag, t } from '$lib/i18n.svelte.js';
+	import { localeTag } from '$lib/i18n.svelte.js';
 	import { revealListRows } from '$lib/scroll.js';
 	import BoardDeck from './BoardDeck.svelte';
 	import ColumnList from './ColumnList.svelte';
@@ -29,61 +77,10 @@
 	 */
 	let { ranking, playerHref, focus, onFocus } = $props();
 
-	/** @typedef {import('$lib/types.js').Goalkeeping} Goalkeeping */
-	/**
-	 * @typedef {{
-	 *   id: string,
-	 *   title: string,
-	 *   value: (keeper: Goalkeeping) => number,
-	 *   format: (value: number) => string,
-	 *   detail: (keeper: Goalkeeping) => string,
-	 *   lowerWins?: boolean
-	 * }} Board
-	 */
-
 	const PREVIEW_COUNT = 5;
 
 	let query = $state('');
 	let focusView = $state(/** @type {HTMLElement|undefined} */ (undefined));
-
-	/** @param {Goalkeeping} keeper */
-	const matchesIn = (keeper) => t('common.matches', { count: keeper.matches });
-
-	/** @type {Board[]} */
-	const BOARDS = [
-		{
-			id: 'goalkeepers_conceded',
-			title: 'goalkeepers.sortConceded',
-			value: (keeper) => keeper.goals_conceded_per_match,
-			format: formatAverage,
-			detail: (keeper) =>
-				t('metric.detail.goals_conceded', { count: keeper.goals_conceded, matches: matchesIn(keeper) }),
-			lowerWins: true
-		},
-		{
-			id: 'goalkeepers_clean_sheets',
-			title: 'goalkeepers.sortCleanSheets',
-			value: (keeper) => keeper.clean_sheet_rate,
-			format: formatRate,
-			detail: (keeper) =>
-				t('goalkeepers.detailCleanSheets', { count: keeper.clean_sheets, matches: matchesIn(keeper) })
-		},
-		{
-			id: 'goalkeepers_win_rate',
-			title: 'goalkeepers.sortWinRate',
-			value: (keeper) => keeper.win_rate,
-			format: formatRate,
-			detail: (keeper) =>
-				t('metric.detailRate', { wins: keeper.wins, draws: keeper.draws, losses: keeper.losses })
-		},
-		{
-			id: 'goalkeepers_matches',
-			title: 'goalkeepers.sortMatches',
-			value: (keeper) => keeper.matches,
-			format: String,
-			detail: (keeper) => t('metric.detailDays', { count: keeper.matchdays })
-		}
-	];
 
 	const keepers = $derived(
 		ranking
@@ -119,7 +116,7 @@
 	);
 
 	const focused = $derived(BOARDS.find((board) => board.id === focus) ?? null);
-	const boardOptions = $derived(BOARDS.map((board) => ({ value: board.id, label: t(board.title) })));
+	const boardOptions = $derived(BOARDS.map((board) => ({ value: board.id, label: t(board.label) })));
 
 	const full = $derived.by(() => {
 		if (!focused) return [];
@@ -141,7 +138,7 @@
 		backLabel={t('goalkeepers.back')}
 		bind:query
 		onBack={() => openFocus(null)}
-		title={t(focused.title)}
+		title={t(focused.label)}
 		bind:element={focusView}
 	>
 		{#snippet controls()}
@@ -173,7 +170,7 @@
 		{#snippet head()}<h3 class="font-semibold">{t('goalkeepers.title')}</h3>{/snippet}
 		{#each boards as { board, shown, tiedOut } (board.id)}
 			<LeaderBoardCard
-				title={t(board.title)}
+				title={t(board.label)}
 				empty={shown.length === 0 ? t('leaders.empty') : null}
 				onMore={() => openFocus(board.id)}
 			>
