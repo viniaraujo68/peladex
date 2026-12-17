@@ -1,4 +1,8 @@
+import time
+from datetime import date, timedelta
+
 import pytest
+from pydantic import ValidationError
 from fastapi import HTTPException
 from sqlmodel import Session
 
@@ -211,3 +215,86 @@ def test_a_preview_of_a_taken_date_says_the_day_exists(api, group):
     ]
     assert shown.card is None
     assert len(api.get(f"/api/groups/{group}/matchdays").json()) == 1
+
+
+def test_a_completer_of_a_team_off_the_match_is_the_form_error(api, group):
+    day = two_teams([{"player": "duda"}])
+    day["teams"].append({"name": "verde", "players": ["duda"]})
+    day["matches"][0]["lineup_changes"] = [{"team": "verde", "player": "duda", "kind": "in"}]
+
+    shown = preview(group, day)
+
+    assert not shown.ok
+    assert [i.code for i in shown.issues] == ["lineup_change_off_match"]
+
+
+def test_a_day_ahead_of_today_is_a_warning(api, group):
+    ahead = (date.today() + timedelta(days=10)).isoformat()
+
+    _, _, warnings = record(group, {**two_teams(), "date": ahead})
+
+    assert [w.code for w in warnings] == ["future_date"]
+
+
+def test_players_that_differ_only_by_accent_resolve_to_the_oldest(api, group):
+    oldest = api.player(group, "joão")
+    api.player(group, "joao")
+    day = two_teams([{"player": "JOAO"}])
+    day["teams"][0]["players"] = ["tico", "joao"]
+
+    matchday_id, _, _ = record(group, day)
+
+    saved = api.get(f"/api/groups/{group}/matchdays/{matchday_id}").json()
+    assert saved["matches"][0]["goals"][0]["player_id"] == oldest
+
+
+def test_nul_characters_leave_the_notes():
+    assert NamedMatchday.model_validate({**two_teams(), "notes": "frio\x00 e chuva"}).notes == "frio e chuva"
+
+
+def test_a_matchday_is_bounded_before_any_name_is_resolved():
+    goals = [{"player": f"p{n}"} for n in range(160)]
+    day = two_teams(goals, home_score=99, away_score=99)
+    day["matches"] = [day["matches"][0], {**day["matches"][0], "home": "azul", "away": "branco"}]
+    with pytest.raises(ValidationError, match="at most 300 goals"):
+        NamedMatchday.model_validate(day)
+
+    day = two_teams()
+    day["matches"][0]["lineup_changes"] = [
+        {"team": "branco", "player": f"p{n}", "kind": "in"} for n in range(80)
+    ]
+    day["matches"] = [
+        {**day["matches"][0], "lineup_changes": [
+            {"team": "branco", "player": f"m{index}p{n}", "kind": "in"} for n in range(80)
+        ]}
+        for index in range(11)
+    ]
+    with pytest.raises(ValidationError, match="at most 800 players"):
+        NamedMatchday.model_validate(day)
+
+
+@pytest.mark.timing
+def test_the_largest_preview_is_fast(api, group):
+    for n in range(200):
+        api.player(group, f"existing {n}")
+    day = two_teams([{"player": f"g{n}"} for n in range(5)], home_score=3, away_score=2)
+    day["teams"] = [
+        {"name": f"t{team}", "players": [f"t{team}p{n}" for n in range(40)]}
+        for team in range(20)
+    ]
+    day["matches"] = [
+        {
+            "home": f"t{index % 20}",
+            "away": f"t{(index + 1) % 20}",
+            "home_score": 3,
+            "away_score": 2,
+            "goals": [{"player": f"t{index % 20}p{n}"} for n in range(5)],
+        }
+        for index in range(60)
+    ]
+
+    start = time.perf_counter()
+    shown = preview(group, day)
+
+    assert time.perf_counter() - start < 2.0
+    assert shown.ok, shown.issues[:3]
