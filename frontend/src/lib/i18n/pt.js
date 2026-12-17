@@ -892,7 +892,6 @@ export default {
 	'compare.duel.contributions': 'G+A',
 	'goalkeepers.title': 'Goleiros',
 	'goalkeepers.board': 'Menos gols sofridos por jogo',
-	'goalkeepers.hint': 'Só os jogos em que cada um estava no gol.',
 	'goalkeepers.matches': 'Jogos no gol',
 	'goalkeepers.conceded': 'Gols sofridos por jogo',
 	'goalkeepers.cleanSheets': 'Sem sofrer gol',
