@@ -172,6 +172,22 @@ def _player_line(row: schemas.PlayerRow, group: models.Group) -> dict[str, Any]:
     return line
 
 
+def _goalkeeping_line(record: schemas.GoalkeepingOut) -> dict[str, Any]:
+    return {
+        "matchdays": record.matchdays,
+        "matches": record.matches,
+        "wins": record.wins,
+        "draws": record.draws,
+        "losses": record.losses,
+        "win_rate": _rate(record.win_rate),
+        "goals_conceded": record.goals_conceded,
+        "goals_conceded_per_match": _rate(record.goals_conceded_per_match),
+        "clean_sheets": record.clean_sheets,
+        "clean_sheet_rate": _rate(record.clean_sheet_rate),
+        "best_clean_sheet_streak": record.best_clean_sheet_streak,
+    }
+
+
 def group_summary(db: DBSession, group: models.Group) -> dict[str, Any]:
     matchdays = player_stats.active_matchdays(db, group.id)
     single = sum(1 for matchday in matchdays if player_stats.is_single_match(matchday))
@@ -225,6 +241,34 @@ def ranking(
     }
 
 
+def goalkeepers(
+    db: DBSession,
+    group: models.Group,
+    period: schemas.Period,
+    limit: int,
+) -> dict[str, Any]:
+    stats = player_stats.compute_stats(db, group, period)
+    rows = sorted(
+        (row for row in stats.ranking if row.goalkeeping is not None),
+        key=lambda row: (
+            row.goalkeeping.goals_conceded_per_match,
+            -row.goalkeeping.matches,
+            row.name,
+        ),
+    )
+    return {
+        **_period_out(period),
+        "matchdays": stats.total_matchdays,
+        "first_date": stats.first_date,
+        "last_date": stats.last_date,
+        "goalkeepers_total": len(rows),
+        "goalkeepers": [
+            {"name": row.name, **_goalkeeping_line(row.goalkeeping)}
+            for row in rows[:limit]
+        ],
+    }
+
+
 def _pair_line(row: schemas.PairRow) -> dict[str, Any]:
     return {
         "name": row.name,
@@ -262,6 +306,7 @@ def player(db: DBSession, group: models.Group, name: str, period: schemas.Period
         "best_title_streak": summary.best_title_streak,
         "presence_streak": summary.presence_streak,
         "absent_matchdays": summary.absent_matchdays,
+        **({"goalkeeping": _goalkeeping_line(summary.goalkeeping)} if summary.goalkeeping else {}),
         "recent_matchdays": [
             {
                 "date": day.date,

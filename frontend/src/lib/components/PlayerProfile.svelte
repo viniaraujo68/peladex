@@ -27,6 +27,7 @@
 	} = $props();
 
 	const summary = $derived(detail.summary);
+	const keeper = $derived(summary.goalkeeping);
 	const showGoals = $derived(tracking.trackScorers);
 	const showAssists = $derived(tracking.trackScorers && tracking.trackAssists);
 
@@ -167,6 +168,42 @@
 					<span class="tv">{summary.mvp_count}</span>
 				</div>
 			</section>
+			{#if keeper}
+				<section class="sgroup" style:--cols={2}>
+					<h3 class="gtitle">{t('player.inGoal')}</h3>
+					<div class="pstat">
+						<span class="tl">{t('goalkeepers.matches')}</span>
+						<span class="tv">{keeper.matches}</span>
+						<span class="ts">{t('common.days', { count: keeper.matchdays })}</span>
+					</div>
+					<div class="pstat">
+						<span class="tl">{t('player.goalsConceded')}</span>
+						<span class="tv">{keeper.goals_conceded}</span>
+						<span class="ts">
+							{t('player.perMatch', { value: formatNumber(keeper.goals_conceded_per_match) })}
+						</span>
+					</div>
+					<div class="pstat">
+						<span class="tl">{t('player.cleanSheets')}</span>
+						<span class="tv">{keeper.clean_sheets}</span>
+						<span class="ts">{formatRate(keeper.clean_sheet_rate)}</span>
+						<span class="ts">
+							{t('player.cleanSheetRun', { count: keeper.best_clean_sheet_streak })}
+						</span>
+					</div>
+					<div class="pstat">
+						<span class="tl">{t('player.inGoalWinRate')}</span>
+						<span class="tv">{formatRate(keeper.win_rate)}</span>
+						<span class="ts">
+							{t('player.recordValue', {
+								wins: keeper.wins,
+								draws: keeper.draws,
+								losses: keeper.losses
+							})}
+						</span>
+					</div>
+				</section>
+			{/if}
 		</div>
 
 		<PlayerCharts

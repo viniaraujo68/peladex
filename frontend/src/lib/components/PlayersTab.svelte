@@ -1,5 +1,6 @@
 <script>
 	import PlayerComparisons from './PlayerComparisons.svelte';
+	import PlayerGoalkeepers, { GOALKEEPERS_FOCUS } from './PlayerGoalkeepers.svelte';
 	import PlayerLeaders from './PlayerLeaders.svelte';
 	import PlayerStreaks, { STREAK_IDS } from './PlayerStreaks.svelte';
 
@@ -14,10 +15,11 @@
 	let { stats, evolution, view, playerHref } = $props();
 
 	const streakFocused = $derived(STREAK_IDS.includes(view.focus ?? ''));
+	const goalkeepersFocused = $derived(view.focus === GOALKEEPERS_FOCUS);
 </script>
 
 <div class="flex flex-col gap-4">
-	{#if !streakFocused}
+	{#if !streakFocused && !goalkeepersFocused}
 		<PlayerLeaders
 			ranking={stats.ranking}
 			previousRanking={stats.previous_ranking}
@@ -32,6 +34,14 @@
 		<PlayerStreaks
 			ranking={stats.ranking}
 			minQualifyingMatchdays={stats.min_qualifying_matchdays}
+			{playerHref}
+			focus={view.focus}
+			onFocus={view.setFocus}
+		/>
+	{/if}
+	{#if !view.focus || goalkeepersFocused}
+		<PlayerGoalkeepers
+			ranking={stats.ranking}
 			{playerHref}
 			focus={view.focus}
 			onFocus={view.setFocus}

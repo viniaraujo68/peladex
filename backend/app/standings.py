@@ -195,6 +195,37 @@ def appearances(matchday: models.Matchday) -> dict[int, list[tuple[models.Match,
     return played
 
 
+def goalkeeper_appearances(
+    matchday: models.Matchday,
+    played: dict[int, list[tuple[models.Match, int]]],
+) -> dict[int, list[tuple[models.Match, int]]]:
+    fixed = {
+        (member.player_id, team.id)
+        for team in matchday.teams
+        for member in team.members
+        if member.goalkeeper
+    }
+    kept: dict[int, list[tuple[models.Match, int]]] = {}
+    for player_id, matches in played.items():
+        in_goal = [
+            (match, team_id)
+            for match, team_id in matches
+            if (player_id, team_id) in fixed or _rotating_goalkeeper(match, player_id, team_id)
+        ]
+        if in_goal:
+            kept[player_id] = in_goal
+    return kept
+
+
+def _rotating_goalkeeper(match: models.Match, player_id: int, team_id: int) -> bool:
+    return any(
+        change.kind == models.LINEUP_GOALKEEPER
+        and change.player_id == player_id
+        and change.team_id == team_id
+        for change in match.lineup_changes
+    )
+
+
 def present_players(matchday: models.Matchday) -> set[int]:
     present = {member.player_id for team in matchday.teams for member in team.members}
     for match in matchday.matches:

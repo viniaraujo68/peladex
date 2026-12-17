@@ -203,6 +203,13 @@ Além da tabela do dia, ranking e artilharia:
 - **Mínimo de presença** — médias, aproveitamento e "menos sofridos" só ranqueiam quem
   jogou pelo menos um terço das peladas do período (arredondado para cima). Quem fica abaixo
   aparece à parte, em cinza: com poucas peladas, a média é de um ou dois dias.
+- **Goleiros** — na aba Jogadores, quem jogou no gol no período: jogos no gol, gols sofridos
+  por jogo, jogos sem sofrer gol e aproveitamento no gol, de quem sofre menos por jogo para
+  quem sofre mais (empate desfeito por mais jogos no gol). Só contam os jogos em que a pelada
+  registra o goleiro: o fixo do time, menos nos jogos em que foi marcado como fora, e o de
+  rodízio daquele jogo. Pelada sem goleiro registrado não entra, e nenhum outro número muda.
+  Não há mínimo de jogos; a coluna de jogos no gol mostra o tamanho da amostra. A página do
+  jogador ganha o bloco "No gol" com os mesmos números e a maior sequência sem sofrer gol.
 - **Filtro de período** (tudo / 3 / 6 / 12 meses / intervalo) que vale para o ranking e
   os gráficos.
 - **Últimos 5** — aproveitamento nas cinco últimas peladas jogadas, e **presença** sobre as
@@ -270,6 +277,7 @@ volta com as opções.
 | `player` | os dois | os números de um jogador, as últimas peladas e com quem e contra quem ele rende |
 | `pairs` | os dois | as duplas que mais e menos rendem juntas, e quem passa pra quem |
 | `rivalries` | os dois | os confrontos mais desiguais, mais jogados e mais equilibrados |
+| `goalkeepers` | os dois | quem jogou no gol no período, de quem sofre menos gols por jogo para quem sofre mais |
 | `combo` | os dois | a campanha de um conjunto de jogadores no mesmo time, opcionalmente contra outro |
 | `recent_matchdays` | os dois | as últimas peladas, com times, jogos e artilheiros |
 | `my_groups` | `/mcp` | os grupos de que a conta é dona |

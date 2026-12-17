@@ -19,6 +19,7 @@ from .standings import (
     count_assists,
     count_goals,
     flipped,
+    goalkeeper_appearances,
     head_to_heads,
     opponent_of,
     partner_records,
@@ -76,6 +77,7 @@ class _DayEntry:
     mvp: bool
     single_match: bool
     conceded: list[int]
+    in_goal: list[tuple[int, int]]
 
 
 def player_names(db: DBSession, group_id: int) -> dict[int, str]:
@@ -191,6 +193,7 @@ def _credit_teams(agg: dict[int, Bucket], history: dict[int, list[_DayEntry]], i
         for member in team.members
     }
     played = appearances(matchday)
+    kept = goalkeeper_appearances(matchday, played)
     completers = [pid for pid in played if pid not in lineup_team]
     for player_id in [*lineup_team, *completers]:
         own_matches = played.get(player_id, [])
@@ -231,6 +234,10 @@ def _credit_teams(agg: dict[int, Bucket], history: dict[int, list[_DayEntry]], i
             mvp=matchday.mvp_player_id == player_id,
             single_match=is_single_match(matchday),
             conceded=conceded,
+            in_goal=[
+                scores(match, at_home=team_id == match.home_team_id)
+                for match, team_id in kept.get(player_id, [])
+            ],
         ))
 
 
@@ -303,13 +310,44 @@ def _streaks(entries: list[_DayEntry]) -> tuple[int, int]:
     return current, best
 
 
-def _best_clean_sheet_streak(entries: list[_DayEntry]) -> int:
+def _longest_clean_run(conceded: Iterable[int]) -> int:
     best = run = 0
-    for entry in entries:
-        for conceded in entry.conceded:
-            run = run + 1 if conceded == 0 else 0
-            best = max(best, run)
+    for goals in conceded:
+        run = run + 1 if goals == 0 else 0
+        best = max(best, run)
     return best
+
+
+def _best_clean_sheet_streak(entries: list[_DayEntry]) -> int:
+    return _longest_clean_run(goals for entry in entries for goals in entry.conceded)
+
+
+def goalkeeping_record(
+    entries: list[_DayEntry],
+    group: models.Group,
+) -> schemas.GoalkeepingOut | None:
+    kept = [score for entry in entries for score in entry.in_goal]
+    if not kept:
+        return None
+    record = Results()
+    for ours, theirs in kept:
+        record.add_result(ours, theirs)
+    conceded = [theirs for _, theirs in kept]
+    matches = len(kept)
+    clean_sheets = conceded.count(0)
+    return schemas.GoalkeepingOut(
+        matchdays=sum(1 for entry in entries if entry.in_goal),
+        matches=matches,
+        wins=record.wins,
+        draws=record.draws,
+        losses=record.losses,
+        win_rate=win_rate(record_points(record, group), matches, group) or 0.0,
+        goals_conceded=sum(conceded),
+        goals_conceded_per_match=sum(conceded) / matches,
+        clean_sheets=clean_sheets,
+        clean_sheet_rate=clean_sheets / matches,
+        best_clean_sheet_streak=_longest_clean_run(conceded),
+    )
 
 
 def _current_run(entries: list[_DayEntry], hit) -> int:
@@ -359,10 +397,17 @@ def bucket_rate(bucket: SideRecord, group: models.Group) -> float:
     return win_rate(bucket.points, bucket.matches, group) or 0.0
 
 
-def player_row(pid: int, name: str, bucket: Bucket, group: models.Group,
-                entries: list[_DayEntry], total_matchdays: int,
-                ranks: tuple[int | None, int | None] = (None, None),
-                period_matchdays: int | None = None) -> schemas.PlayerRow:
+def player_row(
+    pid: int,
+    name: str,
+    bucket: Bucket,
+    group: models.Group,
+    entries: list[_DayEntry],
+    total_matchdays: int,
+    ranks: tuple[int | None, int | None] = (None, None),
+    period_matchdays: int | None = None,
+    goalkeeping: schemas.GoalkeepingOut | None = None,
+) -> schemas.PlayerRow:
     days = bucket.matchdays
     matches = bucket.matches
     team_goals = bucket.team_goals
@@ -423,6 +468,7 @@ def player_row(pid: int, name: str, bucket: Bucket, group: models.Group,
         absent_matchdays=(total_matchdays - 1 - entries[-1].index) if entries else total_matchdays,
         rank=ranks[0],
         previous_rank=ranks[1],
+        goalkeeping=goalkeeping,
     )
 
 
@@ -460,8 +506,16 @@ def _ranking(current: _Snapshot, previous_ranks: dict[int, int], group: models.G
              names: dict[int, str]) -> list[schemas.PlayerRow]:
     total = len(current.matchdays)
     ranking = [
-        player_row(pid, names.get(pid, "?"), bucket, group, current.history.get(pid, []), total,
-                    (current.ranks.get(pid), previous_ranks.get(pid)))
+        player_row(
+            pid,
+            names.get(pid, "?"),
+            bucket,
+            group,
+            current.history.get(pid, []),
+            total,
+            (current.ranks.get(pid), previous_ranks.get(pid)),
+            goalkeeping=goalkeeping_record(current.history.get(pid, []), group),
+        )
         for pid, bucket in current.agg.items()
     ]
     ranking.sort(key=lambda r: (not r.qualified, -r.win_rate, -r.points, -r.goals, r.name))
@@ -625,9 +679,16 @@ def compute_player_detail(db: DBSession, group: models.Group, player_id: int,
     current = _snapshot(matchdays, group)
     previous = _snapshot(matchdays, group, dropped=1)
     entries = current.history.get(player_id, [])
-    summary = player_row(player_id, player.name, current.agg.get(player_id, Bucket()),
-                          group, entries, len(matchdays),
-                          (current.ranks.get(player_id), previous.ranks.get(player_id)))
+    summary = player_row(
+        player_id,
+        player.name,
+        current.agg.get(player_id, Bucket()),
+        group,
+        entries,
+        len(matchdays),
+        (current.ranks.get(player_id), previous.ranks.get(player_id)),
+        goalkeeping=goalkeeping_record(entries, group),
+    )
     rows = [schemas.PlayerMatchdayRow.model_validate(entry, from_attributes=True)
             for entry in reversed(entries)]
 
