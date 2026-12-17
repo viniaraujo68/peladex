@@ -120,7 +120,7 @@
 
 	const view = createGroupView({ tabIds: PUBLIC_TAB_IDS, defaultTab: DEFAULT_TAB });
 
-	const tabs = $derived(publicTabs());
+	const tabs = $derived(publicTabs().map((tab) => ({ ...tab, href: view.tabHref(tab.id) })));
 
 	const matchdayType = $derived(matchdayTypeParam(page.url.searchParams));
 	const period = $derived(periodParam(page.url.searchParams));
