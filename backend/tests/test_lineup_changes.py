@@ -1,3 +1,4 @@
+import time
 from datetime import date
 
 import pytest
@@ -183,6 +184,24 @@ def test_a_match_takes_a_bounded_number_of_lineup_changes():
     )
     assert "too_many_lineup_changes" in codes(result)
     assert not result.ok
+
+
+@pytest.mark.timing
+def test_a_200k_text_full_of_completers_parses_fast():
+    lines = []
+    for day in range(6):
+        lines += [
+            f"2026-0{day + 1}-10",
+            "A: " + ", ".join(f"p{n}" for n in range(40)),
+            "B: " + ", ".join(f"q{n}" for n in range(40)),
+        ]
+        for match in range(60):
+            lines += ["A 0x0 B", "Complete a: " + ", ".join(f"c{day}x{match}x{n}" for n in range(80))]
+        lines.append("---")
+    text = "\n".join(lines)[:200_000]
+    start = time.perf_counter()
+    parse(text)
+    assert time.perf_counter() - start < 2.0
 
 
 def test_a_completer_on_no_team_is_a_new_player_and_can_be_the_mvp():
