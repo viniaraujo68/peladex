@@ -12,7 +12,6 @@ from .player_stats import (
     aggregate,
     bucket_rate,
     count_by_matchdays,
-    day_team_map,
     is_single_match,
     player_names,
     player_row,
@@ -25,7 +24,10 @@ from .standings import (
     count_goals,
     flipped,
     head_to_heads,
+    opponent_of,
     partner_records,
+    played_matches,
+    present_players,
     record_points,
     scores,
     win_rate,
@@ -127,25 +129,17 @@ def compute_rivalries(db: DBSession, group: models.Group, min_matchdays: int, li
     )
 
 
-def _single_team(team_of: dict[int, int], player_ids: list[int]) -> int | None:
-    teams = {team_of.get(pid) for pid in player_ids}
-    if len(teams) != 1 or None in teams:
-        return None
-    return teams.pop()
-
-
-def _combo_sides(matchday: models.Matchday, together: list[int],
-                 against: list[int]) -> tuple[int, int | None] | None:
-    team_of = day_team_map(matchday)
-    our_team = _single_team(team_of, together)
-    if our_team is None:
-        return None
-    if not against:
-        return our_team, None
-    their_team = _single_team(team_of, against)
-    if their_team is None or their_team == our_team:
-        return None
-    return our_team, their_team
+def _combo_side(
+    match: models.Match,
+    sides: dict[int, list[int]],
+    together: list[int],
+    against: list[int],
+) -> int | None:
+    for team_id, player_ids in sides.items():
+        opponents = sides[opponent_of(match, team_id)]
+        if all(pid in player_ids for pid in together) and all(pid in opponents for pid in against):
+            return team_id
+    return None
 
 
 def _credit_side(records: dict[int, SideRecord], player_ids: list[int],
@@ -169,11 +163,6 @@ def _credit_combo_goals(records: dict[int, SideRecord], match: models.Match) -> 
             records[goal.assist_player_id].assists += 1
 
 
-def _is_combo_match(match: models.Match, our_team: int, their_team: int | None) -> bool:
-    teams = (match.home_team_id, match.away_team_id)
-    return our_team in teams and (their_team is None or their_team in teams)
-
-
 class _ComboTally(NamedTuple):
     days: list[models.Matchday]
     records: dict[int, SideRecord]
@@ -186,16 +175,16 @@ def _combo_tally(matchdays: list[models.Matchday], group: models.Group,
     days: list[models.Matchday] = []
     matches: list[models.Match] = []
     for matchday in matchdays:
-        sides = _combo_sides(matchday, together, against)
-        if sides is None:
-            continue
-        our_team, their_team = sides
-        played = [m for m in matchday.matches if _is_combo_match(m, our_team, their_team)]
-        for match in played:
+        played: list[models.Match] = []
+        for match, sides in played_matches(matchday):
+            our_team = _combo_side(match, sides, together, against)
+            if our_team is None:
+                continue
             ours, theirs = scores(match, at_home=match.home_team_id == our_team)
             _credit_side(records, together, ours, theirs)
             _credit_side(records, against, theirs, ours)
             _credit_combo_goals(records, match)
+            played.append(match)
         if played:
             days.append(matchday)
             matches.extend(played)
@@ -258,7 +247,7 @@ def compute_timeline(db: DBSession, group: models.Group,
         goals = count_goals(matchday.matches)
         assists = count_assists(matchday.matches)
         matches = len(matchday.matches)
-        players = sum(len(team.members) for team in matchday.teams)
+        players = len(present_players(matchday))
         for match in matchday.matches:
             high = max(match.home_score, match.away_score)
             low = min(match.home_score, match.away_score)

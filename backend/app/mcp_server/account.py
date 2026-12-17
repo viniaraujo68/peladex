@@ -59,8 +59,14 @@ Notes format, one thing per line:
 16/09/2026 @ Campo do Ze    <- the date opens a day; "@ venue" is optional
 BRANCO: tico, bento, duda   <- TEAM: its players
 BRANCO 2x1 AZUL: tico, tico (bento), lelo   <- a match, scorers after the colon
+Complete: lelo              <- under a match: lelo played it for the team a player short
+Complete: lelo no lugar de duda   <- lelo played it in place of duda, on duda's team
+Complete azul: lelo         <- names the team when both or neither are a player short
+Fora: duda                  <- duda is lined up but did not play this match
 MVP: tico
+Obs: anything else about the day   <- the day's notes
 ---                         <- separates one day from the next
+A completer plays only the matches listed under: write their goals as any other scorer's. \
 In the scorers, "tico (bento)" is a goal by tico assisted by bento, "tico (gc)" is an own goal \
 by tico (it counts for the other team) and "tico x2" is two goals. Scores use "2x1", "2-1" or \
 "2:1", and "MVP tico" works without the colon. Scorers may be missing: the score is what counts."""
@@ -213,6 +219,7 @@ def preview_text(db: DBSession, group: models.Group, text: str) -> dict[str, Any
                 "date": day.date,
                 "venue": day.venue,
                 "mvp": day.mvp,
+                **({"notes": day.notes} if day.notes else {}),
                 "already_exists": day.already_exists,
                 "teams": [{"name": team.name, "players": team.players} for team in day.teams],
                 "matches": [
@@ -227,6 +234,10 @@ def preview_text(db: DBSession, group: models.Group, text: str) -> dict[str, Any
                              **({"own_goal": True} if goal.own_goal else {})}
                             for goal in match.goals
                         ],
+                        **({"lineup_changes": [
+                            {"team": change.team, "player": change.player, "kind": change.kind}
+                            for change in match.lineup_changes
+                        ]} if match.lineup_changes else {}),
                     }
                     for match in day.matches
                 ],

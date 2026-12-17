@@ -385,6 +385,14 @@ def _goal_note(goal: schemas.GoalOut) -> str:
     return goal.player_name
 
 
+def _lineup_change_note(
+    change: schemas.LineupChangeOut,
+    match: schemas.MatchOut,
+) -> dict[str, str]:
+    team = match.home_team_name if change.team_id == match.home_team_id else match.away_team_name
+    return {"player": change.player_name, "team": team, "kind": change.kind}
+
+
 def _day_out(day: schemas.MatchdayOut, group: models.Group) -> dict[str, Any]:
     champion = next((row.name for row in day.standings if row.team_id == day.champion_team_id),
                     None)
@@ -410,6 +418,9 @@ def _day_out(day: schemas.MatchdayOut, group: models.Group) -> dict[str, Any]:
                 "score": f"{match.home_team_name} {match.home_score}x{match.away_score} "
                          f"{match.away_team_name}",
                 **_when(group.track_scorers, goals=[_goal_note(goal) for goal in match.goals]),
+                **_when(bool(match.lineup_changes), lineup_changes=[
+                    _lineup_change_note(change, match) for change in match.lineup_changes
+                ]),
             }
             for match in day.matches
         ],

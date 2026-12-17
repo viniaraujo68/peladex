@@ -194,6 +194,8 @@ def delete_group(group_id: schemas.PathId, user: models.User = Depends(require_o
     opts = {"synchronize_session": False}
     db.execute(sa_delete(models.Goal).where(models.Goal.match_id.in_(match_ids)),
                execution_options=opts)
+    db.execute(sa_delete(models.LineupChange).where(models.LineupChange.match_id.in_(match_ids)),
+               execution_options=opts)
     db.execute(sa_delete(models.Match).where(models.Match.matchday_id.in_(matchday_ids)),
                execution_options=opts)
     db.execute(sa_delete(models.TeamMember).where(models.TeamMember.team_id.in_(team_ids)),

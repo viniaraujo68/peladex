@@ -14,14 +14,19 @@ from sqlmodel import select
 from . import models, players, schemas
 from .standings import (
     Results,
+    appearances,
     champion_team_id,
     count_assists,
     count_goals,
     flipped,
     head_to_heads,
+    opponent_of,
     partner_records,
+    played_matches,
     ranked_tallies,
     record_points,
+    result_points,
+    scores,
     tally,
     win_rate,
 )
@@ -93,6 +98,7 @@ def active_matchdays(db: DBSession, group_id: int, date_from=None,
             .options(
                 selectinload(models.Matchday.teams).selectinload(models.Team.members),
                 selectinload(models.Matchday.matches).selectinload(models.Match.goals),
+                selectinload(models.Matchday.matches).selectinload(models.Match.lineup_changes),
             )
         ).all()
     )
@@ -152,54 +158,80 @@ def matchday_assists(matchday: models.Matchday) -> dict[int, int]:
     return counts
 
 
+def _personal_record(
+    played: list[tuple[models.Match, int]],
+    group: models.Group,
+) -> tuple[SideRecord, list[int]]:
+    record = SideRecord()
+    conceded: list[int] = []
+    for match, team_id in played:
+        ours, theirs = scores(match, at_home=team_id == match.home_team_id)
+        record.matches += 1
+        record.add_result(ours, theirs)
+        record.team_goals += ours
+        record.goals_conceded += theirs
+        conceded.append(theirs)
+    record.points = record_points(record, group)
+    return record, conceded
+
+
 def _credit_teams(agg: dict[int, Bucket], history: dict[int, list[_DayEntry]], index: int,
                   matchday: models.Matchday, group: models.Group,
                   goals: dict[int, int], assists: dict[int, int]) -> None:
     tallies = tally(matchday, group)
     champion = champion_team_id(tallies, group)
-    conceded: dict[int, list[int]] = defaultdict(list)
-    for match in sorted(matchday.matches, key=lambda m: (m.sort_index, m.id or 0)):
-        conceded[match.home_team_id].append(match.away_score)
-        conceded[match.away_team_id].append(match.home_score)
     positions = {
         row.team.id: position
         for position, row in enumerate(ranked_tallies(tallies, group), start=1)
     }
-    for team in matchday.teams:
-        row = tallies[team.id]
-        is_champion = champion is not None and team.id == champion
-        for member in team.members:
-            bucket = agg[member.player_id]
-            bucket.matchdays += 1
-            bucket.matches += row.played
-            bucket.wins += row.wins
-            bucket.draws += row.draws
-            bucket.losses += row.losses
-            bucket.points += row.points
-            bucket.team_goals += row.goals_for
-            bucket.goals_conceded += row.goals_against
-            if is_champion:
-                bucket.titles += 1
-            history[member.player_id].append(_DayEntry(
-                index=index,
-                matchday_id=matchday.id,
-                date=matchday.date,
-                team_name=team.name,
-                points=row.points,
-                played=row.played,
-                wins=row.wins,
-                draws=row.draws,
-                losses=row.losses,
-                win_rate=row.win_rate,
-                champion=is_champion,
-                position=positions[team.id],
-                teams=len(positions),
-                goals=goals.get(member.player_id, 0),
-                assists=assists.get(member.player_id, 0),
-                mvp=matchday.mvp_player_id == member.player_id,
-                single_match=is_single_match(matchday),
-                conceded=conceded[team.id],
-            ))
+    team_names = {team.id: team.name for team in matchday.teams}
+    lineup_team = {
+        member.player_id: team.id
+        for team in matchday.teams
+        for member in team.members
+    }
+    played = appearances(matchday)
+    completers = [pid for pid in played if pid not in lineup_team]
+    for player_id in [*lineup_team, *completers]:
+        own_matches = played.get(player_id, [])
+        team_id = lineup_team[player_id] if player_id in lineup_team else own_matches[0][1]
+        record, conceded = _personal_record(own_matches, group)
+        is_champion = (
+            champion is not None
+            and player_id in lineup_team
+            and team_id == champion
+        )
+        bucket = agg[player_id]
+        bucket.matchdays += 1
+        bucket.matches += record.matches
+        bucket.wins += record.wins
+        bucket.draws += record.draws
+        bucket.losses += record.losses
+        bucket.points += record.points
+        bucket.team_goals += record.team_goals
+        bucket.goals_conceded += record.goals_conceded
+        if is_champion:
+            bucket.titles += 1
+        history[player_id].append(_DayEntry(
+            index=index,
+            matchday_id=matchday.id,
+            date=matchday.date,
+            team_name=team_names[team_id],
+            points=record.points,
+            played=record.matches,
+            wins=record.wins,
+            draws=record.draws,
+            losses=record.losses,
+            win_rate=win_rate(record.points, record.matches, group) or 0.0,
+            champion=is_champion,
+            position=positions[team_id],
+            teams=len(positions),
+            goals=goals.get(player_id, 0),
+            assists=assists.get(player_id, 0),
+            mvp=matchday.mvp_player_id == player_id,
+            single_match=is_single_match(matchday),
+            conceded=conceded,
+        ))
 
 
 def _credit_individuals(agg: dict[int, Bucket], matchday: models.Matchday,
@@ -494,14 +526,6 @@ def compute_evolution(db: DBSession, group: models.Group, period: schemas.Period
     return schemas.EvolutionOut(dates=dates, series=out)
 
 
-def day_team_map(matchday: models.Matchday) -> dict[int, int]:
-    team_of: dict[int, int] = {}
-    for team in matchday.teams:
-        for member in team.members:
-            team_of[member.player_id] = team.id
-    return team_of
-
-
 @dataclass(slots=True)
 class _PairRecord:
     days: int = 0
@@ -513,29 +537,25 @@ def _player_totals(matchdays: list[models.Matchday], group: models.Group,
                    player_id: int) -> _PairRecord:
     total = _PairRecord()
     for matchday in matchdays:
-        my_team = day_team_map(matchday).get(player_id)
-        if my_team is None:
-            continue
-        row = tally(matchday, group)[my_team]
-        if row.played == 0:
+        played = appearances(matchday).get(player_id)
+        if not played:
             continue
         total.days += 1
-        total.matches += row.played
-        total.points += row.points
+        for match, team_id in played:
+            ours, theirs = scores(match, at_home=team_id == match.home_team_id)
+            total.matches += 1
+            total.points += result_points(ours, theirs, group)
     return total
 
 
 def _days_facing_only(matchdays: list[models.Matchday], player_id: int) -> Counter[int]:
     days: Counter[int] = Counter()
     for matchday in matchdays:
-        team_of = day_team_map(matchday)
-        my_team = team_of.get(player_id)
         foes = [
-            {pid for pid, team in team_of.items()
-             if team == (match.away_team_id if match.home_team_id == my_team
-                         else match.home_team_id)}
-            for match in matchday.matches
-            if my_team is not None and my_team in (match.home_team_id, match.away_team_id)
+            set(sides[opponent_of(match, team_id)])
+            for match, sides in played_matches(matchday)
+            for team_id, player_ids in sides.items()
+            if player_id in player_ids
         ]
         if foes:
             days.update(set.intersection(*foes))

@@ -170,12 +170,22 @@ class GoalIn(BaseModel):
     assist_player_id: Id | None = None
 
 
+LineupChangeKind = Literal["in", "out"]
+
+
+class LineupChangeIn(BaseModel):
+    team_index: int = Field(ge=0)
+    player_id: Id
+    kind: LineupChangeKind
+
+
 class MatchIn(BaseModel):
     home_team_index: int = Field(ge=0)
     away_team_index: int = Field(ge=0)
     home_score: int = Field(default=0, ge=0, le=MAX_SCORE)
     away_score: int = Field(default=0, ge=0, le=MAX_SCORE)
     goals: list[GoalIn] = Field(default=[], max_length=2 * MAX_SCORE)
+    lineup_changes: list[LineupChangeIn] = Field(default=[], max_length=2 * MAX_TEAM_PLAYERS)
 
 
 class TeamIn(BaseModel):
@@ -203,6 +213,13 @@ class GoalOut(BaseModel):
     assist_name: str | None = None
 
 
+class LineupChangeOut(BaseModel):
+    team_id: int
+    player_id: int
+    player_name: str
+    kind: LineupChangeKind
+
+
 class MatchOut(BaseModel):
     id: int
     sort_index: int
@@ -213,6 +230,7 @@ class MatchOut(BaseModel):
     home_score: int
     away_score: int
     goals: list[GoalOut]
+    lineup_changes: list[LineupChangeOut] = []
 
 
 class TeamMemberOut(BaseModel):
@@ -542,12 +560,19 @@ class ImportGoalPreview(BaseModel):
     assist: str | None = None
 
 
+class ImportLineupChangePreview(BaseModel):
+    team: str
+    player: str
+    kind: LineupChangeKind
+
+
 class ImportMatchPreview(BaseModel):
     home_team: str
     away_team: str
     home_score: int
     away_score: int
     goals: list[ImportGoalPreview]
+    lineup_changes: list[ImportLineupChangePreview] = []
 
 
 class ImportTeamPreview(BaseModel):

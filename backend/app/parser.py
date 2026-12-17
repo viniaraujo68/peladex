@@ -14,6 +14,10 @@ RESERVED_MVP = {"mvp", "craque", "destaque"}
 RESERVED_DATE = {"data", "dia"}
 RESERVED_NOTES = {"obs", "nota", "notas", "observacao", "observacoes"}
 RESERVED = RESERVED_VENUE | RESERVED_MVP | RESERVED_DATE | RESERVED_NOTES
+COMPLETER_HEADS = {"complete", "completa", "completou"}
+LEFT_OUT_HEADS = {"fora", "saiu"}
+LINEUP_IN = "in"
+LINEUP_OUT = "out"
 BARE_HEADS = {"mvp", "local", "obs"}
 
 MAX_NAME_TOKENS = 8
@@ -41,6 +45,10 @@ COLON_MATCH_RE = re.compile(
 CLOCK_RE = re.compile(r"^\d{1,2}(?::|h)\d{2}h?$")
 OWN_GOAL_WORDS = {"gc", "ct", "contra", "og", "gol contra"}
 VENUE_SPLIT_RE = re.compile(r"\s+@\s*(?P<venue>.+)$")
+IN_PLACE_OF_RE = re.compile(
+    r"^(?P<player>.+?)\s+no lugar d[eoa]\s+(?P<replaced>.+)$",
+    re.IGNORECASE,
+)
 MULT_PREFIX_RE = re.compile(r"^(\d{1,2})\s*[xX×]\s*(.+)$")
 MULT_SUFFIX_RE = re.compile(r"^(.+?)\s*(?:[xX×]\s*(\d{1,2})|\((\d{1,2})\))$")
 BARE_MULT_RE = re.compile(r"^[xX×]\s*(\d{1,2})$")
@@ -117,6 +125,13 @@ ISSUE_MESSAGES = {
     "goal_count_mismatch": "{home} {home_score}x{away_score} {away}: {expected} goal(s) in the score, {scored} scorer(s) written.",
     "goal_side_mismatch": "{home} {home_score}x{away_score} {away}: the scorers add up to {home_scored}x{away_scored}.",
     "mvp_not_playing": "MVP \u201c{player}\u201d is not lined up on this day.",
+    "lineup_change_without_match": "A completer or a player out goes under the match line it belongs to.",
+    "lineup_change_off_match": "{team} does not play {home} x {away}.",
+    "completer_in_match": "\u201c{player}\u201d already plays {home} x {away} for {team}.",
+    "completer_team_unknown": "Could not tell which team \u201c{player}\u201d completed in {home} x {away}. Write it as \u201cComplete {home}: {player}\u201d.",
+    "left_out_not_in_match": "\u201c{player}\u201d is not lined up for {home} or {away}.",
+    "duplicate_lineup_change": "\u201c{player}\u201d already has a change in {home} x {away}.",
+    "scorer_left_out": "\u201c{player}\u201d scored in {home} x {away}, but was marked out of that match.",
     "bad_date": "Could not read the date \u201c{value}\u201d.",
     "outside_matchday": "Line outside a matchday.",
     "unexpected_line": "Could not understand this line.",
@@ -149,6 +164,13 @@ class ParsedGoal:
 
 
 @dataclass
+class ParsedLineupChange:
+    team: str
+    player: str
+    kind: str
+
+
+@dataclass
 class ParsedMatch:
     line: int
     home_team: str
@@ -156,6 +178,7 @@ class ParsedMatch:
     home_score: int
     away_score: int
     goals: list[ParsedGoal] = field(default_factory=list)
+    lineup_changes: list[ParsedLineupChange] = field(default_factory=list)
 
 
 @dataclass
@@ -312,13 +335,17 @@ class _MatchdayBuilder:
         known_players: dict[str, str],
         track_scorers: bool,
         today: date,
+        outfield_players: int | None = None,
     ):
         self.day = ParsedMatchday(line=line)
         self.known = known_players
         self.track_scorers = track_scorers
         self.today = today
+        self.outfield_players = outfield_players
         self.roster: dict[str, str] = {}
         self.team_of: dict[str, str] = {}
+        self.completers: dict[str, str] = {}
+        self.pending_goals: list[tuple[ParsedMatch, int, str, str]] = []
         self.issues: list[ParseIssue] = []
         self.new_players: list[str] = []
 
@@ -329,6 +356,8 @@ class _MatchdayBuilder:
         key = normalize(raw)
         if key in self.roster:
             return self.roster[key]
+        if key in self.completers:
+            return self.completers[key]
         if key in self.known:
             return self.known[key]
         return display_name(raw)
@@ -432,10 +461,114 @@ class _MatchdayBuilder:
             self.add_goals(line, match, goals_text, text)
         return match
 
+    def match_roster(self, match: ParsedMatch) -> dict[str, tuple[str, str]]:
+        roster: dict[str, tuple[str, str]] = {}
+        for team in (match.home_team, match.away_team):
+            for name in self.team_players(team):
+                roster[normalize(name)] = (name, team)
+        for change in match.lineup_changes:
+            key = normalize(change.player)
+            if change.kind == LINEUP_OUT:
+                roster.pop(key, None)
+            else:
+                roster[key] = (change.player, change.team)
+        return roster
+
+    def add_lineup_changes(self, line: int, match: ParsedMatch | None, head: str, body: str,
+                           text: str) -> None:
+        if match is None:
+            self.issue(line, SEVERITY_ERROR, "lineup_change_without_match", text)
+            return
+        kind_word, _, team_raw = head.partition(" ")
+        kind = LINEUP_OUT if kind_word in LEFT_OUT_HEADS else LINEUP_IN
+        team = None
+        if team_raw.strip():
+            team = self.find_team(team_raw)
+            if team not in (match.home_team, match.away_team):
+                self.issue(line, SEVERITY_ERROR, "lineup_change_off_match", text,
+                           team=team or team_raw.strip(), **_score_params(match))
+                return
+        for item in re.split(r"[,;]", body):
+            if not item.strip():
+                continue
+            if kind == LINEUP_OUT:
+                self.mark_out(line, match, team, item.strip(), text)
+                continue
+            in_place = IN_PLACE_OF_RE.match(item.strip())
+            if in_place:
+                replaced_team = self.mark_out(line, match, team, in_place.group("replaced"), text)
+                if replaced_team is not None:
+                    self.mark_in(line, match, replaced_team, in_place.group("player"), text)
+            else:
+                self.mark_in(line, match, team, item.strip(), text)
+
+    def changed_in(self, match: ParsedMatch, key: str) -> bool:
+        return any(normalize(change.player) == key for change in match.lineup_changes)
+
+    def mark_out(self, line: int, match: ParsedMatch, team: str | None, raw: str,
+                 text: str) -> str | None:
+        player = self.canonical_player(raw)
+        key = normalize(player)
+        lineup_team = self.team_of.get(key)
+        if lineup_team not in (match.home_team, match.away_team) or team not in (None, lineup_team):
+            self.issue(line, SEVERITY_ERROR, "left_out_not_in_match", text,
+                       player=player, **_score_params(match))
+            return None
+        if self.changed_in(match, key):
+            self.issue(line, SEVERITY_ERROR, "duplicate_lineup_change", text,
+                       player=player, **_score_params(match))
+            return None
+        match.lineup_changes.append(ParsedLineupChange(lineup_team, player, LINEUP_OUT))
+        return lineup_team
+
+    def mark_in(self, line: int, match: ParsedMatch, team: str | None, raw: str,
+                text: str) -> None:
+        player = self.canonical_player(raw)
+        key = normalize(player)
+        if not key:
+            return
+        if len(player) > MAX_NAME_LENGTH:
+            self.issue(line, SEVERITY_ERROR, "name_too_long", text,
+                       team=team or match.home_team, limit=MAX_NAME_LENGTH)
+            return
+        lineup_team = self.team_of.get(key)
+        if lineup_team in (match.home_team, match.away_team):
+            self.issue(line, SEVERITY_ERROR, "completer_in_match", text,
+                       player=player, team=lineup_team, **_score_params(match))
+            return
+        if self.changed_in(match, key):
+            self.issue(line, SEVERITY_ERROR, "duplicate_lineup_change", text,
+                       player=player, **_score_params(match))
+            return
+        team = team or self.short_team(match)
+        if team is None:
+            self.issue(line, SEVERITY_ERROR, "completer_team_unknown", text,
+                       player=player, **_score_params(match))
+            return
+        if key not in self.known and key not in self.roster and key not in self.completers:
+            self.new_players.append(player)
+            self.warn_similar(line, player, key, text)
+        if lineup_team is None:
+            self.completers.setdefault(key, player)
+        match.lineup_changes.append(ParsedLineupChange(team, player, LINEUP_IN))
+
+    def short_team(self, match: ParsedMatch) -> str | None:
+        sizes = {match.home_team: 0, match.away_team: 0}
+        for _, team in self.match_roster(match).values():
+            sizes[team] += 1
+        if self.outfield_players is not None:
+            short = [team for team, size in sizes.items() if size < self.outfield_players]
+        else:
+            fewest = min(sizes.values())
+            short = [team for team, size in sizes.items() if size == fewest]
+        return short[0] if len(short) == 1 else None
+
     def add_goals(self, line: int, match: ParsedMatch, text_body: str, text: str) -> None:
-        pool: dict[str, str] = {}
-        for name in self.team_players(match.home_team) + self.team_players(match.away_team):
-            pool[normalize(name)] = name
+        self.pending_goals.append((match, line, text_body, text))
+
+    def resolve_goals(self, line: int, match: ParsedMatch, text_body: str, text: str) -> None:
+        roster = self.match_roster(match)
+        pool = {key: name for key, (name, _) in roster.items()}
 
         entries: list[_GoalEntry] = []
         pending_own_goal = False
@@ -477,9 +610,13 @@ class _MatchdayBuilder:
             key = normalize(name_part)
             resolved = pool.get(key)
             if resolved is None:
-                resolved = self.roster.get(key)
+                resolved = self.roster.get(key) or self.completers.get(key)
                 if resolved is None:
                     self.issue(line, SEVERITY_WARNING, "unknown_scorer", text, player=name_part)
+                    continue
+                if self.team_of.get(key) in (match.home_team, match.away_team):
+                    self.issue(line, SEVERITY_ERROR, "scorer_left_out", text,
+                               player=resolved, home=match.home_team, away=match.away_team)
                     continue
                 if entry.own_goal:
                     self.issue(line, SEVERITY_ERROR, "own_goal_off_match", text,
@@ -497,13 +634,13 @@ class _MatchdayBuilder:
                     team=self.team_of.get(key, "?"),
                 )
                 continue
-            scorer_team = self.team_of.get(normalize(resolved), match.home_team)
+            scorer_team = roster[normalize(resolved)][1]
             if entry.own_goal:
                 credited = match.away_team if scorer_team == match.home_team else match.home_team
             else:
                 credited = scorer_team
 
-            assist = self.resolve_assist(line, entry, resolved, scorer_team, pool, text)
+            assist = self.resolve_assist(line, entry, resolved, scorer_team, roster, text)
             if len(match.goals) + entry.count > match.home_score + match.away_score:
                 self.issue(line, SEVERITY_ERROR, "too_many_goals", text,
                            **_score_params(match))
@@ -513,7 +650,7 @@ class _MatchdayBuilder:
                                               own_goal=entry.own_goal, assist=assist))
 
     def resolve_assist(self, line: int, entry: _GoalEntry, scorer: str, scorer_team: str,
-                       pool: dict[str, str], text: str) -> str | None:
+                       roster: dict[str, tuple[str, str]], text: str) -> str | None:
         raw = entry.assist
         if raw is None:
             return None
@@ -522,14 +659,15 @@ class _MatchdayBuilder:
                        player=scorer, assist=raw)
             return None
         key = normalize(raw)
-        resolved = pool.get(key) or self.roster.get(key)
+        playing = roster.get(key)
+        resolved = playing[0] if playing else self.roster.get(key) or self.completers.get(key)
         if resolved is None:
             self.issue(line, SEVERITY_WARNING, "unknown_assist", text, player=raw)
             return None
         if normalize(resolved) == normalize(scorer):
             self.issue(line, SEVERITY_WARNING, "self_assist", text, player=scorer)
             return None
-        assist_team = self.team_of.get(normalize(resolved))
+        assist_team = playing[1] if playing else None
         if assist_team != scorer_team:
             self.issue(line, SEVERITY_WARNING, "assist_other_team", text,
                        assist=resolved, player=scorer)
@@ -537,6 +675,8 @@ class _MatchdayBuilder:
         return resolved
 
     def finish(self) -> ParsedMatchday:
+        for match, line, text_body, text in self.pending_goals:
+            self.resolve_goals(line, match, text_body, text)
         if self.day.date is None:
             self.issue(self.day.line, SEVERITY_ERROR, "missing_date")
         elif not matchday_date_allowed(self.day.date, self.today):
@@ -584,7 +724,7 @@ class _MatchdayBuilder:
         if self.day.mvp:
             self.day.mvp = self.canonical_player(self.day.mvp)
             key = normalize(self.day.mvp)
-            if key not in self.team_of:
+            if key not in self.team_of and key not in self.completers:
                 self.issue(
                     self.day.line,
                     SEVERITY_ERROR,
@@ -600,6 +740,7 @@ def parse(
     default_year: int | None = None,
     track_scorers: bool = True,
     today: date | None = None,
+    outfield_players: int | None = None,
 ) -> ParseResult:
     today = today or date.today()
     known = {normalize(name): name for name in (known_players or [])}
@@ -643,7 +784,7 @@ def parse(
             rest = rest[1:]
         if as_date is not None and ":" not in " ".join(rest):
             close()
-            builder = _MatchdayBuilder(index, known, track_scorers, today)
+            builder = _MatchdayBuilder(index, known, track_scorers, today, outfield_players)
             builder.day.date = as_date
             builder.day.raw_date = date_part.strip()
             if venue_match:
@@ -659,7 +800,7 @@ def parse(
 
         if sep and head_key in RESERVED:
             if builder is None:
-                builder = _MatchdayBuilder(index, known, track_scorers, today)
+                builder = _MatchdayBuilder(index, known, track_scorers, today, outfield_players)
             value = tail.strip()
             if head_key in RESERVED_VENUE:
                 builder.set_venue(index, value, line)
@@ -676,13 +817,19 @@ def parse(
                 builder.day.notes = (builder.day.notes + "\n" + value).strip()
             continue
 
+        if sep and head_key.partition(" ")[0] in COMPLETER_HEADS | LEFT_OUT_HEADS:
+            if builder is None:
+                builder = _MatchdayBuilder(index, known, track_scorers, today, outfield_players)
+            builder.add_lineup_changes(index, last_match, head_key, tail, line)
+            continue
+
         match_on_head = MATCH_RE.match(head) if sep else None
         match_on_line = MATCH_RE.match(line) if not sep else None
         colon_score = COLON_MATCH_RE.match(line) if sep and match_on_head is None else None
 
         if colon_score:
             if builder is None:
-                builder = _MatchdayBuilder(index, known, track_scorers, today)
+                builder = _MatchdayBuilder(index, known, track_scorers, today, outfield_players)
             last_match = builder.add_match(
                 index,
                 colon_score.group("home"),
@@ -696,7 +843,7 @@ def parse(
 
         if sep and match_on_head is None:
             if builder is None:
-                builder = _MatchdayBuilder(index, known, track_scorers, today)
+                builder = _MatchdayBuilder(index, known, track_scorers, today, outfield_players)
             builder.add_team(index, head, tail, line)
             last_match = None
             continue
@@ -704,7 +851,7 @@ def parse(
         hit = match_on_head or match_on_line
         if hit:
             if builder is None:
-                builder = _MatchdayBuilder(index, known, track_scorers, today)
+                builder = _MatchdayBuilder(index, known, track_scorers, today, outfield_players)
             last_match = builder.add_match(
                 index, hit.group("home"), int(hit.group("hs")),
                 hit.group("away"), int(hit.group("as")),

@@ -147,6 +147,15 @@ def serialize_matchday(
                 )
                 for goal in goals_in_order(match)
             ],
+            lineup_changes=[
+                schemas.LineupChangeOut(
+                    team_id=change.team_id,
+                    player_id=change.player_id,
+                    player_name=names.get(change.player_id, "?"),
+                    kind=change.kind,
+                )
+                for change in sorted(match.lineup_changes, key=lambda c: c.id or 0)
+            ],
         )
         for match in sorted(matchday.matches, key=lambda m: (m.sort_index, m.id))
     ]
