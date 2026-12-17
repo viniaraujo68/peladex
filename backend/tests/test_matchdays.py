@@ -364,3 +364,15 @@ def test_an_empty_old_or_oversized_matchday_is_refused(api, group, body, code):
     )
     assert r.status_code == 422
     assert r.json()["detail"]["code"] == code
+
+
+def test_nul_characters_leave_the_notes_of_the_form(api, group):
+    a, b = api.player(group), api.player(group)
+    day = api.matchday(
+        group,
+        "2026-09-16",
+        teams(("BRANCO", [a]), ("AZUL", [b])),
+        [{"home_team_index": 0, "away_team_index": 1, "home_score": 0, "away_score": 0}],
+        notes="frio\x00 e chuva",
+    )
+    assert day["notes"] == "frio e chuva"

@@ -4,7 +4,7 @@ from difflib import get_close_matches
 from typing import Annotated, Literal
 
 from fastapi import HTTPException
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, model_validator
 from sqlmodel import Session as DBSession
 from sqlmodel import select
 
@@ -13,7 +13,6 @@ from .limits import (
     MAX_MATCHDAY_GOALS,
     MAX_MATCHDAY_MATCHES,
     MAX_MATCHDAY_TEAMS,
-    MAX_NOTES_LENGTH,
     MAX_TEAM_PLAYERS,
     matchday_date_allowed,
 )
@@ -102,9 +101,8 @@ class NamedMatchday(BaseModel):
         default=None,
         description="The day's MVP: a player on one of the teams or a completer.",
     )
-    notes: str | None = Field(
+    notes: schemas.Notes | None = Field(
         default=None,
-        max_length=MAX_NOTES_LENGTH,
         description="Anything else about the day, kept as the day's notes.",
     )
     teams: list[NamedTeam] = Field(
@@ -115,11 +113,6 @@ class NamedMatchday(BaseModel):
         max_length=MAX_MATCHDAY_MATCHES,
         description="The matches, in the order they were played.",
     )
-
-    @field_validator("notes")
-    @classmethod
-    def _printable_notes(cls, notes: str | None) -> str | None:
-        return notes.replace("\x00", "") if notes else notes
 
     @model_validator(mode="after")
     def _bounded(self) -> "NamedMatchday":
