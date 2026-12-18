@@ -515,10 +515,11 @@ export default {
 	'apiError.not_found': 'Address not found.',
 	'apiError.method_not_allowed': 'Operation not allowed.',
 
-	'settings.tracking': 'What to record',
-	'settings.trackScorers': 'Record who scored',
-	'settings.trackAssists': 'Record who assisted',
-	'settings.trackAssistsNeedsScorers': 'Needs “record who scored” turned on.',
+	'settings.tracking': 'What new days record',
+	'tracking.label': 'What to record',
+	'tracking.score': 'Score only',
+	'tracking.scorers': 'Who scored',
+	'tracking.assists': 'Goals and assists',
 	'settings.renameMovesLink':
 		'Changing the name changes the group link. The old link will stop working.',
 	'day.assist': 'Assist',

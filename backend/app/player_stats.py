@@ -45,11 +45,29 @@ class SideRecord(Results):
     assists: int = 0
     team_goals: int = 0
     goals_conceded: int = 0
+    scorer_matches: int = 0
+    scorer_team_goals: int = 0
+    assist_matches: int = 0
+    assist_team_goals: int = 0
+
+    def add_match(self, matchday: models.Matchday, ours: int, theirs: int) -> None:
+        self.matches += 1
+        self.add_result(ours, theirs)
+        self.team_goals += ours
+        self.goals_conceded += theirs
+        if matchday.covers_scorers:
+            self.scorer_matches += 1
+            self.scorer_team_goals += ours
+        if matchday.covers_assists:
+            self.assist_matches += 1
+            self.assist_team_goals += ours
 
 
 @dataclass(slots=True)
 class Bucket(SideRecord):
     matchdays: int = 0
+    scorer_matchdays: int = 0
+    assist_matchdays: int = 0
     mvp_count: int = 0
     titles: int = 0
     top_scorer_matchdays: int = 0
@@ -72,8 +90,8 @@ class _DayEntry:
     champion: bool
     position: int
     teams: int
-    goals: int
-    assists: int
+    goals: int | None
+    assists: int | None
     mvp: bool
     single_match: bool
     conceded: list[int]
@@ -137,6 +155,13 @@ def selected_matchdays(db: DBSession, group_id: int, period: schemas.Period) -> 
     return select_days(active_matchdays(db, group_id, period.date_from, period.date_to), period)
 
 
+def tracking_coverage(matchdays: list[models.Matchday]) -> schemas.TrackingCoverage:
+    return schemas.TrackingCoverage(
+        scorer_matchdays=sum(1 for matchday in matchdays if matchday.covers_scorers),
+        assist_matchdays=sum(1 for matchday in matchdays if matchday.covers_assists),
+    )
+
+
 def matchday_goals(matchday: models.Matchday) -> dict[int, int]:
     counts: dict[int, int] = defaultdict(int)
     for match in matchday.matches:
@@ -162,16 +187,14 @@ def matchday_assists(matchday: models.Matchday) -> dict[int, int]:
 
 def _personal_record(
     played: list[tuple[models.Match, int]],
+    matchday: models.Matchday,
     group: models.Group,
 ) -> tuple[SideRecord, list[int]]:
     record = SideRecord()
     conceded: list[int] = []
     for match, team_id in played:
         ours, theirs = scores(match, at_home=team_id == match.home_team_id)
-        record.matches += 1
-        record.add_result(ours, theirs)
-        record.team_goals += ours
-        record.goals_conceded += theirs
+        record.add_match(matchday, ours, theirs)
         conceded.append(theirs)
     record.points = record_points(record, group)
     return record, conceded
@@ -198,7 +221,7 @@ def _credit_teams(agg: dict[int, Bucket], history: dict[int, list[_DayEntry]], i
     for player_id in [*lineup_team, *completers]:
         own_matches = played.get(player_id, [])
         team_id = lineup_team[player_id] if player_id in lineup_team else own_matches[0][1]
-        record, conceded = _personal_record(own_matches, group)
+        record, conceded = _personal_record(own_matches, matchday, group)
         is_champion = (
             champion is not None
             and player_id in lineup_team
@@ -213,6 +236,12 @@ def _credit_teams(agg: dict[int, Bucket], history: dict[int, list[_DayEntry]], i
         bucket.points += record.points
         bucket.team_goals += record.team_goals
         bucket.goals_conceded += record.goals_conceded
+        bucket.scorer_matches += record.scorer_matches
+        bucket.scorer_team_goals += record.scorer_team_goals
+        bucket.assist_matches += record.assist_matches
+        bucket.assist_team_goals += record.assist_team_goals
+        bucket.scorer_matchdays += matchday.covers_scorers
+        bucket.assist_matchdays += matchday.covers_assists
         if is_champion:
             bucket.titles += 1
         history[player_id].append(_DayEntry(
@@ -229,8 +258,8 @@ def _credit_teams(agg: dict[int, Bucket], history: dict[int, list[_DayEntry]], i
             champion=is_champion,
             position=positions[team_id],
             teams=len(positions),
-            goals=goals.get(player_id, 0),
-            assists=assists.get(player_id, 0),
+            goals=goals.get(player_id, 0) if matchday.covers_scorers else None,
+            assists=assists.get(player_id, 0) if matchday.covers_assists else None,
             mvp=matchday.mvp_player_id == player_id,
             single_match=is_single_match(matchday),
             conceded=conceded,
@@ -250,18 +279,20 @@ def _credit_individuals(agg: dict[int, Bucket], matchday: models.Matchday,
     for pid, count in assists.items():
         agg[pid].assists += count
         contributions[pid] += count
-    for match in matchday.matches:
-        for goal in match.goals:
-            if goal.own_goal:
-                agg[goal.player_id].own_goals += 1
+    if matchday.covers_scorers:
+        for match in matchday.matches:
+            for goal in match.goals:
+                if goal.own_goal:
+                    agg[goal.player_id].own_goals += 1
     if matchday.mvp_player_id:
         agg[matchday.mvp_player_id].mvp_count += 1
     for pid in day_leaders(goals):
         agg[pid].top_scorer_matchdays += 1
     for pid in day_leaders(assists):
         agg[pid].top_assister_matchdays += 1
-    for pid in day_leaders(contributions):
-        agg[pid].top_contributor_matchdays += 1
+    if matchday.covers_assists:
+        for pid in day_leaders(contributions):
+            agg[pid].top_contributor_matchdays += 1
 
 
 def aggregate(matchdays: list[models.Matchday], group: models.Group
@@ -269,8 +300,8 @@ def aggregate(matchdays: list[models.Matchday], group: models.Group
     agg: dict[int, Bucket] = defaultdict(Bucket)
     history: dict[int, list[_DayEntry]] = defaultdict(list)
     for index, matchday in enumerate(matchdays):
-        goals = matchday_goals(matchday)
-        assists = matchday_assists(matchday)
+        goals = matchday_goals(matchday) if matchday.covers_scorers else {}
+        assists = matchday_assists(matchday) if matchday.covers_assists else {}
         _credit_teams(agg, history, index, matchday, group, goals, assists)
         _credit_individuals(agg, matchday, goals, assists)
     return dict(agg), dict(history)
@@ -289,7 +320,8 @@ def running_totals(entries: list[_DayEntry]) -> list[_Totals]:
         entries,
         lambda totals, entry: _Totals(
             totals.points + entry.points, totals.matches + entry.played,
-            totals.matchdays + 1, totals.goals + entry.goals, totals.assists + entry.assists,
+            totals.matchdays + 1, totals.goals + (entry.goals or 0),
+            totals.assists + (entry.assists or 0),
         ),
         initial=_Totals(),
     ))
@@ -398,6 +430,14 @@ def _share(value: int, total: int) -> float | None:
     return (value / total) if total else None
 
 
+def _covered(value, covered: int):
+    return value if covered else None
+
+
+def _sum_covered(first, second):
+    return None if first is None else first + (second or 0)
+
+
 def bucket_rate(bucket: SideRecord, group: models.Group) -> float:
     return win_rate(bucket.points, bucket.matches, group) or 0.0
 
@@ -419,7 +459,17 @@ def player_row(
     outfield_days, outfield_matches = outfield or (days, matches)
     team_goals = bucket.team_goals
     goal_difference = team_goals - bucket.goals_conceded
-    contributions = bucket.goals + bucket.assists
+    scorer_days, scorer_matches = bucket.scorer_matchdays, bucket.scorer_matches
+    assist_days, assist_matches = bucket.assist_matchdays, bucket.assist_matches
+    goals = _covered(bucket.goals, scorer_days)
+    assists = _covered(bucket.assists, assist_days)
+    goals_per_matchday = _covered(_ratio(bucket.goals, scorer_days), scorer_days)
+    assists_per_matchday = _covered(_ratio(bucket.assists, assist_days), assist_days)
+    goals_per_match = _covered(_ratio(bucket.goals, scorer_matches), scorer_days)
+    assists_per_match = _covered(_ratio(bucket.assists, assist_matches), assist_days)
+    goal_share = _share(bucket.goals, bucket.scorer_team_goals)
+    assist_share = _share(bucket.assists, bucket.assist_team_goals)
+    scorer_entries = [entry for entry in entries if entry.goals is not None]
     current_streak, best_streak = _streaks(entries)
     return schemas.PlayerRow(
         player_id=pid,
@@ -431,18 +481,24 @@ def player_row(
         losses=bucket.losses,
         points=bucket.points,
         win_rate=bucket_rate(bucket, group),
-        goals=bucket.goals,
-        own_goals=bucket.own_goals,
-        own_goals_per_match=_ratio(bucket.own_goals, matches),
-        own_goals_per_matchday=_ratio(bucket.own_goals, days),
-        assists=bucket.assists,
-        contributions=contributions,
-        goals_per_matchday=_ratio(bucket.goals, days),
-        assists_per_matchday=_ratio(bucket.assists, days),
-        contributions_per_matchday=_ratio(contributions, days),
-        goals_per_match=_ratio(bucket.goals, matches),
-        assists_per_match=_ratio(bucket.assists, matches),
-        contributions_per_match=_ratio(contributions, matches),
+        scorer_matchdays=scorer_days,
+        scorer_matches=scorer_matches,
+        scorer_team_goals=bucket.scorer_team_goals,
+        assist_matchdays=assist_days,
+        assist_matches=assist_matches,
+        assist_team_goals=bucket.assist_team_goals,
+        goals=goals,
+        own_goals=_covered(bucket.own_goals, scorer_days),
+        own_goals_per_match=_covered(_ratio(bucket.own_goals, scorer_matches), scorer_days),
+        own_goals_per_matchday=_covered(_ratio(bucket.own_goals, scorer_days), scorer_days),
+        assists=assists,
+        contributions=_sum_covered(goals, assists),
+        goals_per_matchday=goals_per_matchday,
+        assists_per_matchday=assists_per_matchday,
+        contributions_per_matchday=_sum_covered(goals_per_matchday, assists_per_matchday),
+        goals_per_match=goals_per_match,
+        assists_per_match=assists_per_match,
+        contributions_per_match=_sum_covered(goals_per_match, assists_per_match),
         team_goals=team_goals,
         team_goals_per_match=_ratio(team_goals, matches),
         team_goals_per_matchday=_ratio(team_goals, days),
@@ -452,13 +508,13 @@ def player_row(
         goal_difference=goal_difference,
         goal_difference_per_match=_ratio(goal_difference, matches),
         goal_difference_per_matchday=_ratio(goal_difference, days),
-        goal_share=_share(bucket.goals, team_goals),
-        assist_share=_share(bucket.assists, team_goals),
-        contribution_share=_share(contributions, team_goals),
+        goal_share=goal_share,
+        assist_share=assist_share,
+        contribution_share=_sum_covered(goal_share, assist_share),
         mvp_count=bucket.mvp_count,
-        top_scorer_matchdays=bucket.top_scorer_matchdays,
-        top_assister_matchdays=bucket.top_assister_matchdays,
-        top_contributor_matchdays=bucket.top_contributor_matchdays,
+        top_scorer_matchdays=_covered(bucket.top_scorer_matchdays, scorer_days),
+        top_assister_matchdays=_covered(bucket.top_assister_matchdays, assist_days),
+        top_contributor_matchdays=_covered(bucket.top_contributor_matchdays, assist_days),
         titles=bucket.titles,
         title_rate=_ratio(bucket.titles, days),
         presence=_ratio(days, total_matchdays if period_matchdays is None else period_matchdays),
@@ -471,8 +527,8 @@ def player_row(
         outfield_matches=outfield_matches,
         outfield_matches_per_matchday=_ratio(outfield_matches, outfield_days),
         recent_form=_recent_form(entries),
-        goal_streak=_current_run(entries, lambda e: e.goals > 0),
-        goal_drought=_current_run(entries, lambda e: e.goals == 0),
+        goal_streak=_covered(_current_run(scorer_entries, lambda e: e.goals > 0), scorer_days),
+        goal_drought=_covered(_current_run(scorer_entries, lambda e: e.goals == 0), scorer_days),
         best_clean_sheet_streak=_best_clean_sheet_streak(entries),
         presence_streak=_presence_streak(entries, total_matchdays),
         absent_matchdays=(total_matchdays - 1 - entries[-1].index) if entries else total_matchdays,
@@ -539,7 +595,9 @@ def _ranking(
         )
         for pid, bucket in current.agg.items()
     ]
-    ranking.sort(key=lambda r: (not r.qualified, -r.win_rate, -r.points, -r.goals, r.name))
+    ranking.sort(
+        key=lambda r: (not r.qualified, -r.win_rate, -r.points, -(r.goals or 0), r.name)
+    )
     return ranking
 
 
@@ -559,6 +617,7 @@ def compute_stats(db: DBSession, group: models.Group, period: schemas.Period, *,
 
     return schemas.StatsOut(
         matchday_types=days,
+        coverage=tracking_coverage(matchdays),
         ranking=_ranking(current, previous.ranks, group, names, with_goalkeeping=True),
         previous_ranking=(
             _ranking(previous, {}, group, names, with_goalkeeping=False) if total > 1 else []
@@ -567,7 +626,9 @@ def compute_stats(db: DBSession, group: models.Group, period: schemas.Period, *,
         min_qualifying_matchdays=min_qualifying_matchdays(total),
         total_matches=len(matches),
         total_goals=count_goals(matches),
-        total_assists=count_assists(matches),
+        total_assists=count_assists(
+            match for m in matchdays if m.covers_assists for match in m.matches
+        ),
         draw_rate=(draws / len(matches)) if matches else 0.0,
         first_date=matchdays[0].date if matchdays else None,
         last_date=matchdays[-1].date if matchdays else None,
@@ -727,6 +788,7 @@ def compute_player_detail(db: DBSession, group: models.Group, player_id: int,
         positions=players.positions_by_player(db, [player_id]).get(player_id, []),
         photo_version=players.photo_versions(db, [player_id]).get(player_id),
         matchday_types=days,
+        coverage=tracking_coverage(matchdays),
         summary=summary,
         history=rows,
         partners=_pair_rows(

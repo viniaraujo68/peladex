@@ -73,12 +73,26 @@ export function overallLines(left, right, unit, tracking) {
 			formatFor(key, formatAverage),
 			lowerWins
 		);
-	/** @param {string} label @param {(row: PlayerRow) => number} count */
-	const dayShare = (label, count) =>
+	/**
+	 * @param {PlayerRow} row
+	 * @param {(row: PlayerRow) => number|null} count
+	 * @param {(row: PlayerRow) => number} days
+	 */
+	const shareOfDays = (row, count, days) => {
+		const value = count(row);
+		if (value === null) return null;
+		return days(row) ? value / days(row) : 0;
+	};
+	/**
+	 * @param {string} label
+	 * @param {(row: PlayerRow) => number|null} count
+	 * @param {(row: PlayerRow) => number} [days]
+	 */
+	const dayShare = (label, count, days = (row) => row.matchdays) =>
 		compareLine(
 			label,
-			left.matchdays ? count(left) / left.matchdays : 0,
-			right.matchdays ? count(right) / right.matchdays : 0,
+			shareOfDays(left, count, days),
+			shareOfDays(right, count, days),
 			formatRate
 		);
 	return [
@@ -99,8 +113,24 @@ export function overallLines(left, right, unit, tracking) {
 			? [compareLine(t('compare.metric.goal_share'), left.goal_share, right.goal_share, formatRate)]
 			: []),
 		dayShare(t('compare.dayShare.titles'), (row) => row.titles),
-		...(scorers ? [dayShare(t('compare.dayShare.topScorer'), (row) => row.top_scorer_matchdays)] : []),
-		...(assists ? [dayShare(t('compare.dayShare.topAssister'), (row) => row.top_assister_matchdays)] : []),
+		...(scorers
+			? [
+					dayShare(
+						t('compare.dayShare.topScorer'),
+						(row) => row.top_scorer_matchdays,
+						(row) => row.scorer_matchdays
+					)
+				]
+			: []),
+		...(assists
+			? [
+					dayShare(
+						t('compare.dayShare.topAssister'),
+						(row) => row.top_assister_matchdays,
+						(row) => row.assist_matchdays
+					)
+				]
+			: []),
 		dayShare(t('compare.dayShare.mvp'), (row) => row.mvp_count)
 	];
 }
@@ -112,7 +142,7 @@ export function overallLines(left, right, unit, tracking) {
  * @returns {CompareLine[]}
  */
 export function duelLines(left, right, tracking) {
-	const count = (/** @type {number|null} */ value) => String(value ?? 0);
+	const count = (/** @type {number|null} */ value) => (value === null ? '—' : String(value));
 	/**
 	 * @param {LineKey} key
 	 * @param {string} total

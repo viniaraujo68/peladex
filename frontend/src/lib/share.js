@@ -28,9 +28,9 @@ function leaders(rows, count) {
 
 /**
  * @param {import('./types.js').Matchday} matchday
- * @param {{ groupName: string, link: string, trackScorers: boolean, trackAssists: boolean }} context
+ * @param {{ groupName: string, link: string }} context
  */
-export function matchdayMessage(matchday, { groupName, link, trackScorers, trackAssists }) {
+export function matchdayMessage(matchday, { groupName, link }) {
 	const teams = new Map(
 		matchday.standings.map((s) => [s.team_id, capitalized(teamName(s.name))])
 	);
@@ -57,13 +57,12 @@ export function matchdayMessage(matchday, { groupName, link, trackScorers, track
 		const home = team(match.home_team_id);
 		const away = team(match.away_team_id);
 		lines.push(`${home} ${match.home_score} x ${match.away_score} ${away}`);
-		if (!trackScorers) continue;
 		for (const teamId of [match.home_team_id, match.away_team_id]) {
 			const goals = match.goals
 				.filter((goal) => goal.team_id === teamId)
 				.map((goal) => {
 					if (goal.own_goal) return `${goal.player_name} (${t('day.ownGoal')})`;
-					if (trackAssists && goal.assist_name) return `${goal.player_name} (${goal.assist_name})`;
+					if (goal.assist_name) return `${goal.player_name} (${goal.assist_name})`;
 					return goal.player_name;
 				});
 			if (goals.length) lines.push(`   ⚽ ${team(teamId)}: ${goals.join(', ')}`);
@@ -71,10 +70,10 @@ export function matchdayMessage(matchday, { groupName, link, trackScorers, track
 	}
 
 	const awards = [];
-	if (trackScorers && matchday.top_scorers.length) {
+	if (matchday.top_scorers.length) {
 		awards.push(`⚽ ${t('day.topScorer')}: ${leaders(matchday.top_scorers, (s) => s.goals)}`);
 	}
-	if (trackScorers && trackAssists && matchday.top_assisters.length) {
+	if (matchday.top_assisters.length) {
 		awards.push(`🎯 ${t('day.topAssister')}: ${leaders(matchday.top_assisters, (s) => s.assists)}`);
 	}
 	if (matchday.mvp_name) awards.push(`⭐ ${t('day.mvp')}: *${matchday.mvp_name}*`);

@@ -155,12 +155,12 @@ def test_goals_that_do_not_add_up_to_the_score_are_a_warning(api, group, score, 
     assert len(saved["matches"][0]["goals"]) == len(goals)
 
 
-def test_a_group_without_scorers_is_not_warned_about_a_match_without_goals(api, group):
-    api.patch(f"/api/groups/{group}", json={"track_scorers": False})
+def test_a_day_without_scorers_is_not_warned_about_a_match_without_goals(api, group):
+    api.patch(f"/api/groups/{group}", json={"default_tracking_level": "score"})
     _, _, warnings = record(group, two_teams([]))
     assert warnings == []
 
-    api.patch(f"/api/groups/{group}", json={"track_scorers": True})
+    api.patch(f"/api/groups/{group}", json={"default_tracking_level": "scorers"})
     _, _, warnings = record(group, {**two_teams([]), "date": "2026-09-23"})
     assert [w.code for w in warnings] == ["goal_count_mismatch"]
 

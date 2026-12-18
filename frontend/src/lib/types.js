@@ -15,8 +15,7 @@
  * @property {number} win_points
  * @property {number} draw_points
  * @property {number} loss_points
- * @property {boolean} track_scorers
- * @property {boolean} track_assists
+ * @property {TrackingLevel} default_tracking_level
  * @property {'points'|'win_rate'} standings_order
  * @property {number} outfield_players
  * @property {number|null} default_venue_id
@@ -140,6 +139,7 @@
  * @property {number|null} mvp_player_id
  * @property {string|null} mvp_name
  * @property {string} notes
+ * @property {TrackingLevel} tracking_level
  * @property {Standing[]} standings
  * @property {Match[]} matches
  * @property {number|null} champion_team_id
@@ -157,6 +157,7 @@
  * @property {number|null} venue_id
  * @property {number|null} mvp_player_id
  * @property {string} notes
+ * @property {TrackingLevel} tracking_level
  * @property {{ name: string, color: string, player_ids: number[],
  *   goalkeeper_id: number|null }[]} teams
  * @property {{ home_team_index: number, away_team_index: number, home_score: number,
@@ -200,18 +201,24 @@
  * @property {number} losses
  * @property {number} points
  * @property {number} win_rate
- * @property {number} goals
- * @property {number} own_goals
- * @property {number} own_goals_per_match
- * @property {number} own_goals_per_matchday
- * @property {number} assists
- * @property {number} contributions
- * @property {number} goals_per_matchday
- * @property {number} assists_per_matchday
- * @property {number} contributions_per_matchday
- * @property {number} goals_per_match
- * @property {number} assists_per_match
- * @property {number} contributions_per_match
+ * @property {number} scorer_matchdays
+ * @property {number} scorer_matches
+ * @property {number} scorer_team_goals
+ * @property {number} assist_matchdays
+ * @property {number} assist_matches
+ * @property {number} assist_team_goals
+ * @property {number|null} goals
+ * @property {number|null} own_goals
+ * @property {number|null} own_goals_per_match
+ * @property {number|null} own_goals_per_matchday
+ * @property {number|null} assists
+ * @property {number|null} contributions
+ * @property {number|null} goals_per_matchday
+ * @property {number|null} assists_per_matchday
+ * @property {number|null} contributions_per_matchday
+ * @property {number|null} goals_per_match
+ * @property {number|null} assists_per_match
+ * @property {number|null} contributions_per_match
  * @property {number} team_goals
  * @property {number} team_goals_per_match
  * @property {number} team_goals_per_matchday
@@ -225,9 +232,9 @@
  * @property {number|null} assist_share
  * @property {number|null} contribution_share
  * @property {number} mvp_count
- * @property {number} top_scorer_matchdays
- * @property {number} top_assister_matchdays
- * @property {number} top_contributor_matchdays
+ * @property {number|null} top_scorer_matchdays
+ * @property {number|null} top_assister_matchdays
+ * @property {number|null} top_contributor_matchdays
  * @property {number} titles
  * @property {number} title_rate
  * @property {number} presence
@@ -240,8 +247,8 @@
  * @property {number} outfield_matches
  * @property {number} outfield_matches_per_matchday
  * @property {FormEntry[]} recent_form
- * @property {number} goal_streak
- * @property {number} goal_drought
+ * @property {number|null} goal_streak
+ * @property {number|null} goal_drought
  * @property {number} best_clean_sheet_streak
  * @property {number} presence_streak
  * @property {number} absent_matchdays
@@ -250,9 +257,18 @@
  * @property {Goalkeeping|null} goalkeeping
  */
 
+/** @typedef {'score'|'scorers'|'assists'} TrackingLevel */
+
+/**
+ * @typedef {object} TrackingCoverage
+ * @property {number} scorer_matchdays
+ * @property {number} assist_matchdays
+ */
+
 /**
  * @typedef {object} Stats
  * @property {MatchdayTypes} matchday_types
+ * @property {TrackingCoverage} coverage
  * @property {PlayerRow[]} ranking
  * @property {PlayerRow[]} previous_ranking
  * @property {number} total_matchdays
@@ -275,8 +291,8 @@
  * @property {number} win_rate
  * @property {number} expected
  * @property {number} delta
- * @property {number} assists_a_to_b
- * @property {number} assists_b_to_a
+ * @property {number|null} assists_a_to_b
+ * @property {number|null} assists_b_to_a
  */
 
 /**
@@ -360,7 +376,7 @@
  * @property {string} date
  * @property {number} matches
  * @property {number} goals
- * @property {number} assists
+ * @property {number|null} assists
  * @property {number} goals_per_match
  * @property {number} players
  * @property {boolean} single_match
@@ -418,8 +434,8 @@
  * @property {number} draws
  * @property {number} losses
  * @property {number} win_rate
- * @property {number} goals
- * @property {number} assists
+ * @property {number|null} goals
+ * @property {number|null} assists
  * @property {boolean} champion
  * @property {boolean} mvp
  * @property {boolean} single_match
@@ -433,6 +449,7 @@
  * @property {string[]} positions
  * @property {string|null} photo_version
  * @property {MatchdayTypes} matchday_types
+ * @property {TrackingCoverage} coverage
  * @property {PlayerRow} summary
  * @property {PlayerMatchdayRow[]} history
  * @property {PairRow[]} partners
@@ -447,8 +464,6 @@
  * @property {string} name
  * @property {string} slug
  * @property {string} description
- * @property {boolean} track_scorers
- * @property {boolean} track_assists
  * @property {Stats} stats
  * @property {Evolution} evolution
  * @property {Matchday[]} matchdays

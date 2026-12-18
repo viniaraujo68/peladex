@@ -8,8 +8,6 @@ import { periodParam, periodQuery } from './period.js';
  * @typedef {{
  *   name: string,
  *   description: string,
- *   track_scorers: boolean,
- *   track_assists: boolean,
  *   mixed_days: boolean
  * }} PublicGroupSummary
  */
@@ -59,8 +57,6 @@ function summaryOf(group) {
 	return {
 		name: group.name,
 		description: group.description,
-		track_scorers: group.track_scorers,
-		track_assists: group.track_assists,
 		mixed_days: mixesMatchdayTypes(group.matchdays)
 	};
 }

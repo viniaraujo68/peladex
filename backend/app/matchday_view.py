@@ -100,8 +100,8 @@ def team_members(team: models.Team, group: models.Group,
     ]
 
 
-def _goal_mismatch(matchday: models.Matchday, group: models.Group) -> bool:
-    if not group.track_scorers:
+def _goal_mismatch(matchday: models.Matchday) -> bool:
+    if not matchday.covers_scorers:
         return False
     for match in matchday.matches:
         credited = defaultdict(int)
@@ -200,6 +200,7 @@ def serialize_matchday(
         mvp_player_id=matchday.mvp_player_id,
         mvp_name=names.get(matchday.mvp_player_id) if matchday.mvp_player_id else None,
         notes=matchday.notes,
+        tracking_level=matchday.tracking_level,
         standings=standings,
         matches=matches,
         champion_team_id=champion_team_id(tallies, group),
@@ -213,7 +214,7 @@ def serialize_matchday(
         ],
         total_goals=count_goals(matchday.matches),
         total_assists=sum(assists.values()),
-        goal_mismatch=_goal_mismatch(matchday, group),
+        goal_mismatch=_goal_mismatch(matchday),
         single_match=is_single_match(matchday),
     )
 

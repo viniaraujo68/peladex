@@ -1,7 +1,7 @@
 <script>
 	import { tick } from 'svelte';
 	import { beforeNavigate, goto } from '$app/navigation';
-	import { Avatar, Select } from '@viniaraujo68/plinth/components';
+	import { Avatar, SegmentedControl, Select } from '@viniaraujo68/plinth/components';
 	import { confirm } from '@viniaraujo68/plinth/confirm';
 	import { toast } from '@viniaraujo68/plinth/toast';
 	import { page } from '$app/state';
@@ -10,6 +10,7 @@
 	import { localeTag, t } from '$lib/i18n.svelte.js';
 	import { groupShareLink } from '$lib/share.js';
 	import { ownerPhotoUrl } from '$lib/photo.js';
+	import { trackingLevelOptions } from '$lib/tracking.svelte.js';
 	import Icon from './Icon.svelte';
 	import PlayerProfileModal from './PlayerProfileModal.svelte';
 
@@ -45,8 +46,7 @@
 		win_points: g.win_points,
 		draw_points: g.draw_points,
 		loss_points: g.loss_points,
-		track_scorers: g.track_scorers,
-		track_assists: g.track_assists,
+		default_tracking_level: g.default_tracking_level,
 		standings_order: g.standings_order,
 		outfield_players: g.outfield_players,
 		default_venue_id: String(g.default_venue_id ?? '')
@@ -127,12 +127,6 @@
 		tick().then(() => document.getElementById(`${idPrefix}-${next}`)?.focus());
 	}
 
-	/** @param {boolean} value */
-	function setTrackScorers(value) {
-		form.track_scorers = value;
-		if (!value) form.track_assists = false;
-	}
-
 	async function save() {
 		if (invalid) return;
 		saving = true;
@@ -141,7 +135,6 @@
 			const updated = await patch(`/groups/${group.id}`, {
 				...form,
 				name: form.name.trim(),
-				track_assists: form.track_assists && form.track_scorers,
 				default_venue_id: form.default_venue_id ? Number(form.default_venue_id) : null
 			});
 			form = formOf(updated);
@@ -380,28 +373,12 @@
 
 			<div class="block">
 				<span class="blabel">{t('settings.tracking')}</span>
-				<label class="check">
-					<input
-						type="checkbox"
-						class="checkbox checkbox-sm"
-						bind:checked={() => form.track_scorers, setTrackScorers}
-					/>
-					<span>{t('settings.trackScorers')}</span>
-				</label>
-				<label class="check" class:disabled={!form.track_scorers}>
-					<input
-						type="checkbox"
-						class="checkbox checkbox-sm"
-						bind:checked={form.track_assists}
-						disabled={!form.track_scorers}
-					/>
-					<span>
-						{t('settings.trackAssists')}
-						{#if !form.track_scorers}
-							<span class="hint block">{t('settings.trackAssistsNeedsScorers')}</span>
-						{/if}
-					</span>
-				</label>
+				<SegmentedControl
+					options={trackingLevelOptions()}
+					value={form.default_tracking_level}
+					label={t('settings.tracking')}
+					onchange={(level) => (form.default_tracking_level = level)}
+				/>
 			</div>
 
 			<div
@@ -800,17 +777,6 @@
 	}
 	.pt input {
 		width: 5rem;
-	}
-	.check {
-		display: flex;
-		align-items: flex-start;
-		gap: 10px;
-		font-size: 0.86rem;
-		cursor: pointer;
-	}
-	.check.disabled {
-		opacity: 0.55;
-		cursor: not-allowed;
 	}
 	.names {
 		display: flex;

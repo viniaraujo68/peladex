@@ -81,7 +81,7 @@
 							title: t('streaks.scoring'),
 							hint: t('streaks.scoringHint'),
 							phrase: 'streaks.inARow',
-							...streak((r) => r.goal_streak)
+							...streak((r) => r.goal_streak ?? 0)
 						},
 						{
 							id: 'goal_drought',
@@ -89,8 +89,8 @@
 							hint: t('streaks.droughtHint'),
 							phrase: 'streaks.withoutScoring',
 							...streak(
-								(r) => r.goal_drought,
-								(r) => r.goals > 0
+								(r) => r.goal_drought ?? 0,
+								(r) => (r.goals ?? 0) > 0
 							)
 						}
 					]

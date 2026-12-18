@@ -253,6 +253,7 @@ def test_a_preview_shows_the_whole_day_and_saves_nothing(api, mcp_account):
         "date": "2026-09-30",
         "venue": "Campo Novo",
         "mvp": "tico",
+        "tracking_level": "scorers",
         "champion": "branco",
         "notes": "chuva no segundo tempo",
         "teams": [

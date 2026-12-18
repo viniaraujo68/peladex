@@ -328,6 +328,8 @@ def apply_payload(db: DBSession, matchday: models.Matchday,
     matchday.venue_id = body.venue_id
     matchday.mvp_player_id = body.mvp_player_id
     matchday.notes = body.notes
+    if body.tracking_level is not None:
+        matchday.tracking_level = body.tracking_level
     db.add(matchday)
     db.flush()
 

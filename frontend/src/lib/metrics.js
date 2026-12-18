@@ -196,13 +196,19 @@ export function unitLabel(unit) {
 
 /** @param {PlayerRow} row @param {Metric} metric */
 export function metricDetail(row, metric) {
-	const matches = t('common.matches', { count: row.matches });
-	const days = t('common.days', { count: row.matchdays });
+	const covered = metric.needs === 'assists' && metric.id !== 'contributions' ? 'assist' : 'scorer';
+	const tracked = metric.needs !== null;
+	const matches = t('common.matches', {
+		count: tracked ? row[`${covered}_matches`] : row.matches
+	});
+	const days = t('common.days', {
+		count: tracked ? row[`${covered}_matchdays`] : row.matchdays
+	});
 	if (metric.id === 'win_rate') {
 		return t('metric.detailRate', { wins: row.wins, draws: row.draws, losses: row.losses });
 	}
 	if (metric.id === 'goal_share') {
-		return t('metric.detailShare', { value: row.goals, total: row.team_goals });
+		return t('metric.detailShare', { value: row.goals, total: row.scorer_team_goals });
 	}
 	if (metric.id === 'goal_difference') {
 		return t('metric.detailDifference', {
@@ -212,7 +218,7 @@ export function metricDetail(row, metric) {
 		});
 	}
 	if (metric.id === 'assist_share') {
-		return t('metric.detailShare', { value: row.assists, total: row.team_goals });
+		return t('metric.detailShare', { value: row.assists, total: row.assist_team_goals });
 	}
 	if (metric.perUnit) {
 		const total = /** @type {number} */ (row[UNIT_FIELDS[/** @type {'goals'} */ (metric.id)].total]);

@@ -7,9 +7,7 @@
 	import { formatNumber, formatRate, formatShortDate } from '$lib/format.svelte.js';
 	import { i18n, t } from '$lib/i18n.svelte.js';
 	import { unitLabel } from '$lib/metrics.js';
-	import { getTracking } from '$lib/tracking.svelte.js';
 
-	const tracking = getTracking();
 
 	/**
 	 * @type {{
@@ -51,10 +49,10 @@
 		});
 	});
 
-	const goalsSeries = $derived([...history].reverse());
-	const hasGoals = $derived(
-		tracking.trackScorers && goalsSeries.some((row) => row.goals > 0)
+	const goalsSeries = $derived(
+		[...history].reverse().flatMap((row) => (row.goals === null ? [] : [{ ...row, goals: row.goals }]))
 	);
+	const hasGoals = $derived(goalsSeries.some((row) => row.goals > 0));
 
 	async function render() {
 		const ticket = ++renderTicket;

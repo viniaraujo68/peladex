@@ -1,4 +1,5 @@
 import { localeTag } from './i18n.svelte.js';
+import { TRACKING_LEVELS } from './tracking.svelte.js';
 
 /** @type {import('./matchDraft.js').LineupChangeKind[]} */
 const LINEUP_KINDS = ['in', 'out', 'goalkeeper'];
@@ -9,6 +10,7 @@ const LINEUP_KINDS = ['in', 'out', 'goalkeeper'];
  * @property {string} venueId
  * @property {string} mvpId
  * @property {string} notes
+ * @property {import('./types.js').TrackingLevel|null} trackingLevel
  * @property {{ name: string, color: string, playerIds: number[], goalkeeperId: number|null }[]} teams
  * @property {number[]} keeperIds
  * @property {import('./matchDraft.js').MatchDraft[]} matches
@@ -41,6 +43,7 @@ function normalized(state, fallbackDate) {
 		venueId: state.venueId ?? '',
 		mvpId: state.mvpId ?? '',
 		notes: state.notes ?? '',
+		trackingLevel: TRACKING_LEVELS.includes(state.trackingLevel) ? state.trackingLevel : null,
 		teams: (state.teams ?? []).map((/** @type {any} */ team) => ({
 			name: team.name ?? '',
 			color: team.color ?? '',

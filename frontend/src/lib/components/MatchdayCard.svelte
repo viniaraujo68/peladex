@@ -5,14 +5,11 @@
 	import { matchdayMessage } from '$lib/share.js';
 	import { t, teamName } from '$lib/i18n.svelte.js';
 	import { teamColor } from '$lib/teamColor.js';
-	import { getTracking } from '$lib/tracking.svelte.js';
 	import Icon from './Icon.svelte';
 	import MatchRow from './MatchRow.svelte';
 	import Pitch from './Pitch.svelte';
 	import StandingsTable from './StandingsTable.svelte';
 	import TeamCrest from './TeamCrest.svelte';
-
-	const tracking = getTracking();
 
 	/**
 	 * @type {{
@@ -40,6 +37,13 @@
 		onEdit,
 		onDelete
 	} = $props();
+
+	const tracking = $derived({
+		trackScorers:
+			matchday.tracking_level !== 'score' ||
+			matchday.matches.some((match) => match.goals.length > 0),
+		trackAssists: matchday.tracking_level === 'assists' || matchday.total_assists > 0
+	});
 
 	// svelte-ignore state_referenced_locally
 	let expanded = $state(open);
@@ -104,9 +108,7 @@
 	async function copyAsText() {
 		const text = matchdayMessage(matchday, {
 			groupName,
-			link: shareLink,
-			trackScorers: tracking.trackScorers,
-			trackAssists: tracking.trackAssists
+			link: shareLink
 		});
 		try {
 			await navigator.clipboard.writeText(text);

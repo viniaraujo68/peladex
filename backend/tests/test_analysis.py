@@ -104,6 +104,7 @@ SEASON = [
 
 def seeded(api):
     group = api.group()
+    api.patch(f"/api/groups/{group}", json={"default_tracking_level": "assists"})
     api.record_days(group, SEASON)
     return group
 
@@ -364,7 +365,6 @@ def test_the_public_surface_exposes_the_new_views(api, client):
 
     body = client.get(f"/api/public/{slug}?date_from=2026-09-17").json()
     assert body["stats"]["total_matchdays"] == 2
-    assert body["track_assists"] is False
 
 
 def test_the_public_period_filters_the_stats_but_lists_every_matchday(api, client):

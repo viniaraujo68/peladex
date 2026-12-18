@@ -70,13 +70,17 @@ def test_the_ranking_carries_the_goals_of_each_players_teams(api, public_group, 
     assert row["goal_difference_per_match"] == round(stats["goal_difference_per_match"], 3)
 
 
-def test_scorers_stay_out_when_the_group_does_not_track_them(api, public_group, mcp_public):
-    publish(api, public_group)
-    api.patch(f"/api/groups/{public_group['id']}", json={"track_scorers": False})
-    row = mcp_public.ok("ranking", group=public_group["slug"], limit=1)["players"][0]
-    day = mcp_public.ok("recent_matchdays", group=public_group["slug"])["matchdays"][0]
+def test_goal_numbers_stay_out_when_no_matchday_tracks_scorers(api, mcp_public):
+    group = api.group(visibility="public")
+    api.record_day(group, {**PELADA_DAY, "tracking_level": "score"})
+    slug = api.last_group["slug"]
+    row = mcp_public.ok("ranking", group=slug, limit=1)["players"][0]
+    day = mcp_public.ok("recent_matchdays", group=slug)["matchdays"][0]
+    summary = mcp_public.ok("group_summary", group=slug)
     assert "goals" not in row
-    assert all("goals" not in match for match in day["matches"])
+    assert "scorers_incomplete" not in day
+    assert any("goals" in match for match in day["matches"])
+    assert summary["matchdays_by_tracking_level"] == {"score": 1, "scorers": 0, "assists": 0}
 
 
 def test_a_combo_resolves_names_on_both_sides(api, public_group, mcp_public):

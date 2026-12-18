@@ -9,7 +9,7 @@
 	import { auth } from '$lib/stores/auth.svelte.js';
 	import { formatMatchdayDate } from '$lib/format.svelte.js';
 	import { goToLogin } from '$lib/user.js';
-	import { setGroupTracking } from '$lib/tracking.svelte.js';
+	import { setCoverageTracking } from '$lib/tracking.svelte.js';
 	import { revealActiveTab } from '$lib/scroll.js';
 	import { t } from '$lib/i18n.svelte.js';
 	import GroupSettings from '$lib/components/GroupSettings.svelte';
@@ -36,7 +36,7 @@
 
 	const groupId = $derived(/** @type {string} */ (page.params.id));
 
-	setGroupTracking(() => group);
+	const tracking = setCoverageTracking(() => stats?.coverage);
 	setMatchdayTypeContext(() => stats?.matchday_types);
 
 	let group = $state(/** @type {import('$lib/types.js').Group|null} */ (null));
@@ -62,7 +62,6 @@
 
 	const tabs = $derived(ownerTabs().map((tab) => ({ ...tab, href: view.tabHref(tab.id) })));
 
-	const showMismatchBadge = $derived(group?.track_scorers ?? false);
 	const mismatchCount = $derived(matchdays.filter((m) => m.goal_mismatch).length);
 
 	/** @param {number} playerId */
@@ -213,13 +212,13 @@
 			mixedDays={mixesMatchdayTypes(matchdays)}
 			narrow={view.tab === 'matchdays'}
 			defaultMatchdayType={tabDefaultMatchdayType(view.tab) ?? undefined}
-			unit={hasUnitFilter(view.tab, group.track_scorers)}
-			unitTitle={unitFilterTitle(view.tab, group.track_scorers && group.track_assists)}
+			unit={hasUnitFilter(view.tab, tracking.trackScorers)}
+			unitTitle={unitFilterTitle(view.tab, tracking.trackAssists)}
 			presenceStats={hasPresenceFilter(view.tab) ? stats : undefined}
 		/>
 	{/if}
 
-	{#if showMismatchBadge && mismatchCount > 0}
+	{#if mismatchCount > 0}
 		<div class="warnrow">
 			{#if view.tab === 'matchdays'}
 				<span class="badge badge-soft badge-warning warn">
@@ -255,7 +254,7 @@
 				{period}
 				matchdayType={matchdayType ?? 'all'}
 				editable
-				showMismatch={showMismatchBadge}
+				showMismatch
 				groupName={group.name}
 				shareLink={groupShareLink(page.url.origin, group)}
 				{playerHref}

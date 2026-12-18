@@ -150,22 +150,29 @@ arquivo, vem com `APPLY = False` (só relata), só grava num banco **sem nenhum 
 a conta dona de teste `teste` / `teste123`. Como a senha é conhecida, nunca rode o seed num
 banco de um servidor acessível de fora.
 
-## O que o grupo escolhe anotar
+## O que cada pelada anota
 
-Em **Config** cada grupo liga ou desliga:
+Cada pelada tem um **nível de anotação**, e cada nível contém o anterior:
 
-- **Anotar quem fez os gols** — desligado, a pelada guarda só os placares.
-- **Anotar quem deu a assistência** — cada gol pode ter no máximo uma, de alguém do
+- **Só o placar** — a pelada guarda os placares.
+- **Quem fez os gols** — placar e artilheiros.
+- **Gols e assistências** — cada gol pode ter no máximo uma assistência, de alguém do
   **mesmo time**, e gol contra nunca tem. É opcional gol a gol: registrar o gol sem saber
   quem deu o passe é normal.
 
-As opções de gol e assistência **governam o que a interface mostra**: com artilheiro
-desligado somem as colunas de gol e assistência do ranking, a ordenação por gols e o
-artilheiro do dia; com assistência desligada some só a parte dela. Quando o grupo anota
-artilharia, a aba Peladas sempre avisa quantas peladas têm gols anotados que não fecham com o
-placar.
-O que já foi anotado fica guardado de qualquer jeito — desligar a opção esconde, não
-apaga.
+Em **Config** o grupo escolhe o nível que as peladas novas recebem; trocar esse padrão não
+mexe nas peladas que já existem. O formulário da pelada deixa trocar o nível daquele dia, e
+é assim que se resolve o dia em que ninguém anotou as assistências.
+
+**Uma estatística só conta as peladas cujo nível a cobre.** Gols, médias de gol, artilheiro
+do dia e sequências de gol olham as peladas com artilheiros; assistências olham só as
+peladas com assistências. O G+A soma os dois, cada um com os seus jogos. Quem não tem
+nenhuma pelada coberta no filtro aparece com "—" e fica fora do ranking daquela métrica, e
+as colunas de gol e de assistência só aparecem quando alguma pelada do filtro as cobre.
+
+Baixar o nível de uma pelada não apaga nada: o que foi anotado continua no card do dia e
+só deixa de contar. O aviso de gols que não fecham com o placar vale para as peladas que
+anotam artilheiros.
 
 O grupo também escolhe um **local padrão**. Ele entra selecionado numa pelada nova e vale
 quando o assistente lança uma pelada sem local — na prática, quem joga sempre no mesmo

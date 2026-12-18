@@ -28,6 +28,7 @@
 		setGoalkeeper
 	} from '$lib/goalkeepers.js';
 	import { GOALKEEPER_POSITION } from '$lib/positions.js';
+	import { trackingLevelOptions } from '$lib/tracking.svelte.js';
 	import { nextMatch } from '$lib/rotation.js';
 	import { explicitTeamColor } from '$lib/teamColor.js';
 	import {
@@ -56,8 +57,7 @@
 	 *   existingDays?: { id: number, date: string }[],
 	 *   editing?: boolean,
 	 *   saving?: boolean,
-	 *   trackScorers?: boolean,
-	 *   trackAssists?: boolean,
+	 *   defaultTrackingLevel?: import('$lib/types.js').TrackingLevel,
 	 *   defaultVenueId?: number|null,
 	 *   onsubmit: (payload: import('$lib/types.js').MatchdayPayload) => unknown,
 	 *   oncancel: () => void
@@ -71,8 +71,7 @@
 		existingDays = [],
 		editing = false,
 		saving = false,
-		trackScorers = true,
-		trackAssists = false,
+		defaultTrackingLevel = 'scorers',
 		defaultVenueId = null,
 		onsubmit,
 		oncancel
@@ -220,6 +219,10 @@
 	let mvpId = $state(/** @type {string} */ (String(matchday?.mvp_player_id ?? '')));
 	// svelte-ignore state_referenced_locally
 	let notes = $state(matchday?.notes ?? '');
+	// svelte-ignore state_referenced_locally
+	let trackingLevel = $state(matchday?.tracking_level ?? defaultTrackingLevel);
+	const trackScorers = $derived(trackingLevel !== 'score');
+	const trackAssists = $derived(trackingLevel === 'assists');
 
 	let activeTeam = $state(0);
 	let openMatches = $state(/** @type {number[]} */ ([]));
@@ -1001,39 +1004,35 @@
 				break;
 			}
 		}
-		if (trackScorers) {
-			for (const [index, match] of matches.entries()) {
-				const stray = match.goals.find((goal) => creditedSide(match, goal, teamOf) === null);
-				if (stray) {
-					found.push(
-						t(
-							leftOut(match, stray.playerId)
-								? 'day.goalLeftOutProblem'
-								: 'day.goalOffMatchProblem',
-							{ n: index + 1, name: nameById.get(stray.playerId) ?? '?' }
-						)
-					);
-					break;
-				}
+		for (const [index, match] of matches.entries()) {
+			const stray = match.goals.find((goal) => creditedSide(match, goal, teamOf) === null);
+			if (stray) {
+				found.push(
+					t(
+						leftOut(match, stray.playerId)
+							? 'day.goalLeftOutProblem'
+							: 'day.goalOffMatchProblem',
+						{ n: index + 1, name: nameById.get(stray.playerId) ?? '?' }
+					)
+				);
+				break;
 			}
 		}
-		if (trackScorers && trackAssists) {
-			for (const [index, match] of matches.entries()) {
-				const stray = match.goals.find(
-					(goal) =>
-						!goal.ownGoal &&
-						goal.assistId !== null &&
-						matchTeamOf(match, goal.assistId, teamOf) !== matchTeamOf(match, goal.playerId, teamOf)
+		for (const [index, match] of matches.entries()) {
+			const stray = match.goals.find(
+				(goal) =>
+					!goal.ownGoal &&
+					goal.assistId !== null &&
+					matchTeamOf(match, goal.assistId, teamOf) !== matchTeamOf(match, goal.playerId, teamOf)
+			);
+			if (stray?.assistId) {
+				found.push(
+					t('day.assistOffSideProblem', {
+						n: index + 1,
+						name: nameById.get(stray.assistId) ?? '?'
+					})
 				);
-				if (stray?.assistId) {
-					found.push(
-						t('day.assistOffSideProblem', {
-							n: index + 1,
-							name: nameById.get(stray.assistId) ?? '?'
-						})
-					);
-					break;
-				}
+				break;
 			}
 		}
 		return found;
@@ -1062,6 +1061,7 @@
 			venueId,
 			mvpId,
 			notes,
+			trackingLevel,
 			teams: teams.map((team) => ({
 				name: team.name,
 				color: team.color,
@@ -1105,6 +1105,7 @@
 		venueId = s.venueId;
 		mvpId = s.mvpId;
 		notes = s.notes;
+		trackingLevel = s.trackingLevel ?? trackingLevel;
 		teams = s.teams.map((team) => ({
 			key: nextTeamKey(),
 			name: team.name,
@@ -1198,6 +1199,7 @@
 			venue_id: venueId ? Number(venueId) : null,
 			mvp_player_id: mvpPlaying ? Number(mvpId) : null,
 			notes,
+			tracking_level: trackingLevel,
 			teams: savedTeams.map((index) => ({
 				name: tidyName(teams[index].name),
 				color: teams[index].color,
@@ -1212,7 +1214,7 @@
 				goals: m.goals.map((g) => ({
 					player_id: g.playerId,
 					own_goal: g.ownGoal,
-					assist_player_id: trackAssists && !g.ownGoal ? g.assistId : null
+					assist_player_id: g.ownGoal ? null : g.assistId
 				})),
 				lineup_changes: m.lineupChanges.map((c) => ({
 					team_index: position.get(c.team) ?? c.team,
@@ -1378,6 +1380,16 @@
 				{/if}
 			</div>
 		</div>
+
+		<div class="block">
+			<span class="blabel">{t('tracking.label')}</span>
+			<SegmentedControl
+				options={trackingLevelOptions()}
+				value={trackingLevel}
+				label={t('tracking.label')}
+				onchange={(level) => (trackingLevel = level)}
+			/>
+		</div>
 	</section>
 
 	<section class="card flex flex-col gap-4 bg-base-100 p-5">
@@ -1413,8 +1425,6 @@
 				{groupId}
 				players={rosterPlayers}
 				teamCount={teams.length}
-				{trackScorers}
-				{trackAssists}
 				teamLook={pickerTeam}
 				onapply={applyPicked}
 				oncancel={() => (picker = null)}

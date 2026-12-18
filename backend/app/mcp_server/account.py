@@ -238,6 +238,7 @@ def _shown_matchday(out: named_matchday.Preview) -> dict[str, Any]:
         "date": day.date,
         "venue": out.card.venue_name if out.card else day.venue,
         "mvp": day.mvp,
+        **({"tracking_level": out.card.tracking_level} if out.card else {}),
         **_champion(out),
         **({"notes": day.notes} if day.notes else {}),
         **({"already_exists": True} if out.already_exists else {}),
@@ -372,7 +373,9 @@ def register_account_tools(server: MCPServer) -> None:
             "with the site's words, laid out in this order and leaving nothing out:\n"
             "1. A heading with the date (DD/MM/YYYY) and the venue, then one line with the "
             "champion, the MVP and the new players, marked as to be created. Without a champion "
-            "and without errors, say the top of the table is level.\n"
+            "and without errors, say the top of the table is level. Then say what the day will "
+            "count for, from tracking_level: only results (score), results and goals (scorers), "
+            "or results, goals and assists (assists).\n"
             "2. The notes, when there are any.\n"
             "3. A table of the teams: team | lineup, with 🧤 after a fixed goalkeeper.\n"
             "4. A table of the matches in order: # | the match with its score and the winner in "

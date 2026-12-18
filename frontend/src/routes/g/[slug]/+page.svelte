@@ -12,7 +12,7 @@
 	import { get } from '$lib/http.js';
 	import { revealActiveTab } from '$lib/scroll.js';
 	import { t } from '$lib/i18n.svelte.js';
-	import { setGroupTracking } from '$lib/tracking.svelte.js';
+	import { setCoverageTracking } from '$lib/tracking.svelte.js';
 	import GroupAnalysisPanel from '$lib/components/GroupAnalysisPanel.svelte';
 	import MatchdaysList from '$lib/components/MatchdaysList.svelte';
 	import { Tabs } from '@viniaraujo68/plinth/components';
@@ -68,7 +68,7 @@
 	);
 	const hasGroup = $derived(!!group);
 
-	setGroupTracking(() => group);
+	const tracking = setCoverageTracking(() => group?.stats.coverage);
 	setMatchdayTypeContext(() => group?.stats.matchday_types);
 
 	const error = $derived(publicErrorMessage(data.status));
@@ -235,8 +235,8 @@
 			mixedDays={mixesMatchdayTypes(group.matchdays)}
 			narrow={view.tab === 'matchdays'}
 			defaultMatchdayType={tabDefaultMatchdayType(view.tab) ?? undefined}
-			unit={hasUnitFilter(view.tab, group.track_scorers)}
-			unitTitle={unitFilterTitle(view.tab, group.track_scorers && group.track_assists)}
+			unit={hasUnitFilter(view.tab, tracking.trackScorers)}
+			unitTitle={unitFilterTitle(view.tab, tracking.trackAssists)}
 			presenceStats={hasPresenceFilter(view.tab) ? group.stats : undefined}
 		/>
 	{/if}
