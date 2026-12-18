@@ -1,9 +1,7 @@
 <script>
 	import { formatNumber, formatRate, formatShortDate } from '$lib/format.svelte.js';
 	import { t, teamName } from '$lib/i18n.svelte.js';
-	import { getTracking } from '$lib/tracking.svelte.js';
 
-	const tracking = getTracking();
 	import Icon from './Icon.svelte';
 	import FormDots from './FormDots.svelte';
 	import PairList from './PairList.svelte';
@@ -28,8 +26,11 @@
 
 	const summary = $derived(detail.summary);
 	const keeper = $derived(summary.goalkeeping);
-	const showGoals = $derived(tracking.trackScorers);
-	const showAssists = $derived(tracking.trackScorers && tracking.trackAssists);
+	const showGoals = $derived(summary.goals !== null);
+	const showAssists = $derived(showGoals && summary.assists !== null);
+	const goals = $derived(summary.goals ?? 0);
+	const goalStreak = $derived(summary.goal_streak ?? 0);
+	const scorerMatches = $derived(summary.scorer_matches);
 
 </script>
 
@@ -55,11 +56,11 @@
 				<span class="tl">{t('player.runs')}</span>
 				{#if showGoals}
 					<span class="ts strong">
-						{summary.goal_streak > 0
+						{goalStreak > 0
 							? t(summary.absent_matchdays > 0 ? 'player.scoringRunPlayed' : 'player.scoringRun', {
-									count: summary.goal_streak
+									count: goalStreak
 								})
-							: t('player.droughtRun', { count: summary.goal_drought })}
+							: t('player.droughtRun', { count: summary.goal_drought ?? 0 })}
 					</span>
 				{/if}
 				<span class="ts strong">
@@ -103,23 +104,23 @@
 					<h3 class="gtitle">{t('ranking.goals')}</h3>
 					<div class="pstat">
 						<span class="tl">{t('ranking.goals')}</span>
-						<span class="tv">{summary.goals}</span>
+						<span class="tv">{goals}</span>
 						<span class="ts">
 							{t('player.perMatch', { value: formatNumber(summary.goals_per_match) })}
 						</span>
 						<span class="ts">
 							{t('player.perDay', { value: formatNumber(summary.goals_per_matchday) })}
 						</span>
-						{#if summary.goals >= summary.matches && summary.matches > 0}
+						{#if goals >= scorerMatches && scorerMatches > 0}
 							<span class="ts">
 								{t('player.goalsPerMatchValue', {
-									value: formatNumber(summary.goals / summary.matches),
-									count: summary.goals / summary.matches
+									value: formatNumber(goals / scorerMatches),
+									count: goals / scorerMatches
 								})}
 							</span>
-						{:else if summary.goals > 0}
+						{:else if goals > 0}
 							<span class="ts">
-								{t('player.goalEvery', { value: formatNumber(summary.matches / summary.goals) })}
+								{t('player.goalEvery', { value: formatNumber(scorerMatches / goals) })}
 							</span>
 						{/if}
 					</div>
@@ -127,7 +128,7 @@
 						<span class="tl">{t('player.goalShare')}</span>
 						<span class="tv">{formatRate(summary.goal_share)}</span>
 						<span class="ts">
-							{t('player.shareOf', { value: summary.goals, total: summary.team_goals })}
+							{t('player.shareOf', { value: goals, total: summary.scorer_team_goals })}
 						</span>
 					</div>
 					{#if showAssists}
@@ -143,7 +144,7 @@
 							<span class="tl">{t('player.assistShare')}</span>
 							<span class="tv">{formatRate(summary.assist_share)}</span>
 							<span class="ts">
-								{t('player.shareOf', { value: summary.assists, total: summary.team_goals })}
+								{t('player.shareOf', { value: summary.assists, total: summary.assist_team_goals })}
 							</span>
 						</div>
 					{/if}
@@ -293,8 +294,8 @@
 									<td class="num">{row.draws}</td>
 									<td class="num">{row.losses}</td>
 									<td class="num rate late">{formatRate(row.win_rate)}</td>
-									{#if showGoals}<td class="num">{row.goals}</td>{/if}
-									{#if showAssists}<td class="num">{row.assists}</td>{/if}
+									{#if showGoals}<td class="num">{row.goals ?? '—'}</td>{/if}
+									{#if showAssists}<td class="num">{row.assists ?? '—'}</td>{/if}
 								</tr>
 							{/each}
 						</tbody>

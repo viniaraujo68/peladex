@@ -119,6 +119,15 @@ class NamedMatchday(BaseModel):
         default=None,
         description="Anything else about the day, kept as the day's notes.",
     )
+    tracking_level: schemas.TrackingLevel | None = Field(
+        default=None,
+        description=(
+            "What the day counts for in the statistics: \"score\" for results only, "
+            "\"scorers\" for results and goals, \"assists\" for results, goals and assists. "
+            "Leave empty for the group's default. Set it lower when the day's scorers or assists "
+            "were not all written down."
+        ),
+    )
     teams: list[NamedTeam] = Field(
         max_length=MAX_MATCHDAY_TEAMS,
         description="Every team of the day with its lineup. A player is on one team only.",
@@ -374,6 +383,7 @@ def _payload(
         venue_id=venue.id if venue else group.default_venue_id,
         mvp_player_id=player_id(day.mvp) if day.mvp else None,
         notes=(day.notes or "").strip(),
+        tracking_level=day.tracking_level or group.default_tracking_level,
         teams=[
             schemas.TeamIn(
                 name=team.name,
@@ -410,7 +420,9 @@ def _payload(
     )
 
 
-def _goal_warnings(payload: schemas.MatchdayCreate, group: models.Group) -> list[Issue]:
+def _goal_warnings(payload: schemas.MatchdayCreate) -> list[Issue]:
+    if payload.tracking_level == models.TRACKING_SCORE:
+        return []
     lineup = {
         player_id: index
         for index, team in enumerate(payload.teams)
@@ -418,8 +430,6 @@ def _goal_warnings(payload: schemas.MatchdayCreate, group: models.Group) -> list
     }
     issues: list[Issue] = []
     for match in payload.matches:
-        if not (match.goals or group.track_scorers):
-            continue
         home, away = match.home_team_index, match.away_team_index
         label = (
             f"{payload.teams[home].name} {match.home_score}x{match.away_score} "
@@ -465,7 +475,7 @@ def record(
     resolution = _resolve(db, group, day)
     payload = _payload(db, group, resolution, create_missing_players)
     matchday = _write(db, group, payload)
-    warnings = resolution.warnings + _goal_warnings(payload, group)
+    warnings = resolution.warnings + _goal_warnings(payload)
     return Recorded(matchday, list(resolution.new_players.values()), warnings)
 
 
@@ -481,7 +491,7 @@ def preview(db: DBSession, group: models.Group, day: NamedMatchday) -> Preview:
     try:
         payload = _payload(db, group, resolution, create_missing_players=True)
         matchday = _write(db, group, payload)
-        warnings += _goal_warnings(payload, group)
+        warnings += _goal_warnings(payload)
         db.flush()
         db.refresh(matchday)
         card = serialize_matchday(db, matchday, group)

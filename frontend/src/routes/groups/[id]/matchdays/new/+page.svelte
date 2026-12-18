@@ -130,8 +130,7 @@
 			{existingDays}
 			{editing}
 			{saving}
-			trackScorers={group?.track_scorers ?? true}
-			trackAssists={group?.track_assists ?? false}
+			defaultTrackingLevel={group?.default_tracking_level}
 			defaultVenueId={group?.default_venue_id ?? null}
 			onsubmit={submit}
 			oncancel={cancel}

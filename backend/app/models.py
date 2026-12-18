@@ -4,6 +4,11 @@ from sqlalchemy import Column, LargeBinary
 from sqlmodel import Field, Relationship, SQLModel, UniqueConstraint
 
 
+TRACKING_SCORE = "score"
+TRACKING_SCORERS = "scorers"
+TRACKING_ASSISTS = "assists"
+
+
 def utcnow() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
@@ -75,8 +80,7 @@ class Group(SQLModel, table=True):
     win_points: int = 3
     draw_points: int = 1
     loss_points: int = 0
-    track_scorers: bool = True
-    track_assists: bool = False
+    default_tracking_level: str = TRACKING_SCORERS
     standings_order: str = "points"
     outfield_players: int = 7
     default_venue_id: int | None = Field(default=None, foreign_key="venue.id")
@@ -147,6 +151,7 @@ class Matchday(SQLModel, table=True):
     venue_id: int | None = Field(default=None, foreign_key="venue.id")
     mvp_player_id: int | None = Field(default=None, foreign_key="player.id")
     notes: str = ""
+    tracking_level: str = TRACKING_SCORERS
     created_at: datetime = Field(default_factory=utcnow)
 
     group: Group | None = Relationship(back_populates="matchdays")
@@ -158,6 +163,14 @@ class Matchday(SQLModel, table=True):
         back_populates="matchday",
         sa_relationship_kwargs={"cascade": "all, delete-orphan"},
     )
+
+    @property
+    def covers_scorers(self) -> bool:
+        return self.tracking_level != TRACKING_SCORE
+
+    @property
+    def covers_assists(self) -> bool:
+        return self.tracking_level == TRACKING_ASSISTS
 
 
 class Team(SQLModel, table=True):

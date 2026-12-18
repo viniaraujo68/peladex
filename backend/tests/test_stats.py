@@ -317,7 +317,7 @@ def test_goal_rates_are_reported_per_match_and_per_day(api, group):
     assert ana["goals_per_match"] == pytest.approx(7 / 8)
     assert ana["goals_per_matchday"] == pytest.approx(7 / 4)
     assert ana["contributions_per_match"] == pytest.approx(7 / 8)
-    assert ana["assists_per_match"] == 0
+    assert ana["assists_per_match"] is None
 
 
 def test_goal_share_is_measured_against_the_goals_of_the_players_teams(api, group):
@@ -560,10 +560,11 @@ def test_top_scorer_of_the_day_counts_every_player_tied_at_the_top(api, group):
     assert by_name["ana"]["top_scorer_matchdays"] == 4
     assert (by_name["bia"]["top_scorer_matchdays"], by_name["caio"]["top_scorer_matchdays"]) == (1, 1)
     assert by_name["davi"]["top_scorer_matchdays"] == 0
-    assert all(row["top_assister_matchdays"] == 0 for row in by_name.values())
+    assert all(row["top_assister_matchdays"] is None for row in by_name.values())
 
 
 def test_day_leaders_for_assists_and_goal_contributions(api, group):
+    api.patch(f"/api/groups/{group}", json={"default_tracking_level": "assists"})
     api.record_days(group, TWO_DAYS_WITH_ASSISTS)
     by_name = {
         row["name"]: row for row in api.get(f"/api/groups/{group}/stats").json()["ranking"]

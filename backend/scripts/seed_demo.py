@@ -249,7 +249,9 @@ def main() -> None:
             slug=unique_slug(db, GROUP_NAME),
             description=GROUP_DESCRIPTION,
             visibility=VISIBILITY,
-            track_assists=TRACK_ASSISTS,
+            default_tracking_level=(
+                models.TRACKING_ASSISTS if TRACK_ASSISTS else models.TRACKING_SCORERS
+            ),
         )
         db.add(group)
         db.flush()

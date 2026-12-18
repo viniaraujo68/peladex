@@ -140,7 +140,7 @@ def _period_out(period: schemas.Period) -> dict[str, Any]:
             "date_to": period.date_to}
 
 
-def _player_line(row: schemas.PlayerRow, group: models.Group) -> dict[str, Any]:
+def _player_line(row: schemas.PlayerRow) -> dict[str, Any]:
     line: dict[str, Any] = {
         "rank": row.rank,
         "name": row.name,
@@ -163,13 +163,22 @@ def _player_line(row: schemas.PlayerRow, group: models.Group) -> dict[str, Any]:
             goal_difference_per_match=_rate(row.goal_difference_per_match),
         ),
     }
-    if group.track_scorers:
+    if row.goals is not None:
         line["goals"] = row.goals
-        line["goals_per_match"] = _played_rate(row.goals_per_match, row.matches)
+        line["goals_per_match"] = _played_rate(row.goals_per_match, row.scorer_matches)
+        line["scorer_matchdays"] = row.scorer_matchdays
         line.update(_when(row.own_goals > 0, own_goals=row.own_goals))
-    if group.track_assists:
+    if row.assists is not None:
         line["assists"] = row.assists
+        line["assist_matchdays"] = row.assist_matchdays
     return line
+
+
+def _coverage_out(coverage: schemas.TrackingCoverage) -> dict[str, Any]:
+    return {
+        "scorer_matchdays": coverage.scorer_matchdays,
+        "assist_matchdays": coverage.assist_matchdays,
+    }
 
 
 def _goalkeeping_line(record: schemas.GoalkeepingOut) -> dict[str, Any]:
@@ -200,8 +209,15 @@ def group_summary(db: DBSession, group: models.Group) -> dict[str, Any]:
         "name": group.name,
         "slug": group.slug,
         "description": group.description,
-        "tracks_scorers": group.track_scorers,
-        "tracks_assists": group.track_assists,
+        "default_tracking_level": group.default_tracking_level,
+        "matchdays_by_tracking_level": {
+            level: sum(1 for matchday in matchdays if matchday.tracking_level == level)
+            for level in (
+                models.TRACKING_SCORE,
+                models.TRACKING_SCORERS,
+                models.TRACKING_ASSISTS,
+            )
+        },
         "points": {"win": group.win_points, "draw": group.draw_points,
                    "loss": group.loss_points},
         "outfield_players_per_team": group.outfield_players,
@@ -226,6 +242,7 @@ def ranking(
     return {
         **_period_out(period),
         "matchdays": stats.total_matchdays,
+        **_coverage_out(stats.coverage),
         "matches": stats.total_matches,
         "first_date": stats.first_date,
         "last_date": stats.last_date,
@@ -233,7 +250,7 @@ def ranking(
         "players_total": len(rows),
         "players": [
             {
-                **_player_line(row, group),
+                **_player_line(row),
                 **_when(row.player_id in positions, positions=positions.get(row.player_id)),
             }
             for row in rows[:limit]
@@ -301,7 +318,8 @@ def player(db: DBSession, group: models.Group, name: str, period: schemas.Period
         **_period_out(period),
         "age": detail.age,
         "positions": detail.positions,
-        **_player_line(summary, group),
+        **_coverage_out(detail.coverage),
+        **_player_line(summary),
         "title_streak": summary.title_streak,
         "best_title_streak": summary.best_title_streak,
         "presence_streak": summary.presence_streak,
@@ -316,8 +334,8 @@ def player(db: DBSession, group: models.Group, name: str, period: schemas.Period
                 "wins": day.wins,
                 "draws": day.draws,
                 "losses": day.losses,
-                **({"goals": day.goals} if group.track_scorers else {}),
-                **({"assists": day.assists} if group.track_assists else {}),
+                **_when(day.goals is not None, goals=day.goals),
+                **_when(day.assists is not None, assists=day.assists),
                 "champion": day.champion,
                 "mvp": day.mvp,
             }
@@ -348,7 +366,7 @@ def pair_board(db: DBSession, group: models.Group, period: schemas.Period, min_m
         "best_together": [line(row) for row in board.together],
         "worst_together": [line(row) for row in board.apart if row not in board.together],
     }
-    if group.track_assists:
+    if board.assists:
         out["assist_links"] = [
             {"from": link.assist_name, "to": link.scorer_name, "goals": link.goals}
             for link in board.assists
@@ -415,8 +433,8 @@ def combo(db: DBSession, group: models.Group, together: list[str], against: list
                 "side": sides[row.player_id],
                 "matches": row.matches,
                 "win_rate": _played_rate(row.win_rate, row.matches),
-                **({"goals": row.goals} if group.track_scorers else {}),
-                **({"assists": row.assists} if group.track_assists else {}),
+                **_when(row.goals is not None, goals=row.goals),
+                **_when(row.assists is not None, assists=row.assists),
             }
             for row in result.players
         ],
@@ -444,13 +462,15 @@ def _goalkeeper_note(row: schemas.TeamStandingOut) -> dict[str, str]:
     return {"goalkeeper": keeper} if keeper else {}
 
 
-def _day_out(day: schemas.MatchdayOut, group: models.Group) -> dict[str, Any]:
+def _day_out(day: schemas.MatchdayOut) -> dict[str, Any]:
+    covers_scorers = day.tracking_level != models.TRACKING_SCORE
     champion = next((row.name for row in day.standings if row.team_id == day.champion_team_id),
                     None)
     out: dict[str, Any] = {
         "date": day.date,
         "venue": day.venue_name,
         "matchday_type": "single" if day.single_match else "winner_stays_on",
+        "tracking_level": day.tracking_level,
         "champion": champion,
         "mvp": day.mvp_name,
         "teams": [
@@ -469,7 +489,10 @@ def _day_out(day: schemas.MatchdayOut, group: models.Group) -> dict[str, Any]:
             {
                 "score": f"{match.home_team_name} {match.home_score}x{match.away_score} "
                          f"{match.away_team_name}",
-                **_when(group.track_scorers, goals=[_goal_note(goal) for goal in match.goals]),
+                **_when(
+                    covers_scorers or bool(match.goals),
+                    goals=[_goal_note(goal) for goal in match.goals],
+                ),
                 **_when(bool(match.lineup_changes), lineup_changes=[
                     _lineup_change_note(change, match) for change in match.lineup_changes
                 ]),
@@ -479,7 +502,7 @@ def _day_out(day: schemas.MatchdayOut, group: models.Group) -> dict[str, Any]:
     }
     if day.notes:
         out["notes"] = day.notes
-    if group.track_scorers:
+    if covers_scorers:
         out["scorers_incomplete"] = day.goal_mismatch
     return out
 
@@ -498,7 +521,7 @@ def recent_matchdays(db: DBSession, group: models.Group, date_from: date | None,
     return {
         "matchdays_in_range": len(in_range),
         "matchdays": [
-            _day_out(matchday_view.serialize_matchday(db, matchday, group, roster, venues), group)
+            _day_out(matchday_view.serialize_matchday(db, matchday, group, roster, venues))
             for matchday in newest
         ],
     }

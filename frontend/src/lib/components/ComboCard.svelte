@@ -21,7 +21,7 @@
 
 	const versus = $derived(against.length > 0);
 	const scorers = $derived(
-		[...result.players].sort((x, y) => y.goals + y.assists - (x.goals + x.assists))
+		[...result.players].sort((x, y) => (y.contributions ?? 0) - (x.contributions ?? 0))
 	);
 	const days = $derived(t('common.days', { count: result.matchdays }));
 
@@ -108,10 +108,10 @@
 						<SideDot side={sideOf(player.player_id)} />
 						<span class="pname">{player.name}</span>
 						<span class="pstat">
-							<b>{player.goals}</b>
+							<b>{player.goals ?? '—'}</b>
 							<small>{t('compare.short.goals')}</small>
 							{#if tracking.trackAssists}
-								<b>{player.assists}</b>
+								<b>{player.assists ?? '—'}</b>
 								<small>{t('compare.short.assists')}</small>
 							{/if}
 						</span>

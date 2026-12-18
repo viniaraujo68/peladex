@@ -106,14 +106,25 @@ def test_a_goalless_draw_without_scorers_is_complete(api, group):
     assert day["goal_mismatch"] is False
 
 
-def test_a_group_that_does_not_track_scorers_is_never_incomplete(api, group):
-    assert api.patch(f"/api/groups/{group}", json={"track_scorers": False}).status_code == 200
+def test_only_a_day_that_tracks_scorers_can_be_incomplete(api, group):
     a, b = api.player(group), api.player(group)
     day = api.matchday(
         group, "2026-09-16", teams(("BRANCO", [a]), ("AZUL", [b])),
         [{"home_team_index": 0, "away_team_index": 1, "home_score": 2, "away_score": 1}],
+        tracking_level="score",
     )
     assert day["goal_mismatch"] is False
+
+    url = f"/api/groups/{group}/matchdays/{day['id']}"
+    body = {
+        "date": "2026-09-16",
+        "teams": teams(("BRANCO", [a]), ("AZUL", [b])),
+        "matches": [
+            {"home_team_index": 0, "away_team_index": 1, "home_score": 2, "away_score": 1},
+        ],
+        "tracking_level": "scorers",
+    }
+    assert api.put(url, json=body).json()["goal_mismatch"] is True
 
 
 def test_a_team_cannot_play_itself(api, group):

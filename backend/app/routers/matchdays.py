@@ -36,7 +36,11 @@ def create_matchday(group_id: schemas.PathId, body: schemas.MatchdayCreate,
     group = load_group(db, group_id)
     writes.validate_payload(db, group_id, body)
     writes.ensure_date_free(db, group_id, body.date)
-    matchday = models.Matchday(group_id=group_id, date=body.date)
+    matchday = models.Matchday(
+        group_id=group_id,
+        date=body.date,
+        tracking_level=group.default_tracking_level,
+    )
     writes.apply_payload(db, matchday, body)
     db.commit()
     db.refresh(matchday)

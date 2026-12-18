@@ -128,11 +128,11 @@
 							title={t('stats.pairAssistsSplit', {
 								a: row.player_a,
 								b: row.player_b,
-								ab: row.assists_a_to_b,
-								ba: row.assists_b_to_a
+								ab: row.assists_a_to_b ?? '—',
+								ba: row.assists_b_to_a ?? '—'
 							})}
 						>
-							{row.assists_a_to_b}<span class="sep">⇄</span>{row.assists_b_to_a}
+							{row.assists_a_to_b ?? '—'}<span class="sep">⇄</span>{row.assists_b_to_a ?? '—'}
 						</td>
 					{/if}
 					<td class="view text-right">

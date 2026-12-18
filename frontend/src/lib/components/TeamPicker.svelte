@@ -119,8 +119,6 @@
 	 *   groupId: number|string,
 	 *   players: import('$lib/types.js').Player[],
 	 *   teamCount: number,
-	 *   trackScorers: boolean,
-	 *   trackAssists: boolean,
 	 *   teamLook: (index: number) => { name: string, color: string },
 	 *   onapply: (teams: number[][]) => unknown,
 	 *   oncancel: () => void
@@ -131,8 +129,6 @@
 		groupId,
 		players,
 		teamCount,
-		trackScorers,
-		trackAssists,
 		teamLook,
 		onapply,
 		oncancel
@@ -150,6 +146,9 @@
 	let positionsError = $state('');
 	let minQualifyingMatchdays = $state(0);
 	let days = $state(/** @type {import('$lib/types.js').MatchdayTypes|null} */ (null));
+	let coverage = $state(/** @type {import('$lib/types.js').TrackingCoverage|null} */ (null));
+	const trackScorers = $derived((coverage?.scorer_matchdays ?? 0) > 0);
+	const trackAssists = $derived((coverage?.assist_matchdays ?? 0) > 0);
 	let chosenMatchdayType = $state(/** @type {import('$lib/types.js').MatchdayType|null} */ (null));
 	const matchdayType = $derived(chosenMatchdayType ?? (teamCount === 2 ? 'single' : 'winner_stays_on'));
 	/** @typedef {'win_rate'|'goals'|'assists'|'team_goals'|'goals_conceded'|'goal_difference'} SortKey */
@@ -159,7 +158,7 @@
 		/** @type {SortKey[]} */ ([
 			'win_rate',
 			...(trackScorers ? ['goals'] : []),
-			...(trackScorers && trackAssists ? ['assists'] : []),
+			...(trackAssists ? ['assists'] : []),
 			'team_goals',
 			'goals_conceded',
 			'goal_difference'
@@ -199,6 +198,7 @@
 				if (stale) return;
 				statsError = '';
 				days = stats.matchday_types;
+				coverage = stats.coverage;
 				minQualifyingMatchdays = stats.min_qualifying_matchdays;
 				rows = new Map(
 					stats.ranking.map((/** @type {import('$lib/types.js').PlayerRow} */ row) => [

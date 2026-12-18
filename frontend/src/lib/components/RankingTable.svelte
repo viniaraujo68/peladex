@@ -145,8 +145,8 @@
 			days: t('common.days', { count: r.matchdays }),
 			matches: t('common.matches', { count: r.matches })
 		});
-		if (!showGoals) return attendance;
-		const goals = showAssists
+		if (!showGoals || r.goals === null) return attendance;
+		const goals = r.assists !== null
 			? t('short.goalsAssists', { goals: r.goals, assists: r.assists })
 			: t('ranking.goalCount', { count: r.goals });
 		return `${attendance}, ${goals}`;

@@ -82,6 +82,9 @@ class PasswordChange(BaseModel):
     new_password: str = Field(min_length=6, max_length=MAX_PASSWORD_LENGTH)
 
 
+TrackingLevel = Literal["score", "scorers", "assists"]
+
+
 class GroupCreate(BaseModel):
     name: Name
     description: str = Field(default="", max_length=MAX_DESCRIPTION_LENGTH)
@@ -95,8 +98,7 @@ class GroupUpdate(BaseModel):
     win_points: int | None = Field(default=None, ge=0, le=10)
     draw_points: int | None = Field(default=None, ge=0, le=10)
     loss_points: int | None = Field(default=None, ge=0, le=10)
-    track_scorers: bool | None = None
-    track_assists: bool | None = None
+    default_tracking_level: TrackingLevel | None = None
     standings_order: StandingsOrder | None = None
     outfield_players: int | None = Field(default=None, ge=1, le=MAX_OUTFIELD_PLAYERS)
     default_venue_id: Id | None = None
@@ -112,8 +114,7 @@ class GroupOut(BaseModel):
     win_points: int
     draw_points: int
     loss_points: int
-    track_scorers: bool = True
-    track_assists: bool = False
+    default_tracking_level: TrackingLevel = "scorers"
     standings_order: StandingsOrder = "points"
     outfield_players: int = 7
     default_venue_id: int | None = None
@@ -207,6 +208,7 @@ class MatchdayCreate(BaseModel):
     venue_id: Id | None = None
     mvp_player_id: Id | None = None
     notes: Notes = ""
+    tracking_level: TrackingLevel | None = None
     teams: list[TeamIn] = Field(default=[], max_length=MAX_MATCHDAY_TEAMS)
     matches: list[MatchIn] = []
 
@@ -303,6 +305,7 @@ class MatchdayOut(BaseModel):
     mvp_player_id: int | None
     mvp_name: str | None
     notes: str
+    tracking_level: TrackingLevel
     standings: list[TeamStandingOut]
     matches: list[MatchOut]
     champion_team_id: int | None
@@ -345,18 +348,24 @@ class PlayerRow(BaseModel):
     losses: int
     points: int
     win_rate: float
-    goals: int
-    own_goals: int
-    own_goals_per_match: float
-    own_goals_per_matchday: float
-    assists: int
-    contributions: int
-    goals_per_matchday: float
-    assists_per_matchday: float
-    contributions_per_matchday: float
-    goals_per_match: float
-    assists_per_match: float
-    contributions_per_match: float
+    scorer_matchdays: int
+    scorer_matches: int
+    scorer_team_goals: int
+    assist_matchdays: int
+    assist_matches: int
+    assist_team_goals: int
+    goals: int | None
+    own_goals: int | None
+    own_goals_per_match: float | None
+    own_goals_per_matchday: float | None
+    assists: int | None
+    contributions: int | None
+    goals_per_matchday: float | None
+    assists_per_matchday: float | None
+    contributions_per_matchday: float | None
+    goals_per_match: float | None
+    assists_per_match: float | None
+    contributions_per_match: float | None
     team_goals: int
     team_goals_per_match: float
     team_goals_per_matchday: float
@@ -370,9 +379,9 @@ class PlayerRow(BaseModel):
     assist_share: float | None
     contribution_share: float | None
     mvp_count: int
-    top_scorer_matchdays: int
-    top_assister_matchdays: int
-    top_contributor_matchdays: int
+    top_scorer_matchdays: int | None
+    top_assister_matchdays: int | None
+    top_contributor_matchdays: int | None
     titles: int
     title_rate: float
     presence: float
@@ -385,8 +394,8 @@ class PlayerRow(BaseModel):
     outfield_matches: int
     outfield_matches_per_matchday: float
     recent_form: list[FormEntry]
-    goal_streak: int
-    goal_drought: int
+    goal_streak: int | None
+    goal_drought: int | None
     best_clean_sheet_streak: int
     presence_streak: int
     absent_matchdays: int
@@ -395,8 +404,14 @@ class PlayerRow(BaseModel):
     goalkeeping: GoalkeepingOut | None = None
 
 
+class TrackingCoverage(BaseModel):
+    scorer_matchdays: int
+    assist_matchdays: int
+
+
 class StatsOut(BaseModel):
     matchday_types: MatchdayTypesOut
+    coverage: TrackingCoverage
     ranking: list[PlayerRow]
     previous_ranking: list[PlayerRow]
     total_matchdays: int
@@ -413,7 +428,7 @@ class TimelinePoint(BaseModel):
     date: date
     matches: int
     goals: int
-    assists: int
+    assists: int | None
     goals_per_match: float
     players: int
     single_match: bool
@@ -450,8 +465,8 @@ class PairLeaderRow(BaseModel):
     win_rate: float
     expected: float
     delta: float
-    assists_a_to_b: int
-    assists_b_to_a: int
+    assists_a_to_b: int | None
+    assists_b_to_a: int | None
 
 
 class PairLeaderboard(BaseModel):
@@ -548,8 +563,8 @@ class PlayerMatchdayRow(BaseModel):
     draws: int
     losses: int
     win_rate: float
-    goals: int
-    assists: int
+    goals: int | None
+    assists: int | None
     champion: bool
     mvp: bool
     single_match: bool
@@ -562,6 +577,7 @@ class PlayerDetailOut(BaseModel):
     positions: list[str] = []
     photo_version: str | None = None
     matchday_types: MatchdayTypesOut
+    coverage: TrackingCoverage
     summary: PlayerRow
     history: list[PlayerMatchdayRow]
     partners: list[PairRow]
@@ -575,8 +591,6 @@ class PublicGroupOut(BaseModel):
     name: str
     slug: str
     description: str
-    track_scorers: bool = True
-    track_assists: bool = False
     stats: StatsOut
     evolution: EvolutionOut
     matchdays: list[MatchdayOut]
