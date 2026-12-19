@@ -60,13 +60,13 @@
 {#if standings.length}
 	<section class="standings">
 		<h3 class="stitle">{t('player.standings')}</h3>
-		<ul class="list">
+		<ul class="entries">
 			{#each standings as { board, rank, value } (board.id)}
 				<li>
 					<a class="standing" href={boardHref(board.id)}>
 						<span class="rank" data-top={rank <= 3}>{t('player.rankShort', { rank })}</span>
 						<span class="what">
-							<span class="label">{board.title}</span>
+							<span class="board">{board.title}</span>
 							<span class="value">{value}</span>
 						</span>
 					</a>
@@ -90,9 +90,9 @@
 		font-size: 0.86rem;
 		font-weight: 600;
 	}
-	.list {
+	.entries {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
 		gap: 8px;
 	}
 	.standing {
@@ -122,8 +122,10 @@
 		flex-direction: column;
 		min-width: 0;
 	}
-	.label {
+	.board {
 		font-size: 0.72rem;
+		line-height: 1.25;
+		overflow-wrap: anywhere;
 		color: var(--ink-muted);
 	}
 	.value {
