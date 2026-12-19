@@ -113,18 +113,28 @@ export async function fetchPublicStats(fetch, slug, token, filters) {
  *
  * @param {typeof globalThis.fetch} fetch
  * @param {string} slug @param {string|null} token @param {string} filters
- * @returns {Promise<{ group: PublicGroupSummary|null, evolution: import('./types.js').Evolution|null, status: number }>}
+ * @returns {Promise<{
+ *   group: PublicGroupSummary|null,
+ *   stats: import('./types.js').Stats|null,
+ *   evolution: import('./types.js').Evolution|null,
+ *   status: number
+ * }>}
  */
 export async function loadGroupContext(fetch, slug, token, filters) {
 	const summary = summaryCache.get(cacheKey(slug, token));
 	if (summary) {
 		const { data, status } = await fetchPublicStats(fetch, slug, token, filters);
-		return { group: data ? summary : null, evolution: data?.evolution ?? null, status };
+		return {
+			group: data ? summary : null,
+			stats: data?.stats ?? null,
+			evolution: data?.evolution ?? null,
+			status
+		};
 	}
 	const { data, status } = await fetchPublic(fetch, publicPath(slug, token, filters));
-	if (!data) return { group: null, evolution: null, status };
+	if (!data) return { group: null, stats: null, evolution: null, status };
 	rememberGroup(slug, token, filters, data);
-	return { group: summaryOf(data), evolution: data.evolution, status };
+	return { group: summaryOf(data), stats: data.stats, evolution: data.evolution, status };
 }
 
 /**

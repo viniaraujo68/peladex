@@ -5,10 +5,13 @@
 	import FormDots from './FormDots.svelte';
 	import PairList from './PairList.svelte';
 	import PlayerCharts from './PlayerCharts.svelte';
+	import PlayerStandings from './PlayerStandings.svelte';
 
 	/**
 	 * @type {{
 	 *   detail: import('$lib/types.js').PlayerDetail,
+	 *   stats: import('$lib/types.js').Stats|null,
+	 *   boardHref: (board: string) => string,
 	 *   evolution: import('$lib/types.js').Evolution,
 	 *   minMatchdays: number,
 	 *   onMinMatchdays: (value: number) => void,
@@ -17,6 +20,8 @@
 	 */
 	let {
 		detail,
+		stats,
+		boardHref,
 		evolution,
 		minMatchdays,
 		onMinMatchdays,
@@ -69,6 +74,10 @@
 				</span>
 			</div>
 		</section>
+
+		{#if stats}
+			<PlayerStandings {stats} playerId={detail.player_id} {boardHref} />
+		{/if}
 
 		<div class="groups">
 			<section class="sgroup" style:--cols={3}>

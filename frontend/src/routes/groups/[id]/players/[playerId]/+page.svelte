@@ -22,6 +22,7 @@
 
 	let group = $state(/** @type {import('$lib/types.js').Group|null} */ (null));
 	let detail = $state(/** @type {import('$lib/types.js').PlayerDetail|null} */ (null));
+	let stats = $state(/** @type {import('$lib/types.js').Stats|null} */ (null));
 	let evolution = $state(/** @type {import('$lib/types.js').Evolution|null} */ (null));
 	let minMatchdays = $state(3);
 	let mixedDays = $state(false);
@@ -40,6 +41,8 @@
 
 	/** @param {string} tab */
 	const tabHref = (tab) => withQuery(`/groups/${groupId}?tab=${tab}`, filterQuery);
+	/** @param {string} board */
+	const boardHref = (board) => `${tabHref('players')}&focus=${board}`;
 
 	$effect(() => {
 		if (auth.ready && !auth.user) goToLogin(page.url);
@@ -82,10 +85,11 @@
 			const loaded = await Promise.all([
 				group?.id === Number(groupId) ? group : get(`/groups/${groupId}`),
 				get(`/groups/${groupId}/players/${playerId}/detail?${[`min_matchdays=${days}`, query].filter(Boolean).join('&')}`),
+				get(`/groups/${groupId}/stats${query ? `?${query}` : ''}`),
 				get(`/groups/${groupId}/evolution${query ? `?${query}` : ''}`)
 			]);
 			if (request !== requests) return;
-			[group, detail, evolution] = loaded;
+			[group, detail, stats, evolution] = loaded;
 			shownQuery = query;
 		} catch (e) {
 			if (request !== requests) return;
@@ -153,7 +157,9 @@
 		{#key shownQuery}
 			<PlayerProfile
 				{detail}
+				{stats}
 				{evolution}
+				{boardHref}
 				{minMatchdays}
 				onMinMatchdays={(value) => (minMatchdays = value)}
 				{playerHref}

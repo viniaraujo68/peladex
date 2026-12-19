@@ -637,6 +637,7 @@ export default {
 	'tab.combos': 'Combinações',
 	'players.search': 'Buscar jogador…',
 	'players.noResults': 'Nenhum jogador encontrado para “{query}”.',
+	'player.standings': 'Posição no grupo',
 	'players.sortBy': 'Ordenar por',
 	'players.sections': 'Seções de jogadores',
 	'players.section.highlights': 'Destaques',
