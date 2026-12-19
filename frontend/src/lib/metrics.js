@@ -112,7 +112,8 @@ const METRICS = [
 		kind: 'count',
 		perUnit: true,
 		needs: null,
-		signed: true
+		signed: true,
+		fixedUnit: 'match'
 	},
 	{ id: 'own_goals', kind: 'count', perUnit: true, needs: 'scorers', leaderboard: false },
 	{ id: 'best_clean_sheet_streak', kind: 'count', perUnit: false, needs: null },

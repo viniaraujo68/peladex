@@ -16,8 +16,8 @@
 	/**
 	 * @type {{
 	 *   label: string,
-	 *   titled?: boolean,
 	 *   backLabel: string,
+	 *   controls?: import('svelte').Snippet,
 	 *   boards: Board[],
 	 *   previousBoards: Board[],
 	 *   ranking: Row[],
@@ -29,8 +29,8 @@
 	 */
 	let {
 		label,
-		titled = true,
 		backLabel,
+		controls: sectionControls,
 		boards,
 		previousBoards,
 		ranking,
@@ -84,7 +84,7 @@
 		})
 	);
 
-	const hasAny = $derived(decks.some((deck) => deck.shown.length > 0));
+	const others = $derived(decks.filter((deck) => deck.board.id !== focused?.id));
 
 	const full = $derived.by(() => {
 		if (!focused) return null;
@@ -151,8 +151,25 @@
 	</li>
 {/snippet}
 
-{#snippet deckTitle()}
-	<h3 class="font-semibold">{label}</h3>
+{#snippet deckCard(/** @type {(typeof decks)[number]} */ { board, before, shown, tiedOut })}
+	<LeaderBoardCard
+		title={board.title}
+		hint={board.hint}
+		empty={shown.length === 0 ? board.empty : null}
+		onMore={() => openFocus(board.id)}
+	>
+		{#snippet controls()}
+			{@render variantBar(board, (id) => chooseVariant(board, id), true)}
+		{/snippet}
+		<ol class="list">
+			{#each shown as entry (entry.row.player_id)}
+				{@render entryRow(board, entry.row, entry.rank, before, true)}
+			{/each}
+		</ol>
+		{#if tiedOut > 0}
+			<p class="tied">{t('leaders.tiedOut', { count: tiedOut })}</p>
+		{/if}
+	</LeaderBoardCard>
 {/snippet}
 
 {#if focused && full}
@@ -174,6 +191,14 @@
 				class="w-full sm:max-w-xs"
 			/>
 			{@render variantBar(focused, openFocus, false)}
+			{@render sectionControls?.()}
+		{/snippet}
+		{#snippet aside()}
+			<div class="others">
+				{#each others as deck (deck.board.id)}
+					{@render deckCard(deck)}
+				{/each}
+			</div>
 		{/snippet}
 		{#if full.ranked.length === 0 && full.unranked.length === 0}
 			<p class="nobody">{query ? t('players.noResults', { query }) : focused.empty}</p>
@@ -192,27 +217,10 @@
 			</ColumnList>
 		{/if}
 	</FocusView>
-{:else if hasAny}
-	<BoardDeck count={decks.length} {label} head={titled ? deckTitle : undefined}>
-		{#each decks as { board, before, shown, tiedOut } (board.id)}
-			<LeaderBoardCard
-				title={board.title}
-				hint={board.hint}
-				empty={shown.length === 0 ? board.empty : null}
-				onMore={() => openFocus(board.id)}
-			>
-				{#snippet controls()}
-					{@render variantBar(board, (id) => chooseVariant(board, id), true)}
-				{/snippet}
-				<ol class="list">
-					{#each shown as entry (entry.row.player_id)}
-						{@render entryRow(board, entry.row, entry.rank, before, true)}
-					{/each}
-				</ol>
-				{#if tiedOut > 0}
-					<p class="tied">{t('leaders.tiedOut', { count: tiedOut })}</p>
-				{/if}
-			</LeaderBoardCard>
+{:else}
+	<BoardDeck count={decks.length} {label} head={sectionControls}>
+		{#each decks as deck (deck.board.id)}
+			{@render deckCard(deck)}
 		{/each}
 	</BoardDeck>
 {/if}
@@ -221,6 +229,11 @@
 	.list {
 		display: flex;
 		flex-direction: column;
+	}
+	.others {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+		gap: 12px;
 	}
 	.brow {
 		display: grid;

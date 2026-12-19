@@ -12,6 +12,7 @@
 	 *   rows: number,
 	 *   element?: HTMLElement,
 	 *   controls?: import('svelte').Snippet,
+	 *   aside?: import('svelte').Snippet,
 	 *   children: import('svelte').Snippet
 	 * }}
 	 */
@@ -24,18 +25,24 @@
 		rows,
 		element = $bindable(),
 		controls,
+		aside,
 		children
 	} = $props();
+
+	const narrow = $derived(rows <= MAX_ROWS_PER_COLUMN);
 </script>
 
 <div class="focus" bind:this={element}>
 	<FocusBar {backLabel} bind:query {onBack} />
 	{@render controls?.()}
-	<section class="card bg-base-100 p-2 sm:p-4" class:narrow={rows <= MAX_ROWS_PER_COLUMN}>
-		<h3 class="ftitle">{title}</h3>
-		{#if hint}<span class="fnote">{hint}</span>{/if}
-		{@render children()}
-	</section>
+	<div class="body" class:paired={narrow && aside}>
+		<section class="card bg-base-100 p-2 sm:p-4" class:narrow>
+			<h3 class="ftitle">{title}</h3>
+			{#if hint}<span class="fnote">{hint}</span>{/if}
+			{@render children()}
+		</section>
+		{#if narrow && aside}<div class="aside">{@render aside()}</div>{/if}
+	</div>
 </div>
 
 <style>
@@ -47,6 +54,21 @@
 	.narrow {
 		width: 100%;
 		max-width: 36rem;
+	}
+	.aside {
+		display: none;
+	}
+	@media (min-width: 1000px) {
+		.paired {
+			display: grid;
+			grid-template-columns: minmax(0, 36rem) minmax(0, 1fr);
+			align-items: start;
+			gap: 14px;
+		}
+		.aside {
+			display: block;
+			min-width: 0;
+		}
 	}
 	.ftitle {
 		padding: 4px 8px 0;

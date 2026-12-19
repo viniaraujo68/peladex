@@ -24,8 +24,7 @@
 		hasUnitFilter,
 		hasViewFilters,
 		tabDefaultMatchdayType,
-		publicTabs,
-		unitFilterTitle
+		publicTabs
 	} from '$lib/groupTabs.js';
 	import ViewFilters from '$lib/components/ViewFilters.svelte';
 	import { matchdayTypeParam, mixesMatchdayTypes, setMatchdayTypeContext } from '$lib/matchdayType.js';
@@ -68,7 +67,7 @@
 	);
 	const hasGroup = $derived(!!group);
 
-	const tracking = setCoverageTracking(() => group?.stats.coverage);
+	setCoverageTracking(() => group?.stats.coverage);
 	setMatchdayTypeContext(() => group?.stats.matchday_types);
 
 	const error = $derived(publicErrorMessage(data.status));
@@ -135,7 +134,14 @@
 		...new Map(
 			(data.group?.matchdays ?? [])
 				.flatMap((matchday) => matchday.standings.flatMap((standing) => standing.members))
-				.map((member) => [member.player_id, { id: member.player_id, name: member.name }])
+				.map((member) => [
+					member.player_id,
+					{
+						id: member.player_id,
+						name: member.name,
+						photoUrl: publicPhotoUrl(slug, member.player_id, member.photo_version, token)
+					}
+				])
 		).values()
 	]);
 
@@ -235,8 +241,7 @@
 			mixedDays={mixesMatchdayTypes(group.matchdays)}
 			narrow={view.tab === 'matchdays'}
 			defaultMatchdayType={tabDefaultMatchdayType(view.tab) ?? undefined}
-			unit={hasUnitFilter(view.tab, tracking.trackScorers)}
-			unitTitle={unitFilterTitle(view.tab, tracking.trackAssists)}
+			unit={hasUnitFilter(view.tab)}
 			presenceStats={hasPresenceFilter(view.tab) ? group.stats : undefined}
 		/>
 	{/if}

@@ -22,20 +22,14 @@ export function tabDefaultMatchdayType(tab) {
 	return tab === 'matchdays' ? 'all' : null;
 }
 
-/** @param {string} tab @param {boolean} trackScorers */
-export function hasUnitFilter(tab, trackScorers) {
-	return tab === 'ranking' || (tab === 'players' && trackScorers);
+/** @param {string} tab */
+export function hasUnitFilter(tab) {
+	return tab === 'ranking';
 }
 
 /** @param {string} tab */
 export function hasPresenceFilter(tab) {
 	return tab === 'ranking' || tab === 'players';
-}
-
-/** @param {string} tab @param {boolean} trackAssists */
-export function unitFilterTitle(tab, trackAssists) {
-	if (tab !== 'players') return undefined;
-	return t(trackAssists ? 'unit.scopeBoth' : 'unit.scopeGoals');
 }
 
 /** @param {string[]} ids */
