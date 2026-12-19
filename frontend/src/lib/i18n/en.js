@@ -73,7 +73,6 @@ export default {
 		one: '{count} matchday with incomplete scorers',
 		other: '{count} matchdays with incomplete scorers'
 	},
-	'group.mismatchGoTo': 'See it in the Matchdays tab',
 
 
 	'public.badge': 'public page',
