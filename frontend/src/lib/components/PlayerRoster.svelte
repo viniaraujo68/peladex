@@ -45,7 +45,7 @@
 <style>
 	.roster {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr));
 		gap: 10px;
 	}
 	.person {
