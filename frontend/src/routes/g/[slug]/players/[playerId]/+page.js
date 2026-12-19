@@ -32,6 +32,7 @@ export async function load({ fetch, params, url }) {
 	return {
 		detail: detail.data,
 		group: context.group,
+		stats: context.stats,
 		evolution: context.evolution,
 		status: detail.status === 200 ? context.status : detail.status,
 		minMatchdays

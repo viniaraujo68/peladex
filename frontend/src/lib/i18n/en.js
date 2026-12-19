@@ -643,6 +643,7 @@ export default {
 	'tab.combos': 'Combinations',
 	'players.search': 'Search player…',
 	'players.noResults': 'No player found for “{query}”.',
+	'player.standings': 'Standing in the group',
 	'players.sortBy': 'Sort by',
 	'players.sections': 'Player sections',
 	'players.section.highlights': 'Highlights',

@@ -17,6 +17,7 @@
 	 * @type {{ data: {
 	 *   detail: import('$lib/types.js').PlayerDetail|null,
 	 *   group: import('$lib/publicApi.js').PublicGroupSummary|null,
+	 *   stats: import('$lib/types.js').Stats|null,
 	 *   evolution: import('$lib/types.js').Evolution|null,
 	 *   status: number,
 	 *   minMatchdays: number
@@ -45,6 +46,9 @@
 
 	/** @param {string} tab */
 	const tabHref = (tab) => `/g/${slug}?${[`tab=${tab}`, filterQuery].filter(Boolean).join('&')}`;
+
+	/** @param {string} board */
+	const boardHref = (board) => `${tabHref('players')}&focus=${board}`;
 
 	/** @param {number} value */
 	function setMinMatchdays(value) {
@@ -104,7 +108,9 @@
 		{#key viewQuery}
 			<PlayerProfile
 				{detail}
+				stats={data.stats}
 				evolution={data.evolution}
+				{boardHref}
 				minMatchdays={data.minMatchdays}
 				onMinMatchdays={setMinMatchdays}
 				{playerHref}
