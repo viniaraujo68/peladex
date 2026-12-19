@@ -24,8 +24,7 @@
 		hasUnitFilter,
 		hasViewFilters,
 		tabDefaultMatchdayType,
-		ownerTabs,
-		unitFilterTitle
+		ownerTabs
 	} from '$lib/groupTabs.js';
 	import ViewFilters from '$lib/components/ViewFilters.svelte';
 	import { matchdayTypeParam, mixesMatchdayTypes, setMatchdayTypeContext } from '$lib/matchdayType.js';
@@ -36,7 +35,7 @@
 
 	const groupId = $derived(/** @type {string} */ (page.params.id));
 
-	const tracking = setCoverageTracking(() => stats?.coverage);
+	setCoverageTracking(() => stats?.coverage);
 	setMatchdayTypeContext(() => stats?.matchday_types);
 
 	let group = $state(/** @type {import('$lib/types.js').Group|null} */ (null));
@@ -212,8 +211,7 @@
 			mixedDays={mixesMatchdayTypes(matchdays)}
 			narrow={view.tab === 'matchdays'}
 			defaultMatchdayType={tabDefaultMatchdayType(view.tab) ?? undefined}
-			unit={hasUnitFilter(view.tab, tracking.trackScorers)}
-			unitTitle={unitFilterTitle(view.tab, tracking.trackAssists)}
+			unit={hasUnitFilter(view.tab)}
 			presenceStats={hasPresenceFilter(view.tab) ? stats : undefined}
 		/>
 	{/if}
@@ -271,7 +269,11 @@
 				{evolution}
 				{timeline}
 				comboRoot={`/groups/${groupId}`}
-				players={players.map((p) => ({ id: p.id, name: p.name }))}
+				players={players.map((p) => ({
+					id: p.id,
+					name: p.name,
+					photoUrl: ownerPhotoUrl(groupId, p.id, p.photo_version)
+				}))}
 				{period}
 				{matchdayType}
 				{playerHref}

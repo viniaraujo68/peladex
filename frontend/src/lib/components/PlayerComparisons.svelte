@@ -4,6 +4,7 @@
 	import { t } from '$lib/i18n.svelte.js';
 	import { getTracking } from '$lib/tracking.svelte.js';
 	import EvolutionChart from './EvolutionChart.svelte';
+	import UnitControl from './UnitControl.svelte';
 
 	/**
 	 * @type {{
@@ -48,12 +49,15 @@
 	<div class="card flex flex-col gap-4 bg-base-100 p-5">
 		<div class="charthead">
 			<h3 class="font-semibold">{title}</h3>
-			<SegmentedControl
-				options={metrics}
-				value={metric}
-				label={t('chart.metric')}
-				onchange={(id) => (metric = /** @type {any} */ (id))}
-			/>
+			<div class="tools">
+				{#if metric !== 'win_rate'}<UnitControl />{/if}
+				<SegmentedControl
+					options={metrics}
+					value={metric}
+					label={t('chart.metric')}
+					onchange={(id) => (metric = /** @type {any} */ (id))}
+				/>
+			</div>
 		</div>
 		<EvolutionChart {evolution} {metric} {unit} {minQualifyingMatchdays} />
 	</div>
@@ -65,6 +69,12 @@
 		flex-wrap: wrap;
 		align-items: flex-start;
 		justify-content: space-between;
+		gap: 10px;
+	}
+	.tools {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
 		gap: 10px;
 	}
 </style>

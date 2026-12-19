@@ -31,7 +31,6 @@
 	 *   narrow?: boolean,
 	 *   defaultMatchdayType?: import('$lib/types.js').MatchdayType,
 	 *   unit?: boolean,
-	 *   unitTitle?: string,
 	 *   presenceStats?: import('$lib/types.js').Stats
 	 * }}
 	 */
@@ -41,7 +40,6 @@
 		narrow = false,
 		defaultMatchdayType,
 		unit: withUnit = false,
-		unitTitle,
 		presenceStats
 	} = $props();
 
@@ -56,7 +54,6 @@
 	const selection = $derived(periodSelection(period, presets));
 	const single = $derived(days.matchday_type === 'single');
 	const unit = $derived(visibleUnit(parseUnit(params.get('per')), single));
-	const unitHeading = $derived(unitTitle ?? t('unit.label'));
 	const presence = $derived(presenceParam(params));
 	const presenceTotal = $derived(presenceStats?.total_matchdays ?? 0);
 	const presenceMinimum = $derived(minimumMatchdays(presenceTotal, presence));
@@ -249,7 +246,7 @@
 	{#if withUnit}
 		<FilterMenu
 			bind:this={unitMenu}
-			title={unitHeading}
+			title={t('unit.label')}
 			value={unitLabel(unit)}
 		>
 			{#snippet children(/** @type {string} */ titleId)}

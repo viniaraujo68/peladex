@@ -14,7 +14,7 @@
 	 *   timeline: import('$lib/types.js').Timeline|null,
 	 *   comboRoot: string,
 	 *   comboAccess?: string,
-	 *   players: { id: number, name: string }[],
+	 *   players: { id: number, name: string, photoUrl: string|null }[],
 	 *   period: import('$lib/period.js').Period,
 	 *   matchdayType: import('$lib/types.js').MatchdayType|null,
 	 *   playerHref: (playerId: number) => string
@@ -39,7 +39,7 @@
 {#if view.tab === 'ranking'}
 	<RankingTab stats={ranked} {view} {playerHref} />
 {:else if view.tab === 'players'}
-	<PlayersTab stats={ranked} {evolution} {view} {playerHref} />
+	<PlayersTab stats={ranked} {evolution} {view} {players} {playerHref} />
 {:else if view.tab === 'combos'}
 	<CombosTab
 		root={comboRoot}

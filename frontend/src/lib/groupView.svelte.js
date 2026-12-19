@@ -74,6 +74,9 @@ export function createGroupView({ tabIds, defaultTab }) {
 		get focus() {
 			return /** @type {import('./metrics.js').MetricId|null} */ (params().get('focus'));
 		},
+		get section() {
+			return params().get('section');
+		},
 		get panel() {
 			return panel;
 		},
@@ -89,6 +92,13 @@ export function createGroupView({ tabIds, defaultTab }) {
 		setTab(id) {
 			if (id === view.tab) return;
 			goto(view.tabHref(id), { keepFocus: true, noScroll: true });
+		},
+		/** @param {string|null} id */
+		setSection(id) {
+			return goto(withSearchParams(page.url, { section: id, focus: null }), {
+				keepFocus: true,
+				noScroll: true
+			});
 		},
 		/** @param {import('@viniaraujo68/plinth/table').SortState} sort */
 		setSort(sort) {

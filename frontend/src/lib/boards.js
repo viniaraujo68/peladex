@@ -16,7 +16,7 @@ import { minimumMatchdays } from './presence.js';
 
 /** @typedef {import('./types.js').PlayerRow} PlayerRow */
 /** @typedef {import('./types.js').Goalkeeping} Goalkeeping */
-/** @typedef {'leaders'|'streaks'|'goalkeepers'} BoardSection */
+/** @typedef {'highlights'|'scoring'|'team'|'streaks'|'goalkeepers'} BoardSection */
 
 /**
  * @typedef {object} Board
@@ -50,7 +50,40 @@ import { minimumMatchdays } from './presence.js';
  */
 
 /** @type {BoardSection[]} */
-export const BOARD_SECTIONS = ['leaders', 'streaks', 'goalkeepers'];
+export const BOARD_SECTIONS = ['highlights', 'scoring', 'team', 'streaks', 'goalkeepers'];
+
+/** @type {{ section: BoardSection, metrics: import('./metrics.js').MetricId[] }[]} */
+const LEADER_SECTIONS = [
+	{
+		section: 'highlights',
+		metrics: [
+			'win_rate',
+			'titles',
+			'title_rate',
+			'mvp_count',
+			'matchdays',
+			'matches_per_matchday',
+			'matches'
+		]
+	},
+	{
+		section: 'scoring',
+		metrics: [
+			'goals',
+			'assists',
+			'contributions',
+			'top_scorer_matchdays',
+			'top_assister_matchdays',
+			'top_contributor_matchdays',
+			'goal_share',
+			'assist_share'
+		]
+	},
+	{
+		section: 'team',
+		metrics: ['goal_difference', 'team_goals', 'goals_conceded', 'best_clean_sheet_streak']
+	}
+];
 
 /** @param {import('./metrics.js').Metric} metric @param {BoardContext} context */
 function metricMinimum(metric, { coverage, minimum }) {
@@ -63,12 +96,25 @@ function metricMinimum(metric, { coverage, minimum }) {
 /** @param {BoardContext} context @returns {Board[]} */
 function leaderBoards(context) {
 	const { unit, tracking, minimum } = context;
-	return availableMetrics(tracking).map((metric) => {
+	const available = availableMetrics(tracking);
+	return LEADER_SECTIONS.flatMap(({ section, metrics }) =>
+		metrics.flatMap((id) => {
+			const metric = available.find((candidate) => candidate.id === id);
+			return metric ? [leaderBoard(metric, section)] : [];
+		})
+	);
+
+	/**
+	 * @param {import('./metrics.js').Metric} metric
+	 * @param {BoardSection} section
+	 * @returns {Board}
+	 */
+	function leaderBoard(metric, section) {
 		const group = variantGroup(metric.id);
 		const needsSample = Boolean(metric.lowerWins) || isAverage(metric, unit);
 		return {
 			id: metric.id,
-			section: 'leaders',
+			section,
 			title: metricTitle(metric, unit),
 			label: t(`metric.${group?.id ?? metric.id}`),
 			empty: t('leaders.empty'),
@@ -91,7 +137,7 @@ function leaderBoards(context) {
 			detail: (row) => metricDetail(row, metric),
 			unrankedLabel: t('leaders.fewDays', { count: metricMinimum(metric, context) })
 		};
-	});
+	}
 }
 
 /**
