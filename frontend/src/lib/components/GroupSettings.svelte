@@ -316,7 +316,7 @@
 </script>
 
 <div class="settings">
-	<section class="card flex flex-col gap-4 bg-base-100 p-5">
+	<section class="card flex flex-col gap-5 bg-base-100 p-6">
 		<h3 class="stitle">{t('settings.group')}</h3>
 		<div class="block">
 			<label class="blabel" for="s-name">{t('common.name')}</label>
@@ -340,7 +340,7 @@
 		</div>
 	</section>
 
-	<section class="card flex flex-col gap-3 bg-base-100 p-5">
+	<section class="card flex flex-col gap-4 bg-base-100 p-6">
 		<h3 class="stitle" id="s-vis-label">{t('group.visibility')}</h3>
 		<div class="block">
 			<div class="vis" role="radiogroup" aria-labelledby="s-vis-label">
@@ -405,7 +405,7 @@
 		</div>
 	</section>
 
-	<section class="card flex flex-col gap-4 bg-base-100 p-5">
+	<section class="card flex flex-col gap-5 bg-base-100 p-6">
 		<h3 class="stitle">{t('settings.rules')}</h3>
 		<div class="block">
 			<span class="blabel">{t('settings.tracking')}</span>
@@ -535,7 +535,7 @@
 		</div>
 	</section>
 
-	<section class="card flex flex-col gap-3 bg-base-100 p-5">
+	<section class="card flex flex-col gap-4 bg-base-100 p-6">
 		<h3 class="stitle">{t('settings.players')}</h3>
 		{#if players.length === 0}
 			<p class="hint">{t('settings.noPlayers')}</p>
@@ -627,7 +627,7 @@
 		onremove={removePlayer}
 	/>
 
-	<section class="card flex flex-col gap-3 bg-base-100 p-5">
+	<section class="card flex flex-col gap-4 bg-base-100 p-6">
 		<h3 class="stitle">{t('settings.venues')}</h3>
 		{#if venues.length}
 			<div class="names">
@@ -680,7 +680,7 @@
 		{/if}
 	</section>
 
-	<section class="card danger flex flex-col gap-3 bg-base-100 p-5">
+	<section class="card danger flex flex-col gap-4 bg-base-100 p-6">
 		<h3 class="stitle text-error">{t('settings.dangerZone')}</h3>
 		<p class="hint">
 			{t('settings.deleteWarningPre')}
@@ -711,12 +711,12 @@
 
 <style>
 	.settings {
-		columns: 24rem;
-		column-gap: 16px;
+		columns: 440px;
+		column-gap: 24px;
 	}
 	.settings > :global(section) {
 		break-inside: avoid;
-		margin-bottom: 16px;
+		margin-bottom: 24px;
 	}
 	.savebar {
 		position: sticky;
