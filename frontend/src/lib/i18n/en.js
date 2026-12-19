@@ -900,6 +900,7 @@ export default {
 	'goalkeepers.title': 'Goalkeepers',
 	'goalkeepers.matches': 'Matches in goal',
 	'goalkeepers.back': '← All goalkeepers',
+	'goalkeepers.fewDays': { one: 'Too few matchdays in goal — under {count}', other: 'Too few matchdays in goal — under {count}' },
 	'goalkeepers.sortConceded': 'Fewest goals conceded per match',
 	'goalkeepers.sortMatches': 'Most matches in goal',
 	'goalkeepers.sortMatchesPerMatchday': 'Matches in goal per matchday',

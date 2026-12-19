@@ -897,6 +897,7 @@ export default {
 	'goalkeepers.title': 'Goleiros',
 	'goalkeepers.matches': 'Jogos no gol',
 	'goalkeepers.back': '← Todos os goleiros',
+	'goalkeepers.fewDays': { one: 'Poucas peladas no gol — menos de {count}', other: 'Poucas peladas no gol — menos de {count}' },
 	'goalkeepers.sortConceded': 'Menos gols sofridos por jogo',
 	'goalkeepers.sortMatches': 'Mais jogos no gol',
 	'goalkeepers.sortMatchesPerMatchday': 'Jogos no gol por pelada',
