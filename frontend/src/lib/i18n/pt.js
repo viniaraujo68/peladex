@@ -70,7 +70,6 @@ export default {
 	'group.matchdayCount': { one: '{count} pelada', other: '{count} peladas' },
 	'group.playerCount': { one: '{count} jogador', other: '{count} jogadores' },
 	'group.mismatch': { one: '{count} pelada com artilharia incompleta', other: '{count} peladas com artilharia incompleta' },
-	'group.mismatchGoTo': 'Ver na aba Peladas',
 
 
 	'public.badge': 'página pública',

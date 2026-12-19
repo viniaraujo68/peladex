@@ -216,23 +216,12 @@
 		/>
 	{/if}
 
-	{#if mismatchCount > 0}
+	{#if mismatchCount > 0 && view.tab === 'matchdays'}
 		<div class="warnrow">
-			{#if view.tab === 'matchdays'}
-				<span class="badge badge-soft badge-warning warn">
-					<Icon name="warning" class="h-[1lh] w-[1em] shrink-0" />
-					{t('group.mismatch', { count: mismatchCount })}
-				</span>
-			{:else}
-				<button
-					class="badge badge-soft badge-warning warn tappable"
-					title={t('group.mismatchGoTo')}
-					onclick={() => view.setTab('matchdays')}
-				>
-					<Icon name="warning" class="h-[1lh] w-[1em] shrink-0" />
-					{t('group.mismatch', { count: mismatchCount })}
-				</button>
-			{/if}
+			<span class="badge badge-soft badge-warning warn">
+				<Icon name="warning" class="h-[1lh] w-[1em] shrink-0" />
+				{t('group.mismatch', { count: mismatchCount })}
+			</span>
 		</div>
 	{/if}
 
@@ -306,11 +295,5 @@
 	:global(.vf-range) + .warnrow,
 	:global(.vf-hint) + .warnrow {
 		margin-top: -4px;
-	}
-	.tappable {
-		cursor: pointer;
-	}
-	.tappable:hover {
-		border-color: var(--color-warning);
 	}
 </style>
