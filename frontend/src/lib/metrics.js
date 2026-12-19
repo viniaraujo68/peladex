@@ -1,4 +1,3 @@
-import { competitionRanks } from '@viniaraujo68/plinth/table';
 import { formatAverage, formatRate } from './format.svelte.js';
 import { t } from './i18n.svelte.js';
 
@@ -286,28 +285,4 @@ export function formScore(form) {
 		(sum, entry) => sum + entry.teams - entry.position + (entry.champion ? 1 : 0),
 		0
 	);
-}
-
-/**
- * @param {PlayerRow[]} rows
- * @param {Metric} metric
- * @param {Unit} unit
- * @param {string} locale
- */
-export function rankRows(rows, metric, unit, locale) {
-	const byName = (/** @type {PlayerRow} */ a, /** @type {PlayerRow} */ b) =>
-		a.name.localeCompare(b.name, locale);
-	rows = metric.outfield ? rows.filter((row) => row.outfield_matches > 0) : rows;
-	rows = metric.needs === null ? rows : rows.filter((row) => metricSample(row, metric).days > 0);
-	const ranked = rows.filter((row) => rankValue(row, metric, unit) !== null);
-	const unranked = rows.filter((row) => rankValue(row, metric, unit) === null);
-	const sign = metric.lowerWins ? -1 : 1;
-	const value = (/** @type {PlayerRow} */ row) => sign * (metricValue(row, metric, unit) ?? -1);
-	ranked.sort((a, b) => value(b) - value(a) || b.matches - a.matches || byName(a, b));
-	unranked.sort((a, b) => value(b) - value(a) || b.matches - a.matches || byName(a, b));
-	return {
-		ranked,
-		ranks: competitionRanks(ranked, (row) => rankValue(row, metric, unit), locale),
-		unranked
-	};
 }

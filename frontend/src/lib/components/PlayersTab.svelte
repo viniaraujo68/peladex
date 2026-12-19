@@ -1,8 +1,12 @@
 <script>
+	import { untrack } from 'svelte';
+	import { BOARD_SECTIONS, playerBoards } from '$lib/boards.js';
+	import { t } from '$lib/i18n.svelte.js';
+	import { getMatchdayTypeView, visibleUnit } from '$lib/matchdayType.js';
+	import { minimumMatchdays } from '$lib/presence.js';
+	import { getTracking } from '$lib/tracking.svelte.js';
+	import PlayerBoards from './PlayerBoards.svelte';
 	import PlayerComparisons from './PlayerComparisons.svelte';
-	import PlayerGoalkeepers, { GOALKEEPER_IDS } from './PlayerGoalkeepers.svelte';
-	import PlayerLeaders from './PlayerLeaders.svelte';
-	import PlayerStreaks, { STREAK_IDS } from './PlayerStreaks.svelte';
 
 	/**
 	 * @type {{
@@ -14,41 +18,62 @@
 	 */
 	let { stats, evolution, view, playerHref } = $props();
 
-	const streakFocused = $derived(STREAK_IDS.includes(view.focus ?? ''));
-	const goalkeepersFocused = $derived(GOALKEEPER_IDS.includes(view.focus ?? ''));
+	const tracking = getTracking();
+	const dayView = getMatchdayTypeView();
+	const unit = $derived(visibleUnit(view.unit, dayView.single));
+
+	const boards = $derived(
+		playerBoards({
+			ranking: stats.ranking,
+			coverage: stats.coverage,
+			minimum: stats.min_qualifying_matchdays,
+			presence: view.presence,
+			unit,
+			tracking
+		})
+	);
+	const previousBoards = $derived(
+		playerBoards({
+			ranking: stats.previous_ranking,
+			coverage: stats.previous_coverage,
+			minimum: minimumMatchdays(stats.total_matchdays - 1, view.presence),
+			presence: view.presence,
+			unit,
+			tracking
+		})
+	);
+
+	const focused = $derived(boards.find((board) => board.id === view.focus) ?? null);
+
+	$effect(() => {
+		if (view.focus && !focused) untrack(() => view.setFocus(null));
+	});
 </script>
 
 <div class="flex flex-col gap-4">
-	{#if !streakFocused && !goalkeepersFocused}
-		<PlayerLeaders
-			ranking={stats.ranking}
-			previousRanking={stats.previous_ranking}
-			minQualifyingMatchdays={stats.min_qualifying_matchdays}
-			coverage={stats.coverage}
-			{playerHref}
-			focus={view.focus}
-			unit={view.unit}
-			onFocus={view.setFocus}
-		/>
+	{#if stats.ranking.length === 0}
+		<div class="card bg-base-100 px-5 py-12 text-center text-base-content/65">
+			{t('ranking.empty')}
+		</div>
+	{:else}
+		{#each BOARD_SECTIONS as section (section)}
+			{#if !focused || focused.section === section}
+				<PlayerBoards
+					label={t(`${section}.title`)}
+					titled={section !== 'leaders'}
+					backLabel={t(`${section}.back`)}
+					boards={boards.filter((board) => board.section === section)}
+					previousBoards={previousBoards.filter((board) => board.section === section)}
+					ranking={stats.ranking}
+					previousRanking={stats.previous_ranking}
+					{playerHref}
+					focus={focused?.id ?? null}
+					onFocus={view.setFocus}
+				/>
+			{/if}
+		{/each}
 	{/if}
-	{#if !view.focus || streakFocused}
-		<PlayerStreaks
-			ranking={stats.ranking}
-			minQualifyingMatchdays={stats.min_qualifying_matchdays}
-			{playerHref}
-			focus={view.focus}
-			onFocus={view.setFocus}
-		/>
-	{/if}
-	{#if !view.focus || goalkeepersFocused}
-		<PlayerGoalkeepers
-			ranking={stats.ranking}
-			{playerHref}
-			focus={view.focus}
-			onFocus={view.setFocus}
-		/>
-	{/if}
-	{#if !view.focus}
+	{#if !focused}
 		<PlayerComparisons
 			{evolution}
 			minQualifyingMatchdays={stats.min_qualifying_matchdays}
