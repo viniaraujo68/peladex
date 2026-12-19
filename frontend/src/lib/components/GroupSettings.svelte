@@ -127,6 +127,11 @@
 		tick().then(() => document.getElementById(`${idPrefix}-${next}`)?.focus());
 	}
 
+	function discard() {
+		form = formOf(group);
+		error = '';
+	}
+
 	async function save() {
 		if (invalid) return;
 		saving = true;
@@ -311,204 +316,71 @@
 </script>
 
 <div class="settings">
-	<div class="col">
-		<section class="card flex flex-col gap-4 bg-base-100 p-5">
-			<h3 class="stitle">{t('settings.group')}</h3>
-			<div class="block">
-				<label class="blabel" for="s-name">{t('common.name')}</label>
-				<input
-					id="s-name"
-					class="input w-full"
-					maxlength="80"
-					bind:value={form.name}
-					aria-invalid={Boolean(fieldErrors.name)}
-					aria-describedby={fieldErrors.name ? 's-name-error' : undefined}
-				/>
-				{#if fieldErrors.name}
-					<span id="s-name-error" class="ferror">{fieldErrors.name}</span>
-				{:else if form.name !== group.name}
-					<span class="hint">{t('settings.renameMovesLink')}</span>
-				{/if}
-			</div>
-			<div class="block">
-				<label class="blabel" for="s-desc">{t('common.description')}</label>
-				<input id="s-desc" class="input w-full" maxlength="500" bind:value={form.description} />
-			</div>
-			<div class="block">
-				<span class="blabel" id="s-vis-label">{t('group.visibility')}</span>
-				<div class="vis" role="radiogroup" aria-labelledby="s-vis-label">
-					<button
-						type="button"
-						id="s-vis-public"
-						class="vis-opt"
-						class:sel={form.visibility === 'public'}
-						role="radio"
-						aria-checked={form.visibility === 'public'}
-						tabindex={form.visibility === 'public' ? 0 : -1}
-						onkeydown={(e) =>
-							radioKeys(e, VISIBILITIES, form.visibility, (v) => (form.visibility = v), 's-vis')}
-						onclick={() => (form.visibility = 'public')}
-					>
-						<Icon name="globe" class="size-5" />
-						<span class="font-semibold">{t('group.public')}</span>
-						<span class="vis-d">{t('group.publicHint')}</span>
-					</button>
-					<button
-						type="button"
-						id="s-vis-private"
-						class="vis-opt"
-						class:sel={form.visibility === 'private'}
-						role="radio"
-						aria-checked={form.visibility === 'private'}
-						tabindex={form.visibility === 'private' ? 0 : -1}
-						onkeydown={(e) =>
-							radioKeys(e, VISIBILITIES, form.visibility, (v) => (form.visibility = v), 's-vis')}
-						onclick={() => (form.visibility = 'private')}
-					>
-						<Icon name="lock" class="size-5" />
-						<span class="font-semibold">{t('group.private')}</span>
-						<span class="vis-d">{t('group.privateHint')}</span>
-					</button>
-				</div>
-			</div>
+	<section class="card flex flex-col gap-4 bg-base-100 p-5">
+		<h3 class="stitle">{t('settings.group')}</h3>
+		<div class="block">
+			<label class="blabel" for="s-name">{t('common.name')}</label>
+			<input
+				id="s-name"
+				class="input w-full"
+				maxlength="80"
+				bind:value={form.name}
+				aria-invalid={Boolean(fieldErrors.name)}
+				aria-describedby={fieldErrors.name ? 's-name-error' : undefined}
+			/>
+			{#if fieldErrors.name}
+				<span id="s-name-error" class="ferror">{fieldErrors.name}</span>
+			{:else if form.name !== group.name}
+				<span class="hint">{t('settings.renameMovesLink')}</span>
+			{/if}
+		</div>
+		<div class="block">
+			<label class="blabel" for="s-desc">{t('common.description')}</label>
+			<input id="s-desc" class="input w-full" maxlength="500" bind:value={form.description} />
+		</div>
+	</section>
 
-			<div class="block">
-				<span class="blabel">{t('settings.tracking')}</span>
-				<SegmentedControl
-					options={trackingLevelOptions()}
-					value={form.default_tracking_level}
-					label={t('settings.tracking')}
-					onchange={(level) =>
-						(form.default_tracking_level = /** @type {import('$lib/types.js').TrackingLevel} */ (level))}
-				/>
+	<section class="card flex flex-col gap-3 bg-base-100 p-5">
+		<h3 class="stitle" id="s-vis-label">{t('group.visibility')}</h3>
+		<div class="block">
+			<div class="vis" role="radiogroup" aria-labelledby="s-vis-label">
+				<button
+					type="button"
+					id="s-vis-public"
+					class="vis-opt"
+					class:sel={form.visibility === 'public'}
+					role="radio"
+					aria-checked={form.visibility === 'public'}
+					tabindex={form.visibility === 'public' ? 0 : -1}
+					onkeydown={(e) =>
+						radioKeys(e, VISIBILITIES, form.visibility, (v) => (form.visibility = v), 's-vis')}
+					onclick={() => (form.visibility = 'public')}
+				>
+					<Icon name="globe" class="size-5" />
+					<span class="font-semibold">{t('group.public')}</span>
+					<span class="vis-d">{t('group.publicHint')}</span>
+				</button>
+				<button
+					type="button"
+					id="s-vis-private"
+					class="vis-opt"
+					class:sel={form.visibility === 'private'}
+					role="radio"
+					aria-checked={form.visibility === 'private'}
+					tabindex={form.visibility === 'private' ? 0 : -1}
+					onkeydown={(e) =>
+						radioKeys(e, VISIBILITIES, form.visibility, (v) => (form.visibility = v), 's-vis')}
+					onclick={() => (form.visibility = 'private')}
+				>
+					<Icon name="lock" class="size-5" />
+					<span class="font-semibold">{t('group.private')}</span>
+					<span class="vis-d">{t('group.privateHint')}</span>
+				</button>
 			</div>
+		</div>
 
-			<div
-				class="block"
-				role="group"
-				aria-labelledby="s-points-label"
-				aria-describedby={fieldErrors.points ? 's-points-error' : undefined}
-			>
-				<span class="blabel" id="s-points-label">{t('settings.points')}</span>
-				<div class="points">
-					<label class="pt">
-						<span>{t('settings.winPoints')}</span>
-						<input
-							class="input input-sm"
-							type="number"
-							min="0"
-							max={POINTS_MAX}
-							step="1"
-							bind:value={form.win_points}
-							aria-invalid={Boolean(fieldErrors.points)}
-						/>
-					</label>
-					<label class="pt">
-						<span>{t('settings.drawPoints')}</span>
-						<input
-							class="input input-sm"
-							type="number"
-							min="0"
-							max={POINTS_MAX}
-							step="1"
-							bind:value={form.draw_points}
-							aria-invalid={Boolean(fieldErrors.points)}
-						/>
-					</label>
-					<label class="pt">
-						<span>{t('settings.lossPoints')}</span>
-						<input
-							class="input input-sm"
-							type="number"
-							min="0"
-							max={POINTS_MAX}
-							step="1"
-							bind:value={form.loss_points}
-							aria-invalid={Boolean(fieldErrors.points)}
-						/>
-					</label>
-				</div>
-				{#if fieldErrors.points}
-					<span id="s-points-error" class="ferror">{fieldErrors.points}</span>
-				{/if}
-			</div>
-
-			<div class="block">
-				<label class="blabel" for="outfield-players">{t('settings.outfieldPlayers')}</label>
-				<input
-					id="outfield-players"
-					class="input input-sm w-24"
-					type="number"
-					min="1"
-					max={OUTFIELD_MAX}
-					step="1"
-					bind:value={form.outfield_players}
-					aria-invalid={Boolean(fieldErrors.outfield)}
-					aria-describedby={fieldErrors.outfield ? 's-outfield-error' : undefined}
-				/>
-				{#if fieldErrors.outfield}
-					<span id="s-outfield-error" class="ferror">{fieldErrors.outfield}</span>
-				{/if}
-			</div>
-
-			<div class="block">
-				<span class="blabel" id="s-order-label">{t('settings.standingsOrder')}</span>
-				<div class="vis" role="radiogroup" aria-labelledby="s-order-label">
-					<button
-						type="button"
-						id="s-order-points"
-						class="vis-opt"
-						class:sel={form.standings_order === 'points'}
-						role="radio"
-						aria-checked={form.standings_order === 'points'}
-						tabindex={form.standings_order === 'points' ? 0 : -1}
-						onkeydown={(e) =>
-							radioKeys(
-								e,
-								STANDINGS_ORDERS,
-								form.standings_order,
-								(v) => (form.standings_order = v),
-								's-order'
-							)}
-						onclick={() => (form.standings_order = 'points')}
-					>
-						<span class="font-semibold">{t('settings.orderByPoints')}</span>
-						<span class="vis-d">{t('settings.orderByPointsHint')}</span>
-					</button>
-					<button
-						type="button"
-						id="s-order-win_rate"
-						class="vis-opt"
-						class:sel={form.standings_order === 'win_rate'}
-						role="radio"
-						aria-checked={form.standings_order === 'win_rate'}
-						tabindex={form.standings_order === 'win_rate' ? 0 : -1}
-						onkeydown={(e) =>
-							radioKeys(
-								e,
-								STANDINGS_ORDERS,
-								form.standings_order,
-								(v) => (form.standings_order = v),
-								's-order'
-							)}
-						onclick={() => (form.standings_order = 'win_rate')}
-					>
-						<span class="font-semibold">{t('settings.orderByWinRate')}</span>
-						<span class="vis-d">{t('settings.orderByWinRateHint')}</span>
-					</button>
-				</div>
-			</div>
-
-			{#if error}<div class="alert alert-soft alert-error" role="alert">{error}</div>{/if}
-			<button class="btn btn-primary self-start" disabled={saving || !dirty || invalid} onclick={save}>
-				{saving ? t('common.saving') : t('settings.saveChanges')}
-			</button>
-		</section>
-	</div>
-
-	<div class="col">
-		<section class="card flex flex-col gap-3 bg-base-100 p-5">
-			<h3 class="stitle">{t('settings.publicLink')}</h3>
+		<div class="block">
+			<span class="blabel">{t('settings.publicLink')}</span>
 			{#if dirty && form.visibility !== group.visibility}
 				<p class="hint">{t('settings.linkUnsavedHint')}</p>
 			{/if}
@@ -530,186 +402,347 @@
 					{t('settings.generateLink')}
 				</button>
 			{/if}
-		</section>
+		</div>
+	</section>
 
-		<section class="card flex flex-col gap-3 bg-base-100 p-5">
-			<h3 class="stitle">{t('settings.players')}</h3>
-			{#if players.length === 0}
-				<p class="hint">{t('settings.noPlayers')}</p>
-			{:else}
-				<div class="names">
-					{#each players as player (player.id)}
-						{#if editingId === player.id}
-							<span class="nchip editing">
-								<input
-									class="rename"
-									aria-label={t('settings.renamePlayer', { name: player.name })}
-									bind:value={editingName}
-									use:autofocus
-									onkeydown={(e) => {
-										if (e.key === 'Enter') {
-											e.preventDefault();
-											renamePlayer(player);
-										} else if (e.key === 'Escape') {
-											cancelRename();
-										}
-									}}
-									onblur={() => renamePlayer(player)}
-								/>
-							</span>
-						{:else}
-							<span class="nchip" class:off={!player.active}>
-								<button
-									type="button"
-									class="nname"
-									aria-label={t('settings.editProfile', { name: player.name })}
-									onclick={() => profileModal?.open(player)}
-								>
-									<Avatar
-										name={player.name}
-										src={ownerPhotoUrl(group.id, player.id, player.photo_version)}
-										size="1.375rem"
-									/>
-									{player.name}
-								</button>
-								<button
-									type="button"
-									class="nx edit"
-									aria-label={t('settings.renamePlayer', { name: player.name })}
-									onclick={() => startRename(player)}
-								>
-									<Icon name="edit" class="size-3.5" />
-								</button>
-								{#if !player.active}
-									<button
-										type="button"
-										class="nx"
-										aria-label={t('settings.reactivate', { name: player.name })}
-										onclick={() => reactivate(player)}
-									>
-										<Icon name="restore" class="size-3.5" />
-									</button>
-								{/if}
-							</span>
-						{/if}
-					{/each}
-				</div>
-				{#if players.some((p) => !p.active)}
-					<p class="hint">{t('settings.inactiveHint')}</p>
-				{/if}
+	<section class="card flex flex-col gap-4 bg-base-100 p-5">
+		<h3 class="stitle">{t('settings.rules')}</h3>
+		<div class="block">
+			<span class="blabel">{t('settings.tracking')}</span>
+			<SegmentedControl
+				options={trackingLevelOptions()}
+				value={form.default_tracking_level}
+				label={t('settings.tracking')}
+				onchange={(level) =>
+					(form.default_tracking_level = /** @type {import('$lib/types.js').TrackingLevel} */ (level))}
+			/>
+		</div>
+
+		<div
+			class="block"
+			role="group"
+			aria-labelledby="s-points-label"
+			aria-describedby={fieldErrors.points ? 's-points-error' : undefined}
+		>
+			<span class="blabel" id="s-points-label">{t('settings.points')}</span>
+			<div class="points">
+				<label class="pt">
+					<span>{t('settings.winPoints')}</span>
+					<input
+						class="input input-sm"
+						type="number"
+						min="0"
+						max={POINTS_MAX}
+						step="1"
+						bind:value={form.win_points}
+						aria-invalid={Boolean(fieldErrors.points)}
+					/>
+				</label>
+				<label class="pt">
+					<span>{t('settings.drawPoints')}</span>
+					<input
+						class="input input-sm"
+						type="number"
+						min="0"
+						max={POINTS_MAX}
+						step="1"
+						bind:value={form.draw_points}
+						aria-invalid={Boolean(fieldErrors.points)}
+					/>
+				</label>
+				<label class="pt">
+					<span>{t('settings.lossPoints')}</span>
+					<input
+						class="input input-sm"
+						type="number"
+						min="0"
+						max={POINTS_MAX}
+						step="1"
+						bind:value={form.loss_points}
+						aria-invalid={Boolean(fieldErrors.points)}
+					/>
+				</label>
+			</div>
+			{#if fieldErrors.points}
+				<span id="s-points-error" class="ferror">{fieldErrors.points}</span>
 			{/if}
-			<div class="addrow">
-				<input
-					class="input input-sm min-w-0 flex-1"
-					placeholder={t('settings.playerPlaceholder')}
-					bind:value={newPlayer}
-					onkeydown={(e) => {
-						if (e.key === 'Enter') {
-							e.preventDefault();
-							addPlayer();
-						}
-					}}
-				/>
-				<button class="btn btn-sm" disabled={!newPlayer.trim()} onclick={addPlayer}>
-					{t('common.add')}
+		</div>
+
+		<div class="block">
+			<label class="blabel" for="outfield-players">{t('settings.outfieldPlayers')}</label>
+			<input
+				id="outfield-players"
+				class="input input-sm w-24"
+				type="number"
+				min="1"
+				max={OUTFIELD_MAX}
+				step="1"
+				bind:value={form.outfield_players}
+				aria-invalid={Boolean(fieldErrors.outfield)}
+				aria-describedby={fieldErrors.outfield ? 's-outfield-error' : undefined}
+			/>
+			{#if fieldErrors.outfield}
+				<span id="s-outfield-error" class="ferror">{fieldErrors.outfield}</span>
+			{/if}
+		</div>
+
+		<div class="block">
+			<span class="blabel" id="s-order-label">{t('settings.standingsOrder')}</span>
+			<div class="vis" role="radiogroup" aria-labelledby="s-order-label">
+				<button
+					type="button"
+					id="s-order-points"
+					class="vis-opt"
+					class:sel={form.standings_order === 'points'}
+					role="radio"
+					aria-checked={form.standings_order === 'points'}
+					tabindex={form.standings_order === 'points' ? 0 : -1}
+					onkeydown={(e) =>
+						radioKeys(
+							e,
+							STANDINGS_ORDERS,
+							form.standings_order,
+							(v) => (form.standings_order = v),
+							's-order'
+						)}
+					onclick={() => (form.standings_order = 'points')}
+				>
+					<span class="font-semibold">{t('settings.orderByPoints')}</span>
+					<span class="vis-d">{t('settings.orderByPointsHint')}</span>
+				</button>
+				<button
+					type="button"
+					id="s-order-win_rate"
+					class="vis-opt"
+					class:sel={form.standings_order === 'win_rate'}
+					role="radio"
+					aria-checked={form.standings_order === 'win_rate'}
+					tabindex={form.standings_order === 'win_rate' ? 0 : -1}
+					onkeydown={(e) =>
+						radioKeys(
+							e,
+							STANDINGS_ORDERS,
+							form.standings_order,
+							(v) => (form.standings_order = v),
+							's-order'
+						)}
+					onclick={() => (form.standings_order = 'win_rate')}
+				>
+					<span class="font-semibold">{t('settings.orderByWinRate')}</span>
+					<span class="vis-d">{t('settings.orderByWinRateHint')}</span>
 				</button>
 			</div>
-		</section>
+		</div>
+	</section>
 
-		<PlayerProfileModal
-			bind:this={profileModal}
-			groupId={group.id}
-			{positions}
-			onsaved={profileSaved}
-			onremove={removePlayer}
-		/>
-
-		<section class="card flex flex-col gap-3 bg-base-100 p-5">
-			<h3 class="stitle">{t('settings.venues')}</h3>
-			{#if venues.length}
-				<div class="names">
-					{#each venues as venue (venue.id)}
-						<span class="nchip">
-							{venue.name}
+	<section class="card flex flex-col gap-3 bg-base-100 p-5">
+		<h3 class="stitle">{t('settings.players')}</h3>
+		{#if players.length === 0}
+			<p class="hint">{t('settings.noPlayers')}</p>
+		{:else}
+			<div class="names">
+				{#each players as player (player.id)}
+					{#if editingId === player.id}
+						<span class="nchip editing">
+							<input
+								class="rename"
+								aria-label={t('settings.renamePlayer', { name: player.name })}
+								bind:value={editingName}
+								use:autofocus
+								onkeydown={(e) => {
+									if (e.key === 'Enter') {
+										e.preventDefault();
+										renamePlayer(player);
+									} else if (e.key === 'Escape') {
+										cancelRename();
+									}
+								}}
+								onblur={() => renamePlayer(player)}
+							/>
+						</span>
+					{:else}
+						<span class="nchip" class:off={!player.active}>
 							<button
 								type="button"
-								class="nx"
-								aria-label={t('settings.removeVenue', { name: venue.name })}
-								onclick={() => removeVenue(venue)}
+								class="nname"
+								aria-label={t('settings.editProfile', { name: player.name })}
+								onclick={() => profileModal?.open(player)}
 							>
-								<Icon name="close" class="size-3.5" />
+								<Avatar
+									name={player.name}
+									src={ownerPhotoUrl(group.id, player.id, player.photo_version)}
+									size="1.375rem"
+								/>
+								{player.name}
 							</button>
+							<button
+								type="button"
+								class="nx edit"
+								aria-label={t('settings.renamePlayer', { name: player.name })}
+								onclick={() => startRename(player)}
+							>
+								<Icon name="edit" class="size-3.5" />
+							</button>
+							{#if !player.active}
+								<button
+									type="button"
+									class="nx"
+									aria-label={t('settings.reactivate', { name: player.name })}
+									onclick={() => reactivate(player)}
+								>
+									<Icon name="restore" class="size-3.5" />
+								</button>
+							{/if}
 						</span>
-					{/each}
-				</div>
-			{/if}
-			<div class="addrow">
-				<input
-					class="input input-sm min-w-0 flex-1"
-					placeholder={t('settings.addPlaceholder')}
-					bind:value={newVenue}
-					onkeydown={(e) => {
-						if (e.key === 'Enter') {
-							e.preventDefault();
-							addVenue();
-						}
-					}}
-				/>
-				<button class="btn btn-sm" disabled={!newVenue.trim()} onclick={addVenue}>
-					{t('common.add')}
-				</button>
+					{/if}
+				{/each}
 			</div>
-
-			{#if venues.length}
-				<div class="block">
-					<span class="blabel" id="dv-label">{t('settings.defaultVenue')}</span>
-					<Select
-						options={venueOptions}
-						bind:value={() => form.default_venue_id, (value) => (form.default_venue_id = value ?? '')}
-						placeholder={t('settings.noDefaultVenue')}
-						clearable={form.default_venue_id !== ''}
-						clearLabel={t('common.remove')}
-						aria-labelledby="dv-label"
-						class="w-full max-w-sm"
-					/>
-					<p class="hint">{t('settings.defaultVenueHint')}</p>
-				</div>
+			{#if players.some((p) => !p.active)}
+				<p class="hint">{t('settings.inactiveHint')}</p>
 			{/if}
-		</section>
-
-		<section class="card danger flex flex-col gap-3 bg-base-100 p-5">
-			<h3 class="stitle text-error">{t('settings.dangerZone')}</h3>
-			<p class="hint">
-				{t('settings.deleteWarningPre')}
-				<b>{t('settings.deleteWarningStrong')}</b>
-				{t('settings.deleteWarningPost')}
-			</p>
-			<button class="btn btn-error btn-soft self-start" onclick={removeGroup}>
-				{t('settings.deleteGroup')}
+		{/if}
+		<div class="addrow">
+			<input
+				class="input input-sm min-w-0 flex-1"
+				placeholder={t('settings.playerPlaceholder')}
+				bind:value={newPlayer}
+				onkeydown={(e) => {
+					if (e.key === 'Enter') {
+						e.preventDefault();
+						addPlayer();
+					}
+				}}
+			/>
+			<button class="btn btn-sm" disabled={!newPlayer.trim()} onclick={addPlayer}>
+				{t('common.add')}
 			</button>
-		</section>
-	</div>
+		</div>
+	</section>
+
+	<PlayerProfileModal
+		bind:this={profileModal}
+		groupId={group.id}
+		{positions}
+		onsaved={profileSaved}
+		onremove={removePlayer}
+	/>
+
+	<section class="card flex flex-col gap-3 bg-base-100 p-5">
+		<h3 class="stitle">{t('settings.venues')}</h3>
+		{#if venues.length}
+			<div class="names">
+				{#each venues as venue (venue.id)}
+					<span class="nchip">
+						{venue.name}
+						<button
+							type="button"
+							class="nx"
+							aria-label={t('settings.removeVenue', { name: venue.name })}
+							onclick={() => removeVenue(venue)}
+						>
+							<Icon name="close" class="size-3.5" />
+						</button>
+					</span>
+				{/each}
+			</div>
+		{/if}
+		<div class="addrow">
+			<input
+				class="input input-sm min-w-0 flex-1"
+				placeholder={t('settings.addPlaceholder')}
+				bind:value={newVenue}
+				onkeydown={(e) => {
+					if (e.key === 'Enter') {
+						e.preventDefault();
+						addVenue();
+					}
+				}}
+			/>
+			<button class="btn btn-sm" disabled={!newVenue.trim()} onclick={addVenue}>
+				{t('common.add')}
+			</button>
+		</div>
+
+		{#if venues.length}
+			<div class="block">
+				<span class="blabel" id="dv-label">{t('settings.defaultVenue')}</span>
+				<Select
+					options={venueOptions}
+					bind:value={() => form.default_venue_id, (value) => (form.default_venue_id = value ?? '')}
+					placeholder={t('settings.noDefaultVenue')}
+					clearable={form.default_venue_id !== ''}
+					clearLabel={t('common.remove')}
+					aria-labelledby="dv-label"
+					class="w-full max-w-sm"
+				/>
+				<p class="hint">{t('settings.defaultVenueHint')}</p>
+			</div>
+		{/if}
+	</section>
+
+	<section class="card danger flex flex-col gap-3 bg-base-100 p-5">
+		<h3 class="stitle text-error">{t('settings.dangerZone')}</h3>
+		<p class="hint">
+			{t('settings.deleteWarningPre')}
+			<b>{t('settings.deleteWarningStrong')}</b>
+			{t('settings.deleteWarningPost')}
+		</p>
+		<button class="btn btn-error btn-soft self-start" onclick={removeGroup}>
+			{t('settings.deleteGroup')}
+		</button>
+	</section>
 </div>
+
+{#if dirty || error}
+	<div class="savebar" role="region" aria-label={t('settings.saveChanges')}>
+		{#if error}
+			<span class="saveerror" role="alert">{error}</span>
+		{:else}
+			<span class="savenote">{t('settings.unsaved')}</span>
+		{/if}
+		<button class="btn btn-sm btn-ghost" disabled={saving || !dirty} onclick={discard}>
+			{t('settings.discard')}
+		</button>
+		<button class="btn btn-sm btn-primary" disabled={saving || !dirty || invalid} onclick={save}>
+			{saving ? t('common.saving') : t('settings.saveChanges')}
+		</button>
+	</div>
+{/if}
 
 <style>
 	.settings {
-		display: grid;
-		gap: 16px;
-		max-width: var(--form-width);
-		margin-inline: auto;
+		columns: 24rem;
+		column-gap: 16px;
 	}
-	.col {
+	.settings > :global(section) {
+		break-inside: avoid;
+		margin-bottom: 16px;
+	}
+	.savebar {
+		position: sticky;
+		bottom: 12px;
+		z-index: 2;
 		display: flex;
-		flex-direction: column;
-		gap: 16px;
-		min-width: 0;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 8px;
+		width: fit-content;
+		max-width: 100%;
+		margin-left: auto;
+		padding: 8px 10px 8px 16px;
+		border: 1px solid color-mix(in oklch, var(--color-base-content) 15%, transparent);
+		border-radius: var(--radius-box);
+		background: var(--color-base-100);
+		box-shadow: 0 6px 24px color-mix(in oklch, var(--color-base-content) 14%, transparent);
 	}
-	@media (min-width: 1200px) {
-		.settings {
-			grid-template-columns: 1fr 1fr;
-			align-items: start;
-			max-width: none;
-		}
+	.savenote,
+	.saveerror {
+		margin-right: 8px;
+		font-size: 0.82rem;
+	}
+	.saveerror {
+		color: var(--color-error);
 	}
 	.stitle {
 		font-size: 0.78rem;
