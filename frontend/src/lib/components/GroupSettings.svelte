@@ -341,68 +341,56 @@
 	</section>
 
 	<section class="card flex flex-col gap-4 bg-base-100 p-6">
-		<h3 class="stitle" id="s-vis-label">{t('group.visibility')}</h3>
-		<div class="block">
-			<div class="vis" role="radiogroup" aria-labelledby="s-vis-label">
-				<button
-					type="button"
-					id="s-vis-public"
-					class="vis-opt"
-					class:sel={form.visibility === 'public'}
-					role="radio"
-					aria-checked={form.visibility === 'public'}
-					tabindex={form.visibility === 'public' ? 0 : -1}
-					onkeydown={(e) =>
-						radioKeys(e, VISIBILITIES, form.visibility, (v) => (form.visibility = v), 's-vis')}
-					onclick={() => (form.visibility = 'public')}
-				>
-					<Icon name="globe" class="size-5" />
-					<span class="font-semibold">{t('group.public')}</span>
-					<span class="vis-d">{t('group.publicHint')}</span>
-				</button>
-				<button
-					type="button"
-					id="s-vis-private"
-					class="vis-opt"
-					class:sel={form.visibility === 'private'}
-					role="radio"
-					aria-checked={form.visibility === 'private'}
-					tabindex={form.visibility === 'private' ? 0 : -1}
-					onkeydown={(e) =>
-						radioKeys(e, VISIBILITIES, form.visibility, (v) => (form.visibility = v), 's-vis')}
-					onclick={() => (form.visibility = 'private')}
-				>
-					<Icon name="lock" class="size-5" />
-					<span class="font-semibold">{t('group.private')}</span>
-					<span class="vis-d">{t('group.privateHint')}</span>
-				</button>
+		<h3 class="stitle">{t('settings.venues')}</h3>
+		{#if venues.length}
+			<div class="names">
+				{#each venues as venue (venue.id)}
+					<span class="nchip">
+						{venue.name}
+						<button
+							type="button"
+							class="nx"
+							aria-label={t('settings.removeVenue', { name: venue.name })}
+							onclick={() => removeVenue(venue)}
+						>
+							<Icon name="close" class="size-3.5" />
+						</button>
+					</span>
+				{/each}
 			</div>
+		{/if}
+		<div class="addrow">
+			<input
+				class="input input-sm min-w-0 flex-1"
+				placeholder={t('settings.addPlaceholder')}
+				bind:value={newVenue}
+				onkeydown={(e) => {
+					if (e.key === 'Enter') {
+						e.preventDefault();
+						addVenue();
+					}
+				}}
+			/>
+			<button class="btn btn-sm" disabled={!newVenue.trim()} onclick={addVenue}>
+				{t('common.add')}
+			</button>
 		</div>
 
-		<div class="block">
-			<span class="blabel">{t('settings.publicLink')}</span>
-			{#if dirty && form.visibility !== group.visibility}
-				<p class="hint">{t('settings.linkUnsavedHint')}</p>
-			{/if}
-			{#if shareUrl}
-				<button type="button" class="sharelink" onclick={copyShareLink}>
-					<span class="sharetext">{shareUrl}</span>
-					<Icon name="copy" class="size-4 shrink-0" />
-					<span class="sr-only">{t('common.copy')}</span>
-				</button>
-				{#if group.visibility === 'private'}
-					<p class="hint">{t('settings.privateLinkHint')}</p>
-					<button class="btn btn-sm self-start" onclick={rotateToken}>
-						{t('settings.rotateToken')}
-					</button>
-				{/if}
-			{:else}
-				<p class="hint">{t('settings.noLinkYet')}</p>
-				<button class="btn btn-sm self-start" onclick={rotateToken}>
-					{t('settings.generateLink')}
-				</button>
-			{/if}
-		</div>
+		{#if venues.length}
+			<div class="block">
+				<span class="blabel" id="dv-label">{t('settings.defaultVenue')}</span>
+				<Select
+					options={venueOptions}
+					bind:value={() => form.default_venue_id, (value) => (form.default_venue_id = value ?? '')}
+					placeholder={t('settings.noDefaultVenue')}
+					clearable={form.default_venue_id !== ''}
+					clearLabel={t('common.remove')}
+					aria-labelledby="dv-label"
+					class="w-full max-w-sm"
+				/>
+				<p class="hint">{t('settings.defaultVenueHint')}</p>
+			</div>
+		{/if}
 	</section>
 
 	<section class="card flex flex-col gap-5 bg-base-100 p-6">
@@ -628,56 +616,68 @@
 	/>
 
 	<section class="card flex flex-col gap-4 bg-base-100 p-6">
-		<h3 class="stitle">{t('settings.venues')}</h3>
-		{#if venues.length}
-			<div class="names">
-				{#each venues as venue (venue.id)}
-					<span class="nchip">
-						{venue.name}
-						<button
-							type="button"
-							class="nx"
-							aria-label={t('settings.removeVenue', { name: venue.name })}
-							onclick={() => removeVenue(venue)}
-						>
-							<Icon name="close" class="size-3.5" />
-						</button>
-					</span>
-				{/each}
+		<h3 class="stitle" id="s-vis-label">{t('group.visibility')}</h3>
+		<div class="block">
+			<div class="vis" role="radiogroup" aria-labelledby="s-vis-label">
+				<button
+					type="button"
+					id="s-vis-public"
+					class="vis-opt"
+					class:sel={form.visibility === 'public'}
+					role="radio"
+					aria-checked={form.visibility === 'public'}
+					tabindex={form.visibility === 'public' ? 0 : -1}
+					onkeydown={(e) =>
+						radioKeys(e, VISIBILITIES, form.visibility, (v) => (form.visibility = v), 's-vis')}
+					onclick={() => (form.visibility = 'public')}
+				>
+					<Icon name="globe" class="size-5" />
+					<span class="font-semibold">{t('group.public')}</span>
+					<span class="vis-d">{t('group.publicHint')}</span>
+				</button>
+				<button
+					type="button"
+					id="s-vis-private"
+					class="vis-opt"
+					class:sel={form.visibility === 'private'}
+					role="radio"
+					aria-checked={form.visibility === 'private'}
+					tabindex={form.visibility === 'private' ? 0 : -1}
+					onkeydown={(e) =>
+						radioKeys(e, VISIBILITIES, form.visibility, (v) => (form.visibility = v), 's-vis')}
+					onclick={() => (form.visibility = 'private')}
+				>
+					<Icon name="lock" class="size-5" />
+					<span class="font-semibold">{t('group.private')}</span>
+					<span class="vis-d">{t('group.privateHint')}</span>
+				</button>
 			</div>
-		{/if}
-		<div class="addrow">
-			<input
-				class="input input-sm min-w-0 flex-1"
-				placeholder={t('settings.addPlaceholder')}
-				bind:value={newVenue}
-				onkeydown={(e) => {
-					if (e.key === 'Enter') {
-						e.preventDefault();
-						addVenue();
-					}
-				}}
-			/>
-			<button class="btn btn-sm" disabled={!newVenue.trim()} onclick={addVenue}>
-				{t('common.add')}
-			</button>
 		</div>
 
-		{#if venues.length}
-			<div class="block">
-				<span class="blabel" id="dv-label">{t('settings.defaultVenue')}</span>
-				<Select
-					options={venueOptions}
-					bind:value={() => form.default_venue_id, (value) => (form.default_venue_id = value ?? '')}
-					placeholder={t('settings.noDefaultVenue')}
-					clearable={form.default_venue_id !== ''}
-					clearLabel={t('common.remove')}
-					aria-labelledby="dv-label"
-					class="w-full max-w-sm"
-				/>
-				<p class="hint">{t('settings.defaultVenueHint')}</p>
-			</div>
-		{/if}
+		<div class="block">
+			<span class="blabel">{t('settings.publicLink')}</span>
+			{#if dirty && form.visibility !== group.visibility}
+				<p class="hint">{t('settings.linkUnsavedHint')}</p>
+			{/if}
+			{#if shareUrl}
+				<button type="button" class="sharelink" onclick={copyShareLink}>
+					<span class="sharetext">{shareUrl}</span>
+					<Icon name="copy" class="size-4 shrink-0" />
+					<span class="sr-only">{t('common.copy')}</span>
+				</button>
+				{#if group.visibility === 'private'}
+					<p class="hint">{t('settings.privateLinkHint')}</p>
+					<button class="btn btn-sm self-start" onclick={rotateToken}>
+						{t('settings.rotateToken')}
+					</button>
+				{/if}
+			{:else}
+				<p class="hint">{t('settings.noLinkYet')}</p>
+				<button class="btn btn-sm self-start" onclick={rotateToken}>
+					{t('settings.generateLink')}
+				</button>
+			{/if}
+		</div>
 	</section>
 
 	<section class="card danger flex flex-col gap-4 bg-base-100 p-6">
