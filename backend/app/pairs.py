@@ -16,6 +16,7 @@ from .player_stats import (
     player_names,
     player_row,
     selected_matchdays,
+    tracking_coverage,
 )
 from .standings import (
     Meeting,
@@ -74,11 +75,9 @@ def compute_pair_leaderboard(db: DBSession, group: models.Group, min_matchdays: 
     names = player_names(db, group.id)
     agg, _ = aggregate(matchdays, group)
     overall = {pid: bucket_rate(bucket, group) for pid, bucket in agg.items()}
-    assists = _assist_counts(_assist_matches(matchdays))
-    assist_days = partner_records(
-        [matchday for matchday in matchdays if matchday.covers_assists],
-        group,
-    )
+    assist_matchdays = [matchday for matchday in matchdays if matchday.covers_assists]
+    assists = _assist_counts(_assist_matches(assist_matchdays))
+    assist_pairs = set(partner_records(assist_matchdays, group))
 
     records = partner_records(matchdays, group)
     rows: list[schemas.PairLeaderRow] = []
@@ -88,11 +87,16 @@ def compute_pair_leaderboard(db: DBSession, group: models.Group, min_matchdays: 
         rate = win_rate(record["points"], record["matches"], group) or 0.0
         expected = (overall.get(a, 0.0) + overall.get(b, 0.0)) / 2
         rows.append(schemas.PairLeaderRow(
-            player_a_id=a, player_a=names.get(a, "?"),
-            player_b_id=b, player_b=names.get(b, "?"),
-            matchdays=record["days"], win_rate=rate, expected=expected, delta=rate - expected,
-            assists_a_to_b=assists.get((a, b), 0) if (a, b) in assist_days else None,
-            assists_b_to_a=assists.get((b, a), 0) if (a, b) in assist_days else None,
+            player_a_id=a,
+            player_a=names.get(a, "?"),
+            player_b_id=b,
+            player_b=names.get(b, "?"),
+            matchdays=record["days"],
+            win_rate=rate,
+            expected=expected,
+            delta=rate - expected,
+            assists_a_to_b=assists.get((a, b), 0) if (a, b) in assist_pairs else None,
+            assists_b_to_a=assists.get((b, a), 0) if (a, b) in assist_pairs else None,
         ))
     together = sorted(rows, key=lambda r: (-r.delta, -r.matchdays, r.player_a, r.player_b))
     apart = sorted(rows, key=lambda r: (r.delta, r.matchdays, r.player_a, r.player_b))
@@ -100,6 +104,7 @@ def compute_pair_leaderboard(db: DBSession, group: models.Group, min_matchdays: 
         together=together[:limit],
         apart=apart[:limit],
         assists=_assist_links(assists, names)[:limit],
+        assist_matchdays=len(assist_matchdays),
         min_matchdays=min_matchdays,
         by_matchdays=count_by_matchdays(record["days"] for record in records.values()),
     )
@@ -158,14 +163,22 @@ def _combo_side(
     return None
 
 
-def _credit_side(records: dict[int, SideRecord], player_ids: list[int],
-                 matchday: models.Matchday, scored: int, conceded: int) -> None:
+def _credit_side(
+    records: dict[int, SideRecord],
+    player_ids: list[int],
+    matchday: models.Matchday,
+    scored: int,
+    conceded: int,
+) -> None:
     for pid in player_ids:
         records[pid].add_match(matchday, scored, conceded)
 
 
-def _credit_combo_goals(records: dict[int, SideRecord], matchday: models.Matchday,
-                        match: models.Match) -> None:
+def _credit_combo_goals(
+    records: dict[int, SideRecord],
+    matchday: models.Matchday,
+    match: models.Match,
+) -> None:
     if not matchday.covers_scorers:
         return
     for goal in match.goals:
@@ -216,11 +229,18 @@ def _combo_tally(matchdays: list[models.Matchday], group: models.Group,
 def _combo_players(combo: _ComboTally, group: models.Group, names: dict[int, str],
                    period_matchdays: int) -> list[schemas.PlayerRow]:
     day_agg, history = aggregate(combo.days, group)
+    coverage = tracking_coverage(combo.days)
     return [
-        player_row(pid, names.get(pid, "?"),
-                    replace(day_agg.get(pid, Bucket()), **asdict(record)),
-                    group, history.get(pid, []), len(combo.days),
-                    period_matchdays=period_matchdays)
+        player_row(
+            pid,
+            names.get(pid, "?"),
+            replace(day_agg.get(pid, Bucket()), **asdict(record)),
+            group,
+            history.get(pid, []),
+            len(combo.days),
+            coverage,
+            period_matchdays=period_matchdays,
+        )
         for pid, record in combo.records.items()
     ]
 
@@ -299,5 +319,5 @@ def compute_timeline(db: DBSession, group: models.Group,
         scorelines=rows,
         goals_per_match=(total_goals / total_matches) if total_matches else 0.0,
         goals_per_matchday=(total_goals / days) if days else 0.0,
-        assists_per_matchday=(total_assists / assist_days) if assist_days else 0.0,
+        assists_per_matchday=(total_assists / assist_days) if assist_days else None,
     )

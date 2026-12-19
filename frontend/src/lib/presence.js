@@ -54,9 +54,27 @@ export function shareFor(minimum, totalMatchdays) {
 	}
 }
 
-/** @param {import('./types.js').PlayerRow[]} rows @param {number} minimum */
-function requalify(rows, minimum) {
-	return rows.map((row) => ({ ...row, qualified: row.matchdays >= minimum }));
+/** @param {import('./types.js').TrackingCoverage} coverage @param {Share} share */
+function requalifiedCoverage(coverage, share) {
+	return {
+		...coverage,
+		min_qualifying_scorer_matchdays: minimumMatchdays(coverage.scorer_matchdays, share),
+		min_qualifying_assist_matchdays: minimumMatchdays(coverage.assist_matchdays, share)
+	};
+}
+
+/**
+ * @param {import('./types.js').PlayerRow[]} rows
+ * @param {number} minimum
+ * @param {import('./types.js').TrackingCoverage} coverage
+ */
+function requalify(rows, minimum, coverage) {
+	return rows.map((row) => ({
+		...row,
+		qualified: row.matchdays >= minimum,
+		scorer_qualified: row.scorer_matchdays >= coverage.min_qualifying_scorer_matchdays,
+		assist_qualified: row.assist_matchdays >= coverage.min_qualifying_assist_matchdays
+	}));
 }
 
 /**
@@ -67,12 +85,17 @@ function requalify(rows, minimum) {
 export function withPresence(stats, share) {
 	if (isDefaultShare(share)) return stats;
 	const minimum = minimumMatchdays(stats.total_matchdays, share);
+	const coverage = requalifiedCoverage(stats.coverage, share);
+	const previousCoverage = requalifiedCoverage(stats.previous_coverage, share);
 	return {
 		...stats,
-		ranking: requalify(stats.ranking, minimum),
+		coverage,
+		previous_coverage: previousCoverage,
+		ranking: requalify(stats.ranking, minimum, coverage),
 		previous_ranking: requalify(
 			stats.previous_ranking,
 			minimumMatchdays(stats.total_matchdays - 1, share),
+			previousCoverage
 		),
 		min_qualifying_matchdays: minimum
 	};

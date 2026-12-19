@@ -106,10 +106,7 @@
 	let manualText = $state('');
 
 	async function copyAsText() {
-		const text = matchdayMessage(matchday, {
-			groupName,
-			link: shareLink
-		});
+		const text = matchdayMessage(matchday, { groupName, link: shareLink });
 		try {
 			await navigator.clipboard.writeText(text);
 			toast.success(t('share.copied'));
@@ -181,7 +178,7 @@
 				<span class="badge badge-soft badge-sm">
 					{t('day.totalGoals', { count: matchday.total_goals })}
 				</span>
-				{#if tracking.trackAssists && matchday.total_assists > 0}
+				{#if matchday.total_assists > 0}
 					<span class="badge badge-soft badge-sm">
 						{t('day.totalAssists', { count: matchday.total_assists })}
 					</span>
@@ -247,7 +244,7 @@
 			{/if}
 		</div>
 		{/if}
-		{#if tracking.trackAssists && topAssisters.length}
+		{#if topAssisters.length}
 			<div class="hl">
 				<span class="hl-label">{t('day.topAssister')}</span>
 				<span class="hl-value">

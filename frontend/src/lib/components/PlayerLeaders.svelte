@@ -27,14 +27,23 @@
 	 *   ranking: import('$lib/types.js').PlayerRow[],
 	 *   previousRanking: import('$lib/types.js').PlayerRow[],
 	 *   minQualifyingMatchdays: number,
+	 *   coverage: import('$lib/types.js').TrackingCoverage,
 	 *   playerHref: (playerId: number) => string,
 	 *   focus: import('$lib/metrics.js').MetricId|null,
 	 *   unit: import('$lib/metrics.js').Unit,
 	 *   onFocus: (id: import('$lib/metrics.js').MetricId|null) => void
 	 * }}
 	 */
-	let { ranking, previousRanking, minQualifyingMatchdays, playerHref, focus, unit: requestedUnit, onFocus } =
-		$props();
+	let {
+		ranking,
+		previousRanking,
+		minQualifyingMatchdays,
+		coverage,
+		playerHref,
+		focus,
+		unit: requestedUnit,
+		onFocus
+	} = $props();
 
 	/** @typedef {import('$lib/metrics.js').MetricId} MetricId */
 	/** @typedef {import('$lib/metrics.js').Metric} Metric */
@@ -99,6 +108,13 @@
 			return { metric, group: variantGroup(metric.id), shown, tiedOut };
 		})
 	);
+
+	const focusedMinimum = $derived.by(() => {
+		if (!focused || focused.needs === null) return minQualifyingMatchdays;
+		return focused.needs === 'scorers' || focused.id === 'contributions'
+			? coverage.min_qualifying_scorer_matchdays
+			: coverage.min_qualifying_assist_matchdays;
+	});
 
 	const full = $derived.by(() => {
 		if (!focused) return null;
@@ -189,7 +205,7 @@
 			{/each}
 		</ColumnList>
 		{#if full.unranked.length}
-			<p class="divider-label">{t('leaders.fewDays', { count: minQualifyingMatchdays })}</p>
+			<p class="divider-label">{t('leaders.fewDays', { count: focusedMinimum })}</p>
 			<ColumnList count={full.unranked.length}>
 				{#each full.unranked as row (row.player_id)}
 					<li class="lrow muted">

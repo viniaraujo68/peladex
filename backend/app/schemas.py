@@ -386,6 +386,8 @@ class PlayerRow(BaseModel):
     title_rate: float
     presence: float
     qualified: bool
+    scorer_qualified: bool
+    assist_qualified: bool
     recent_win_rate: float | None
     title_streak: int
     best_title_streak: int
@@ -407,11 +409,14 @@ class PlayerRow(BaseModel):
 class TrackingCoverage(BaseModel):
     scorer_matchdays: int
     assist_matchdays: int
+    min_qualifying_scorer_matchdays: int
+    min_qualifying_assist_matchdays: int
 
 
 class StatsOut(BaseModel):
     matchday_types: MatchdayTypesOut
     coverage: TrackingCoverage
+    previous_coverage: TrackingCoverage
     ranking: list[PlayerRow]
     previous_ranking: list[PlayerRow]
     total_matchdays: int
@@ -445,7 +450,7 @@ class TimelineOut(BaseModel):
     scorelines: list[ScorelineRow]
     goals_per_match: float
     goals_per_matchday: float
-    assists_per_matchday: float
+    assists_per_matchday: float | None
 
 
 class AssistLink(BaseModel):
@@ -473,6 +478,7 @@ class PairLeaderboard(BaseModel):
     together: list[PairLeaderRow]
     apart: list[PairLeaderRow]
     assists: list[AssistLink]
+    assist_matchdays: int
     min_matchdays: int
     by_matchdays: list[int]
 
@@ -529,6 +535,10 @@ class EvolutionPoint(BaseModel):
     assists: int | None = None
     matches: int | None = None
     matchdays: int | None = None
+    scorer_matches: int | None = None
+    scorer_matchdays: int | None = None
+    assist_matches: int | None = None
+    assist_matchdays: int | None = None
 
 
 class EvolutionSeries(BaseModel):

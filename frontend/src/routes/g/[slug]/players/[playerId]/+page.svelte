@@ -4,7 +4,6 @@
 	import { goto } from '$app/navigation';
 	import { revealActiveTab } from '$lib/scroll.js';
 	import { t } from '$lib/i18n.svelte.js';
-	import { setCoverageTracking } from '$lib/tracking.svelte.js';
 	import ViewFilters from '$lib/components/ViewFilters.svelte';
 	import PlayerProfile from '$lib/components/PlayerProfile.svelte';
 	import PlayerTitle from '$lib/components/PlayerTitle.svelte';
@@ -28,7 +27,6 @@
 	const detail = $derived(data.detail);
 	const group = $derived(data.group);
 
-	setCoverageTracking(() => detail?.coverage);
 	setMatchdayTypeContext(() => detail?.matchday_types);
 	const token = $derived(page.url.searchParams.get('t'));
 	const slug = $derived(/** @type {string} */ (page.params.slug));

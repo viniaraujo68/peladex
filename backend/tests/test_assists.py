@@ -5,9 +5,18 @@ def teams(*groups):
 def test_api_stores_and_returns_the_assist(api, group):
     a, b, c = api.player(group, "ana"), api.player(group, "bia"), api.player(group, "caio")
     day = api.matchday(
-        group, "2026-09-16", teams(("BRANCO", [a, b]), ("AZUL", [c])),
-        [{"home_team_index": 0, "away_team_index": 1, "home_score": 1, "away_score": 0,
-          "goals": [{"player_id": a, "assist_player_id": b}]}],
+        group,
+        "2026-09-16",
+        teams(("BRANCO", [a, b]), ("AZUL", [c])),
+        [
+            {
+                "home_team_index": 0,
+                "away_team_index": 1,
+                "home_score": 1,
+                "away_score": 0,
+                "goals": [{"player_id": a, "assist_player_id": b}],
+            },
+        ],
         tracking_level="assists",
     )
     goal = day["matches"][0]["goals"][0]

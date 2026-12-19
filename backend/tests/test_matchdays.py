@@ -109,7 +109,9 @@ def test_a_goalless_draw_without_scorers_is_complete(api, group):
 def test_only_a_day_that_tracks_scorers_can_be_incomplete(api, group):
     a, b = api.player(group), api.player(group)
     day = api.matchday(
-        group, "2026-09-16", teams(("BRANCO", [a]), ("AZUL", [b])),
+        group,
+        "2026-09-16",
+        teams(("BRANCO", [a]), ("AZUL", [b])),
         [{"home_team_index": 0, "away_team_index": 1, "home_score": 2, "away_score": 1}],
         tracking_level="score",
     )

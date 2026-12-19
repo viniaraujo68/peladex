@@ -86,7 +86,9 @@
 			const count = kind === 'goals' ? point.goals : point.assists;
 			if (count === null || count === undefined) return null;
 			if (per === 'total') return count;
-			const divisor = per === 'match' ? point.matches : point.matchdays;
+			const matches = kind === 'goals' ? point.scorer_matches : point.assist_matches;
+			const days = kind === 'goals' ? point.scorer_matchdays : point.assist_matchdays;
+			const divisor = per === 'match' ? matches : days;
 			return divisor ? count / divisor : null;
 		});
 	}

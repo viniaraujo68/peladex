@@ -510,7 +510,7 @@ export default {
 	'apiError.not_found': 'Endereço não encontrado.',
 	'apiError.method_not_allowed': 'Operação não permitida.',
 
-	'settings.tracking': 'O que anotar nos dias novos',
+	'settings.tracking': 'O que anotar nas peladas novas',
 	'tracking.label': 'O que anotar',
 	'tracking.score': 'Só o placar',
 	'tracking.scorers': 'Quem fez os gols',
@@ -524,6 +524,8 @@ export default {
 	'day.removeGoal': 'Remover gol',
 	'day.goalOffMatch': '{name} não está em nenhum dos times deste jogo. Tire o gol ou devolva o jogador ao time.',
 	'day.goalLeftOut': '{name} está como “não jogou” neste jogo. Tire o gol ou desfaça o “não jogou”.',
+	'day.assistOffSide': 'A assistência de {name} não vale: não jogou por esse time neste jogo. Tire a assistência ou devolva o jogador ao time.',
+	'day.removeAssist': 'Remover assistência',
 	'day.goalLeftOutProblem': 'Jogo {n}: {name} marcou, mas está como “não jogou”.',
 	'day.assistOffSideProblem': 'Jogo {n}: a assistência de {name} não vale, porque {name} não jogou por esse time nesse jogo.',
 	'day.matchMenu': 'Mais opções do jogo {n}',
@@ -672,6 +674,7 @@ export default {
 		other: '{count} assist. em {matches}'
 	},
 	'metric.detail.contributions': { one: '{count} G+A em {matches}', other: '{count} G+A em {matches}' },
+	'metric.detailSum': '{first} + {second}',
 	'metric.detailTitles': 'campeão em {rate} de {days}',
 	'metric.detailTitleRate': { one: '{count} título em {days}', other: '{count} títulos em {days}' },
 	'metric.detailPresence': '{rate} das peladas',

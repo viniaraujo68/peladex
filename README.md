@@ -168,7 +168,9 @@ mexe nas peladas que já existem. O formulário da pelada deixa trocar o nível 
 do dia e sequências de gol olham as peladas com artilheiros; assistências olham só as
 peladas com assistências. O G+A soma os dois, cada um com os seus jogos. Quem não tem
 nenhuma pelada coberta no filtro aparece com "—" e fica fora do ranking daquela métrica, e
-as colunas de gol e de assistência só aparecem quando alguma pelada do filtro as cobre.
+as colunas de gol e de assistência só aparecem quando alguma pelada do filtro as cobre. O
+mínimo de peladas para entrar no ranking das médias de gol e de assistência também conta
+só as peladas cobertas.
 
 Baixar o nível de uma pelada não apaga nada: o que foi anotado continua no card do dia e
 só deixa de contar. O aviso de gols que não fecham com o placar vale para as peladas que
@@ -195,7 +197,7 @@ do tema e não muda de desenho entre sistemas.
 Além da tabela do dia, ranking e artilharia:
 
 - **Aba Estatísticas** — números do grupo, não de jogador: peladas, jogos, jogos por pelada, % de empates,
-  gols, gols por jogo e por pelada, e assistências quando o grupo anota. Embaixo, os
+  gols, gols por jogo e por pelada, e assistências quando alguma pelada do filtro as anota. Embaixo, os
   placares mais comuns e o gráfico de gols.
 - **Aba Jogadores** — o índice de todo mundo, ordenável por aproveitamento, nome,
   gols, assistências, MVPs, títulos e peladas; empatados aparecem juntos. Abre com os dez
@@ -279,7 +281,7 @@ volta com as opções.
 
 | Tool | Onde | O que devolve ou faz |
 |---|---|---|
-| `group_summary` | os dois | o que o grupo anota, a pontuação, quantas peladas de cada tipo e o elenco |
+| `group_summary` | os dois | o nível de anotação das peladas novas e quantas peladas há em cada nível, a pontuação, quantas peladas de cada tipo e o elenco |
 | `ranking` | os dois | o ranking do período, com as posições preferidas de cada jogador |
 | `player` | os dois | os números de um jogador, as últimas peladas e com quem e contra quem ele rende |
 | `pairs` | os dois | as duplas que mais e menos rendem juntas, e quem passa pra quem |
@@ -403,7 +405,8 @@ O banco sobe vazio e as migrations rodam sozinhas no startup. Então, pela inter
 
 1. `/register` — crie a sua conta.
 2. Crie o grupo e deixe-o **público** se quiser mandar o link no grupo.
-3. Em **Config**, ligue o que vai anotar (artilheiro, assistência) e escolha o local padrão.
+3. Em **Config**, escolha o que as peladas novas anotam (só o placar, quem fez os gols, ou
+   gols e assistências) e o local padrão.
 4. Lance as peladas pela tela (**Nova pelada**) ou peça ao assistente conectado no `/mcp`
    que lance o histórico, uma pelada por vez.
 5. **Feche o cadastro.** Por padrão qualquer um que ache o site cria conta — não é perigoso

@@ -24,6 +24,7 @@
 			ranking={stats.ranking}
 			previousRanking={stats.previous_ranking}
 			minQualifyingMatchdays={stats.min_qualifying_matchdays}
+			coverage={stats.coverage}
 			{playerHref}
 			focus={view.focus}
 			unit={view.unit}

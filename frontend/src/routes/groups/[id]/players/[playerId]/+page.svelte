@@ -8,7 +8,6 @@
 	import { goToLogin } from '$lib/user.js';
 	import { revealActiveTab } from '$lib/scroll.js';
 	import { t } from '$lib/i18n.svelte.js';
-	import { setCoverageTracking } from '$lib/tracking.svelte.js';
 	import PlayerProfile from '$lib/components/PlayerProfile.svelte';
 	import PlayerTitle from '$lib/components/PlayerTitle.svelte';
 	import ViewFilters from '$lib/components/ViewFilters.svelte';
@@ -31,7 +30,6 @@
 	let shownQuery = $state('');
 	let requests = 0;
 
-	setCoverageTracking(() => detail?.coverage);
 	setMatchdayTypeContext(() => detail?.matchday_types);
 	let error = $state('');
 

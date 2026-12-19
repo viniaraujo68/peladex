@@ -33,9 +33,12 @@ you use it.
 - The score is the source of truth. Each matchday has a tracking_level that says what it \
 counts for: "score" (results only), "scorers" (results and goals) or "assists" (results, goals \
 and assists). Goal numbers count only the scorers and assists matchdays, assist numbers only \
-the assists matchdays: scorer_matchdays and assist_matchdays say how many matchdays back each \
-number. A goal or assist field that is missing means no matchday covered it: say there is no \
-data, not zero. group_summary tells how many matchdays the group has at each level.
+the assists matchdays. Next to a player's numbers, scorer_matchdays and assist_matchdays say \
+how many of his matchdays back each one; coverage says the same for the whole period. A goal \
+or assist field that is missing means no matchday covered it: say there is no data, not zero. \
+Even on a matchday that covers them, scorer and assist counts may be incomplete: a goal can be \
+recorded without its scorer, or without who set it up. group_summary tells how many matchdays \
+the group has at each level.
 - Pair and rivalry numbers add up the matches of every matchday the two players shared. \
 Pairs with fewer than min_matchdays matchdays are left out on purpose, so never conclude \
 anything from one or two.
@@ -83,10 +86,10 @@ def register_reads(server: MCPServer, open_group: OpenGroup, group_doc: str) -> 
     GroupArg = Annotated[str, Field(description=group_doc)]
 
     @server.tool(structured_output=False, annotations=READ_ONLY, description=(
-        "What a group is and what it records: name, the tracking level new matchdays get and how many matchdays it has at each level, "
-        "points per result, outfield players per team, how many winner-stays-on and single-match matchdays "
-        "it has, the first and last day, and the roster. Call it first when you do not know "
-        "the group yet."))
+        "What a group is and what it records: name, the tracking level new matchdays get and how "
+        "many matchdays it has at each level, points per result, outfield players per team, how "
+        "many winner-stays-on and single-match matchdays it has, the first and last day, and the "
+        "roster. Call it first when you do not know the group yet."))
     def group_summary(group: GroupArg) -> str:
         with DBSession(engine) as db:
             return dumps(reads.group_summary(db, open_group(db, group)))
@@ -163,7 +166,8 @@ def register_reads(server: MCPServer, open_group: OpenGroup, group_doc: str) -> 
         description=(
             "Pairs that do best and worst on the same team. expected is the average of the two "
             "players' own win rates, and delta is how far the pair lands from it. assist_links "
-            "lists who sets up whom, on the matchdays that track assists."
+            "lists who sets up whom on the assist_matchdays matchdays that track assists; both "
+            "are missing when no matchday of the period does."
         ),
     )
     def pairs(
