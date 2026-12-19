@@ -319,6 +319,9 @@ export default {
 	'import.clear': 'Clear',
 
 	'settings.group': 'Group',
+	'settings.rules': 'Rules',
+	'settings.unsaved': 'Unsaved changes',
+	'settings.discard': 'Discard',
 	'settings.saveChanges': 'Save changes',
 	'settings.points': 'Points',
 	'settings.winPoints': 'Win',

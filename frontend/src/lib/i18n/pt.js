@@ -316,6 +316,9 @@ export default {
 	'import.clear': 'Limpar',
 
 	'settings.group': 'Grupo',
+	'settings.rules': 'Regras',
+	'settings.unsaved': 'Alterações não salvas',
+	'settings.discard': 'Descartar',
 	'settings.saveChanges': 'Salvar alterações',
 	'settings.points': 'Pontuação',
 	'settings.winPoints': 'Vitória',
