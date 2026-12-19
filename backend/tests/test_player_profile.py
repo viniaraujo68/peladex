@@ -3,6 +3,7 @@ from datetime import date, timedelta
 import pytest
 
 from app.players import age_on
+from tests.conftest import PELADA_DAY
 
 
 def _public_group(api) -> tuple[int, str]:
@@ -178,3 +179,14 @@ def test_deleting_the_group_deletes_the_player_positions(api, group):
     _patch(api, group, player, positions=["forward"])
 
     assert api.delete(f"/api/groups/{group}").status_code == 204
+
+
+def test_the_ranking_lists_each_field_line_once_in_order_of_preference(api, group):
+    api.record_day(group, PELADA_DAY)
+    listed = {p["name"]: p["id"] for p in api.get(f"/api/groups/{group}/players").json()}
+    _patch(api, group, listed["tico"], positions=["forward", "midfielder", "left_winger"])
+
+    ranking = api.get(f"/api/groups/{group}/stats").json()["ranking"]
+    lines = {row["name"]: row["lines"] for row in ranking}
+    assert lines["tico"] == ["attack", "midfield"]
+    assert lines["bento"] == []

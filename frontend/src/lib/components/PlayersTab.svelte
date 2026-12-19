@@ -1,5 +1,5 @@
 <script>
-	import { Avatar, Combobox, SegmentedControl } from '@viniaraujo68/plinth/components';
+	import { Avatar, Combobox, SegmentedControl, Select } from '@viniaraujo68/plinth/components';
 	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { BOARD_SECTIONS, playerBoards } from '$lib/boards.js';
@@ -29,14 +29,26 @@
 
 	/** @type {Section[]} */
 	const SECTIONS = [...BOARD_SECTIONS, 'evolution', 'roster'];
+	/** @type {import('$lib/types.js').FieldLine[]} */
+	const LINES = ['goalkeeper', 'defense', 'midfield', 'attack'];
 
 	const tracking = getTracking();
 	const dayView = getMatchdayTypeView();
 	const unit = $derived(visibleUnit(view.unit, dayView.single));
 
+	const hasLines = $derived(stats.ranking.some((row) => row.lines?.length));
+	const line = $derived(LINES.find((id) => id === view.line) ?? null);
+	/** @param {import('$lib/types.js').PlayerRow[]} rows */
+	const inLine = (rows) => (line ? rows.filter((row) => row.lines?.includes(line)) : rows);
+	const ranking = $derived(inLine(stats.ranking));
+	const previousRanking = $derived(inLine(stats.previous_ranking));
+	const lineOptions = $derived(
+		LINES.map((id) => ({ value: id, label: t(`players.line.${id}`) }))
+	);
+
 	const boards = $derived(
 		playerBoards({
-			ranking: stats.ranking,
+			ranking,
 			coverage: stats.coverage,
 			minimum: stats.min_qualifying_matchdays,
 			presence: view.presence,
@@ -46,7 +58,7 @@
 	);
 	const previousBoards = $derived(
 		playerBoards({
-			ranking: stats.previous_ranking,
+			ranking: previousRanking,
 			coverage: stats.previous_coverage,
 			minimum: minimumMatchdays(stats.total_matchdays - 1, view.presence),
 			presence: view.presence,
@@ -63,7 +75,7 @@
 			(id) =>
 				id === 'evolution' ||
 				id === 'roster' ||
-				boardsOf(id).some((board) => stats.ranking.some(board.listed))
+				boardsOf(id).some((board) => ranking.some(board.listed))
 		)
 	);
 
@@ -103,13 +115,27 @@
 	<UnitControl />
 {/snippet}
 
+{#snippet lineFilter()}
+	{#if hasLines || line}
+		<Select
+			options={lineOptions}
+			bind:value={() => line, (id) => view.setLine(id ?? null)}
+			placeholder={t('players.line.all')}
+			clearable={line !== null}
+			clearLabel={t('common.remove')}
+			aria-label={t('players.line')}
+			class="line"
+		/>
+	{/if}
+{/snippet}
+
 {#if stats.ranking.length === 0}
 	<div class="card bg-base-100 px-5 py-12 text-center text-base-content/65">
 		{t('ranking.empty')}
 	</div>
 {:else}
 	<div class="flex flex-col gap-4">
-		{#if !focused}
+		{#if !focused || ranking.length === 0}
 			<div class="top">
 				<div class="sections" {@attach revealPressedOption(section)}>
 					<SegmentedControl
@@ -119,6 +145,7 @@
 						onchange={(id) => view.setSection(id === sections[0] ? null : id)}
 					/>
 				</div>
+				{@render lineFilter()}
 				<Combobox
 					options={searchOptions}
 					bind:value={() => null, (id) => id && goto(playerHref(Number(id)))}
@@ -136,24 +163,29 @@
 				</Combobox>
 			</div>
 		{/if}
-		{#if section === 'evolution'}
+		{#if ranking.length === 0}
+			<div class="card bg-base-100 px-5 py-12 text-center text-base-content/65">
+				{t('players.line.empty')}
+			</div>
+		{:else if section === 'evolution'}
 			<PlayerComparisons
 				{evolution}
 				minQualifyingMatchdays={stats.min_qualifying_matchdays}
 				unit={view.unit}
 			/>
 		{:else if section === 'roster'}
-			<PlayerRoster ranking={stats.ranking} {photoOf} {playerHref} />
+			<PlayerRoster {ranking} {photoOf} {playerHref} />
 		{:else}
 			{#key section}
 				<PlayerBoards
 					label={sectionLabel(section)}
 					backLabel={t('players.backTo', { section: sectionLabel(section) })}
 					controls={section === 'scoring' ? unitControl : undefined}
+					filters={lineFilter}
 					boards={boardsOf(section)}
 					{previousBoards}
-					ranking={stats.ranking}
-					previousRanking={stats.previous_ranking}
+					{ranking}
+					{previousRanking}
 					{playerHref}
 					focus={focused?.id ?? null}
 					onFocus={setFocus}
@@ -184,6 +216,10 @@
 		flex: 1 1 220px;
 		max-width: 320px;
 	}
+	.top :global(.line) {
+		flex: 0 1 190px;
+		margin-left: auto;
+	}
 	.found {
 		display: flex;
 		align-items: center;
@@ -191,9 +227,13 @@
 	}
 	@media (max-width: 640px) {
 		.top :global(.search) {
-			order: -1;
+			order: -2;
 			flex-basis: 100%;
 			max-width: none;
+		}
+		.top :global(.line) {
+			order: -1;
+			flex-basis: 100%;
 		}
 	}
 </style>

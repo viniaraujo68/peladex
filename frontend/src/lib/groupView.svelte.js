@@ -77,6 +77,9 @@ export function createGroupView({ tabIds, defaultTab }) {
 		get section() {
 			return params().get('section');
 		},
+		get line() {
+			return params().get('line');
+		},
 		get panel() {
 			return panel;
 		},
@@ -99,6 +102,10 @@ export function createGroupView({ tabIds, defaultTab }) {
 				keepFocus: true,
 				noScroll: true
 			});
+		},
+		/** @param {string|null} line */
+		setLine(line) {
+			return replaceParams({ line });
 		},
 		/** @param {import('@viniaraujo68/plinth/table').SortState} sort */
 		setSort(sort) {
