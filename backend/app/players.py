@@ -51,6 +51,14 @@ def positions_by_player(db: DBSession, player_ids: Iterable[int]) -> dict[int, l
     return result
 
 
+def lines_by_player(db: DBSession, player_ids: Iterable[int]) -> dict[int, list[str]]:
+    lines = position_lines(db)
+    return {
+        player_id: list(dict.fromkeys(lines[code] for code in codes))
+        for player_id, codes in positions_by_player(db, player_ids).items()
+    }
+
+
 def set_positions(db: DBSession, player_id: int, codes: list[str]) -> None:
     ids = dict(db.exec(select(models.Position.code, models.Position.id)).all())
     unknown = [code for code in codes if code not in ids]

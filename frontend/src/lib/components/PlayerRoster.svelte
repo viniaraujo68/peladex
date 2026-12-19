@@ -25,6 +25,13 @@
 				<span class="who">
 					<span class="name">{row.name}</span>
 					<span class="note">{t('common.days', { count: row.matchdays })}</span>
+					{#if row.lines?.length}
+						<span class="lines">
+							{#each row.lines as line (line)}
+								<span class="badge badge-soft badge-xs">{t(`line.short.${line}`)}</span>
+							{/each}
+						</span>
+					{/if}
 				</span>
 				<span class="rate">
 					<span class="value">{formatRate(row.win_rate)}</span>
@@ -64,6 +71,12 @@
 	}
 	.rate {
 		align-items: flex-end;
+	}
+	.lines {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+		margin-top: 3px;
 	}
 	.name {
 		font-weight: 600;

@@ -637,15 +637,20 @@ def compute_stats(db: DBSession, group: models.Group, period: schemas.Period, *,
     previous = _snapshot(matchdays, group, dropped=1)
     matches = [match for m in matchdays for match in m.matches]
     draws = sum(1 for match in matches if match.home_score == match.away_score)
+    ranking = _ranking(current, previous.ranks, group, names, with_goalkeeping=True)
+    previous_ranking = (
+        _ranking(previous, {}, group, names, with_goalkeeping=False) if total > 1 else []
+    )
+    lines = players.lines_by_player(db, current.agg)
+    for row in (*ranking, *previous_ranking):
+        row.lines = lines.get(row.player_id, [])
 
     return schemas.StatsOut(
         matchday_types=days,
         coverage=tracking_coverage(current.matchdays),
         previous_coverage=tracking_coverage(previous.matchdays),
-        ranking=_ranking(current, previous.ranks, group, names, with_goalkeeping=True),
-        previous_ranking=(
-            _ranking(previous, {}, group, names, with_goalkeeping=False) if total > 1 else []
-        ),
+        ranking=ranking,
+        previous_ranking=previous_ranking,
         total_matchdays=total,
         min_qualifying_matchdays=min_qualifying_matchdays(total),
         total_matches=len(matches),

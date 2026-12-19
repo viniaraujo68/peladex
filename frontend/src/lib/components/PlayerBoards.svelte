@@ -18,6 +18,7 @@
 	 *   label: string,
 	 *   backLabel: string,
 	 *   controls?: import('svelte').Snippet,
+	 *   filters?: import('svelte').Snippet,
 	 *   boards: Board[],
 	 *   previousBoards: Board[],
 	 *   ranking: Row[],
@@ -31,6 +32,7 @@
 		label,
 		backLabel,
 		controls: sectionControls,
+		filters,
 		boards,
 		previousBoards,
 		ranking,
@@ -192,6 +194,7 @@
 			/>
 			{@render variantBar(focused, openFocus, false)}
 			{@render sectionControls?.()}
+			{@render filters?.()}
 		{/snippet}
 		{#snippet aside()}
 			<div class="others">
