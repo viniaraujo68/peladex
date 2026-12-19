@@ -124,8 +124,9 @@ class NamedMatchday(BaseModel):
         description=(
             "What the day counts for in the statistics: \"score\" for results only, "
             "\"scorers\" for results and goals, \"assists\" for results, goals and assists. "
-            "Leave empty for the group's default. Set it lower when the day's scorers or assists "
-            "were not all written down."
+            "Leave empty for the group's default. Set it lower only when nobody wrote down the "
+            "day's scorers or assists at all: a few goals without scorer or assist are normal "
+            "and do not call for it."
         ),
     )
     teams: list[NamedTeam] = Field(

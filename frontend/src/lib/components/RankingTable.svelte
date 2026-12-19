@@ -21,6 +21,7 @@
 		isAverage,
 		metricById,
 		metricValue,
+		metricSample,
 		rankValue,
 		unitOptions,
 		unitValue
@@ -134,9 +135,8 @@
 	function dimmed(key, r) {
 		const metric = asMetric(key);
 		if (metric?.lowerWins) return rankValue(r, metric, unit) === null;
-		if (r.qualified) return false;
-		if (metric) return isAverage(metric, unit);
-		return key === 'title_rate';
+		if (metric) return isAverage(metric, unit) && !metricSample(r, metric).qualified;
+		return key === 'title_rate' && !r.qualified;
 	}
 
 	/** @param {Row} r */
@@ -364,6 +364,7 @@
 						key: 'top_scorer_matchdays',
 						label: t('ranking.top_scorer_matchdays'),
 						numeric: true,
+						cell: topScorerCell,
 						filter: metricFilter('top_scorer_matchdays')
 					}
 				]
@@ -374,12 +375,14 @@
 						key: 'top_assister_matchdays',
 						label: t('ranking.top_assister_matchdays'),
 						numeric: true,
+						cell: topAssisterCell,
 						filter: metricFilter('top_assister_matchdays')
 					},
 					{
 						key: 'top_contributor_matchdays',
 						label: t('ranking.top_contributor_matchdays'),
 						numeric: true,
+						cell: topContributorCell,
 						filter: metricFilter('top_contributor_matchdays')
 					}
 				]
@@ -471,10 +474,11 @@
 
 {#snippet valueCell(/** @type {string} */ key, /** @type {Row} */ r)}
 	{@const metric = asMetric(key)}
+	{@const total = metric?.perUnit ? unitValue(r, /** @type {UnitField} */ (metric.id), 'total') : null}
 	<span class:dim={dimmed(key, r)}>
 		{display(key, r)}
-		{#if metric?.perUnit && (metric.fixedUnit ?? unit) !== 'total'}
-			<small class="total">{unitValue(r, /** @type {UnitField} */ (metric.id), 'total')}</small>
+		{#if metric && total !== null && (metric.fixedUnit ?? unit) !== 'total'}
+			<small class="total">{total}</small>
 		{/if}
 	</span>
 {/snippet}
@@ -540,6 +544,18 @@
 
 {#snippet goalShareCell(/** @type {Row} */ r)}
 	{@render valueCell('goal_share', r)}
+{/snippet}
+
+{#snippet topScorerCell(/** @type {Row} */ r)}
+	{@render valueCell('top_scorer_matchdays', r)}
+{/snippet}
+
+{#snippet topAssisterCell(/** @type {Row} */ r)}
+	{@render valueCell('top_assister_matchdays', r)}
+{/snippet}
+
+{#snippet topContributorCell(/** @type {Row} */ r)}
+	{@render valueCell('top_contributor_matchdays', r)}
 {/snippet}
 
 {#snippet teamGoalsCell(/** @type {Row} */ r)}

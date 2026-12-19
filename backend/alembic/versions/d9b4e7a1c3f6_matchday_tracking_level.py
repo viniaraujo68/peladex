@@ -28,16 +28,21 @@ def upgrade() -> None:
                 sa.String(),
                 nullable=False,
                 server_default='scorers',
-            )
+            ),
         )
     with op.batch_alter_table('matchday', schema=None) as batch_op:
         batch_op.add_column(
-            sa.Column('tracking_level', sa.String(), nullable=False, server_default='scorers')
+            sa.Column(
+                'tracking_level',
+                sa.String(),
+                nullable=False,
+                server_default='scorers',
+            ),
         )
     op.execute(f'UPDATE "group" SET default_tracking_level = {LEVEL_FROM_FLAGS}')
     op.execute(
         'UPDATE matchday SET tracking_level = ('
-        'SELECT default_tracking_level FROM "group" WHERE "group".id = matchday.group_id)'
+        'SELECT default_tracking_level FROM "group" WHERE "group".id = matchday.group_id)',
     )
     with op.batch_alter_table('group', schema=None) as batch_op:
         batch_op.drop_column('track_assists')
@@ -47,15 +52,25 @@ def upgrade() -> None:
 def downgrade() -> None:
     with op.batch_alter_table('group', schema=None) as batch_op:
         batch_op.add_column(
-            sa.Column('track_scorers', sa.Boolean(), nullable=False, server_default=sa.true())
+            sa.Column(
+                'track_scorers',
+                sa.Boolean(),
+                nullable=False,
+                server_default=sa.true(),
+            ),
         )
         batch_op.add_column(
-            sa.Column('track_assists', sa.Boolean(), nullable=False, server_default=sa.false())
+            sa.Column(
+                'track_assists',
+                sa.Boolean(),
+                nullable=False,
+                server_default=sa.false(),
+            ),
         )
     op.execute(
         'UPDATE "group" SET '
         "track_scorers = (default_tracking_level <> 'score'), "
-        "track_assists = (default_tracking_level = 'assists')"
+        "track_assists = (default_tracking_level = 'assists')",
     )
     with op.batch_alter_table('matchday', schema=None) as batch_op:
         batch_op.drop_column('tracking_level')

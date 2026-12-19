@@ -207,6 +207,8 @@
  * @property {number} assist_matchdays
  * @property {number} assist_matches
  * @property {number} assist_team_goals
+ * @property {boolean} scorer_qualified
+ * @property {boolean} assist_qualified
  * @property {number|null} goals
  * @property {number|null} own_goals
  * @property {number|null} own_goals_per_match
@@ -263,12 +265,15 @@
  * @typedef {object} TrackingCoverage
  * @property {number} scorer_matchdays
  * @property {number} assist_matchdays
+ * @property {number} min_qualifying_scorer_matchdays
+ * @property {number} min_qualifying_assist_matchdays
  */
 
 /**
  * @typedef {object} Stats
  * @property {MatchdayTypes} matchday_types
  * @property {TrackingCoverage} coverage
+ * @property {TrackingCoverage} previous_coverage
  * @property {PlayerRow[]} ranking
  * @property {PlayerRow[]} previous_ranking
  * @property {number} total_matchdays
@@ -300,6 +305,7 @@
  * @property {PairLeaderRow[]} together
  * @property {PairLeaderRow[]} apart
  * @property {AssistLink[]} assists
+ * @property {number} assist_matchdays
  * @property {number} min_matchdays
  * @property {number[]} by_matchdays
  */
@@ -369,6 +375,10 @@
  * @property {number|null} assists
  * @property {number|null} matches
  * @property {number|null} matchdays
+ * @property {number|null} scorer_matches
+ * @property {number|null} scorer_matchdays
+ * @property {number|null} assist_matches
+ * @property {number|null} assist_matchdays
  */
 
 /**
@@ -395,7 +405,7 @@
  * @property {ScorelineRow[]} scorelines
  * @property {number} goals_per_match
  * @property {number} goals_per_matchday
- * @property {number} assists_per_matchday
+ * @property {number|null} assists_per_matchday
  */
 
 /**

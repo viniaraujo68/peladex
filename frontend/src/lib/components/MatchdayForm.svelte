@@ -964,6 +964,20 @@
 		}
 	}
 
+	/** @param {MatchDraft} match @param {GoalDraft} goal */
+	function assistOffSide(match, goal) {
+		return (
+			!goal.ownGoal &&
+			goal.assistId !== null &&
+			matchTeamOf(match, goal.assistId, teamOf) !== matchTeamOf(match, goal.playerId, teamOf)
+		);
+	}
+
+	/** @param {MatchDraft} match @param {GoalDraft} goal */
+	function fixableAssist(match, goal) {
+		return assistOffSide(match, goal) && creditedSide(match, goal, teamOf) !== null;
+	}
+
 	const problems = $derived.by(() => {
 		/** @type {string[]} */
 		const found = [];
@@ -1019,12 +1033,7 @@
 			}
 		}
 		for (const [index, match] of matches.entries()) {
-			const stray = match.goals.find(
-				(goal) =>
-					!goal.ownGoal &&
-					goal.assistId !== null &&
-					matchTeamOf(match, goal.assistId, teamOf) !== matchTeamOf(match, goal.playerId, teamOf)
-			);
+			const stray = match.goals.find((goal) => assistOffSide(match, goal));
 			if (stray?.assistId) {
 				found.push(
 					t('day.assistOffSideProblem', {
@@ -1387,7 +1396,8 @@
 				options={trackingLevelOptions()}
 				value={trackingLevel}
 				label={t('tracking.label')}
-				onchange={(level) => (trackingLevel = level)}
+				onchange={(level) =>
+					(trackingLevel = /** @type {import('$lib/types.js').TrackingLevel} */ (level))}
 			/>
 		</div>
 	</section>
@@ -1924,30 +1934,6 @@
 								{/each}
 							</div>
 						{/if}
-						{#if match.goals.some((goal) => creditedSide(match, goal, teamOf) === null)}
-							<div class="goallist">
-								{#each match.goals as goal, goalIndex (goalIndex)}
-									{#if creditedSide(match, goal, teamOf) === null}
-										<p class="flex w-full items-start gap-2 text-xs text-[var(--ink-warning)]">
-											<Icon name="warning" class="size-4 shrink-0" />
-											<span>
-												{t(leftOut(match, goal.playerId) ? 'day.goalLeftOut' : 'day.goalOffMatch', {
-													name: nameById.get(goal.playerId) ?? '?'
-												})}
-												<button
-													type="button"
-													class="btn btn-soft btn-error btn-xs hit-44 ml-1"
-													onclick={() => removeGoal(index, goalIndex)}
-												>
-													{t('day.removeGoal')}
-												</button>
-											</span>
-										</p>
-									{/if}
-								{/each}
-							</div>
-						{/if}
-
 						{#if editingGoal?.match === index && match.goals[editingGoal.goal]}
 							{@const goalIndex = editingGoal.goal}
 							{@const goal = match.goals[goalIndex]}
@@ -2008,6 +1994,52 @@
 								>
 									{t('day.removeGoal')}
 								</button>
+							</div>
+						{/if}
+					{/if}
+					{#if match.home !== match.away}
+						{#if match.goals.some((goal) => creditedSide(match, goal, teamOf) === null)}
+							<div class="goallist">
+								{#each match.goals as goal, goalIndex (goalIndex)}
+									{#if creditedSide(match, goal, teamOf) === null}
+										<p class="flex w-full items-start gap-2 text-xs text-[var(--ink-warning)]">
+											<Icon name="warning" class="size-4 shrink-0" />
+											<span>
+												{t(leftOut(match, goal.playerId) ? 'day.goalLeftOut' : 'day.goalOffMatch', {
+													name: nameById.get(goal.playerId) ?? '?'
+												})}
+												<button
+													type="button"
+													class="btn btn-soft btn-error btn-xs hit-44 ml-1"
+													onclick={() => removeGoal(index, goalIndex)}
+												>
+													{t('day.removeGoal')}
+												</button>
+											</span>
+										</p>
+									{/if}
+								{/each}
+							</div>
+						{/if}
+						{#if match.goals.some((goal) => fixableAssist(match, goal))}
+							<div class="goallist">
+								{#each match.goals as goal, goalIndex (goalIndex)}
+									{#if fixableAssist(match, goal)}
+										<p class="flex w-full items-start gap-2 text-xs text-[var(--ink-warning)]">
+											<Icon name="warning" class="size-4 shrink-0" />
+											<span>
+												{t('day.assistOffSide', { name: nameById.get(goal.assistId ?? 0) ?? '?' })}
+												<button
+													type="button"
+													class="btn btn-soft btn-error btn-xs hit-44 ml-1"
+													onclick={() => setAssist(index, goalIndex, null)}
+												>
+													{t('day.removeAssist')}
+												</button>
+											</span>
+										</p>
+									{/if}
+								{/each}
 							</div>
 						{/if}
 					{/if}

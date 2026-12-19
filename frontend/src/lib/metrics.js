@@ -59,9 +59,33 @@ const UNIT_FIELDS = {
 	own_goals: { total: 'own_goals', match: 'own_goals_per_match', day: 'own_goals_per_matchday' }
 };
 
-/** @param {PlayerRow} row @param {UnitField} field @param {Unit} unit @returns {number} */
+/** @param {PlayerRow} row @param {UnitField} field @param {Unit} unit @returns {number|null} */
 export function unitValue(row, field, unit) {
-	return /** @type {number} */ (row[UNIT_FIELDS[field][unit]]);
+	return /** @type {number|null} */ (row[UNIT_FIELDS[field][unit]]);
+}
+
+/** @typedef {{ matches: number, days: number, qualified: boolean }} Sample */
+
+/** @type {Record<'scorers'|'assists', (row: PlayerRow) => Sample>} */
+const COVERED_SAMPLE = {
+	scorers: (row) => ({
+		matches: row.scorer_matches,
+		days: row.scorer_matchdays,
+		qualified: row.scorer_qualified
+	}),
+	assists: (row) => ({
+		matches: row.assist_matches,
+		days: row.assist_matchdays,
+		qualified: row.assist_qualified
+	})
+};
+
+/** @param {PlayerRow} row @param {Metric} metric @returns {Sample} */
+export function metricSample(row, metric) {
+	if (metric.needs === null) {
+		return { matches: row.matches, days: row.matchdays, qualified: row.qualified };
+	}
+	return COVERED_SAMPLE[metric.id === 'contributions' ? 'scorers' : metric.needs](row);
 }
 
 /** @type {Metric[]} */
@@ -145,7 +169,9 @@ export function comparableValue(row, metric, unit) {
 
 /** @param {PlayerRow} row @param {Metric} metric @param {Unit} unit */
 export function rankValue(row, metric, unit) {
-	if ((metric.lowerWins || isAverage(metric, unit)) && !row.qualified) return null;
+	if ((metric.lowerWins || isAverage(metric, unit)) && !metricSample(row, metric).qualified) {
+		return null;
+	}
 	return comparableValue(row, metric, unit);
 }
 
@@ -196,19 +222,15 @@ export function unitLabel(unit) {
 
 /** @param {PlayerRow} row @param {Metric} metric */
 export function metricDetail(row, metric) {
-	const covered = metric.needs === 'assists' && metric.id !== 'contributions' ? 'assist' : 'scorer';
-	const tracked = metric.needs !== null;
-	const matches = t('common.matches', {
-		count: tracked ? row[`${covered}_matches`] : row.matches
-	});
-	const days = t('common.days', {
-		count: tracked ? row[`${covered}_matchdays`] : row.matchdays
-	});
+	const sample = metricSample(row, metric);
+	if (metric.needs !== null && sample.days === 0) return '';
+	const matches = t('common.matches', { count: sample.matches });
+	const days = t('common.days', { count: sample.days });
 	if (metric.id === 'win_rate') {
 		return t('metric.detailRate', { wins: row.wins, draws: row.draws, losses: row.losses });
 	}
 	if (metric.id === 'goal_share') {
-		return t('metric.detailShare', { value: row.goals, total: row.scorer_team_goals });
+		return t('metric.detailShare', { value: row.goals ?? 0, total: row.scorer_team_goals });
 	}
 	if (metric.id === 'goal_difference') {
 		return t('metric.detailDifference', {
@@ -218,10 +240,19 @@ export function metricDetail(row, metric) {
 		});
 	}
 	if (metric.id === 'assist_share') {
-		return t('metric.detailShare', { value: row.assists, total: row.assist_team_goals });
+		return t('metric.detailShare', { value: row.assists ?? 0, total: row.assist_team_goals });
+	}
+	if (metric.id === 'contributions' && row.assist_matches !== row.scorer_matches) {
+		const goals = t('metric.detail.goals', { count: row.goals ?? 0, matches });
+		if (row.assists === null) return goals;
+		const assists = t('metric.detail.assists', {
+			count: row.assists,
+			matches: t('common.matches', { count: row.assist_matches })
+		});
+		return t('metric.detailSum', { first: goals, second: assists });
 	}
 	if (metric.perUnit) {
-		const total = /** @type {number} */ (row[UNIT_FIELDS[/** @type {'goals'} */ (metric.id)].total]);
+		const total = unitValue(row, /** @type {UnitField} */ (metric.id), 'total') ?? 0;
 		return t(`metric.detail.${metric.id}`, { count: total, matches, days });
 	}
 	if (
@@ -229,7 +260,7 @@ export function metricDetail(row, metric) {
 		metric.id === 'top_assister_matchdays' ||
 		metric.id === 'top_contributor_matchdays'
 	) {
-		return t('metric.detailDayLeader', { count: row[metric.id], days });
+		return t('metric.detailDayLeader', { count: row[metric.id] ?? 0, days });
 	}
 	if (metric.id === 'titles') {
 		return t('metric.detailTitles', { rate: formatRate(row.title_rate), days });
@@ -267,6 +298,7 @@ export function rankRows(rows, metric, unit, locale) {
 	const byName = (/** @type {PlayerRow} */ a, /** @type {PlayerRow} */ b) =>
 		a.name.localeCompare(b.name, locale);
 	rows = metric.outfield ? rows.filter((row) => row.outfield_matches > 0) : rows;
+	rows = metric.needs === null ? rows : rows.filter((row) => metricSample(row, metric).days > 0);
 	const ranked = rows.filter((row) => rankValue(row, metric, unit) !== null);
 	const unranked = rows.filter((row) => rankValue(row, metric, unit) === null);
 	const sign = metric.lowerWins ? -1 : 1;

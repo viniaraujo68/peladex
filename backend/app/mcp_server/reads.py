@@ -176,8 +176,10 @@ def _player_line(row: schemas.PlayerRow) -> dict[str, Any]:
 
 def _coverage_out(coverage: schemas.TrackingCoverage) -> dict[str, Any]:
     return {
-        "scorer_matchdays": coverage.scorer_matchdays,
-        "assist_matchdays": coverage.assist_matchdays,
+        "coverage": {
+            "scorer_matchdays": coverage.scorer_matchdays,
+            "assist_matchdays": coverage.assist_matchdays,
+        },
     }
 
 
@@ -366,7 +368,8 @@ def pair_board(db: DBSession, group: models.Group, period: schemas.Period, min_m
         "best_together": [line(row) for row in board.together],
         "worst_together": [line(row) for row in board.apart if row not in board.together],
     }
-    if board.assists:
+    if board.assist_matchdays:
+        out["assist_matchdays"] = board.assist_matchdays
         out["assist_links"] = [
             {"from": link.assist_name, "to": link.scorer_name, "goals": link.goals}
             for link in board.assists
@@ -433,8 +436,16 @@ def combo(db: DBSession, group: models.Group, together: list[str], against: list
                 "side": sides[row.player_id],
                 "matches": row.matches,
                 "win_rate": _played_rate(row.win_rate, row.matches),
-                **_when(row.goals is not None, goals=row.goals),
-                **_when(row.assists is not None, assists=row.assists),
+                **_when(
+                    row.goals is not None,
+                    goals=row.goals,
+                    scorer_matchdays=row.scorer_matchdays,
+                ),
+                **_when(
+                    row.assists is not None,
+                    assists=row.assists,
+                    assist_matchdays=row.assist_matchdays,
+                ),
             }
             for row in result.players
         ],

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import date
 from fractions import Fraction
 from itertools import accumulate
-from typing import NamedTuple
+from typing import NamedTuple, TypeVar
 
 from sqlalchemy.orm import selectinload
 from sqlmodel import Session as DBSession
@@ -34,6 +34,8 @@ from .standings import (
 
 RECENT_MATCHDAYS = 5
 QUALIFYING_SHARE = Fraction(1, 3)
+
+Number = TypeVar("Number", int, float)
 
 
 @dataclass(slots=True)
@@ -156,9 +158,13 @@ def selected_matchdays(db: DBSession, group_id: int, period: schemas.Period) -> 
 
 
 def tracking_coverage(matchdays: list[models.Matchday]) -> schemas.TrackingCoverage:
+    scorer_matchdays = sum(1 for matchday in matchdays if matchday.covers_scorers)
+    assist_matchdays = sum(1 for matchday in matchdays if matchday.covers_assists)
     return schemas.TrackingCoverage(
-        scorer_matchdays=sum(1 for matchday in matchdays if matchday.covers_scorers),
-        assist_matchdays=sum(1 for matchday in matchdays if matchday.covers_assists),
+        scorer_matchdays=scorer_matchdays,
+        assist_matchdays=assist_matchdays,
+        min_qualifying_scorer_matchdays=min_qualifying_matchdays(scorer_matchdays),
+        min_qualifying_assist_matchdays=min_qualifying_matchdays(assist_matchdays),
     )
 
 
@@ -313,18 +319,30 @@ class _Totals(NamedTuple):
     matchdays: int = 0
     goals: int = 0
     assists: int = 0
+    scorer_matches: int = 0
+    scorer_matchdays: int = 0
+    assist_matches: int = 0
+    assist_matchdays: int = 0
+
+
+def _add_day(totals: _Totals, entry: _DayEntry) -> _Totals:
+    scorer_day = entry.goals is not None
+    assist_day = entry.assists is not None
+    return _Totals(
+        points=totals.points + entry.points,
+        matches=totals.matches + entry.played,
+        matchdays=totals.matchdays + 1,
+        goals=totals.goals + (entry.goals or 0),
+        assists=totals.assists + (entry.assists or 0),
+        scorer_matches=totals.scorer_matches + entry.played * scorer_day,
+        scorer_matchdays=totals.scorer_matchdays + scorer_day,
+        assist_matches=totals.assist_matches + entry.played * assist_day,
+        assist_matchdays=totals.assist_matchdays + assist_day,
+    )
 
 
 def running_totals(entries: list[_DayEntry]) -> list[_Totals]:
-    return list(accumulate(
-        entries,
-        lambda totals, entry: _Totals(
-            totals.points + entry.points, totals.matches + entry.played,
-            totals.matchdays + 1, totals.goals + (entry.goals or 0),
-            totals.assists + (entry.assists or 0),
-        ),
-        initial=_Totals(),
-    ))
+    return list(accumulate(entries, _add_day, initial=_Totals()))
 
 
 def _streaks(entries: list[_DayEntry]) -> tuple[int, int]:
@@ -430,11 +448,11 @@ def _share(value: int, total: int) -> float | None:
     return (value / total) if total else None
 
 
-def _covered(value, covered: int):
+def _covered(value: Number, covered: int) -> Number | None:
     return value if covered else None
 
 
-def _sum_covered(first, second):
+def _sum_covered(first: Number | None, second: Number | None) -> Number | None:
     return None if first is None else first + (second or 0)
 
 
@@ -449,6 +467,7 @@ def player_row(
     group: models.Group,
     entries: list[_DayEntry],
     total_matchdays: int,
+    coverage: schemas.TrackingCoverage,
     ranks: tuple[int | None, int | None] = (None, None),
     period_matchdays: int | None = None,
     goalkeeping: schemas.GoalkeepingOut | None = None,
@@ -519,6 +538,8 @@ def player_row(
         title_rate=_ratio(bucket.titles, days),
         presence=_ratio(days, total_matchdays if period_matchdays is None else period_matchdays),
         qualified=days >= min_qualifying_matchdays(total_matchdays),
+        scorer_qualified=scorer_days >= max(1, coverage.min_qualifying_scorer_matchdays),
+        assist_qualified=assist_days >= max(1, coverage.min_qualifying_assist_matchdays),
         recent_win_rate=_recent_rate(entries, group),
         title_streak=current_streak,
         best_title_streak=best_streak,
@@ -577,6 +598,7 @@ def _ranking(
     with_goalkeeping: bool,
 ) -> list[schemas.PlayerRow]:
     total = len(current.matchdays)
+    coverage = tracking_coverage(current.matchdays)
     ranking = [
         player_row(
             pid,
@@ -585,6 +607,7 @@ def _ranking(
             group,
             current.history.get(pid, []),
             total,
+            coverage,
             (current.ranks.get(pid), previous_ranks.get(pid)),
             goalkeeping=(
                 goalkeeping_record(current.history.get(pid, []), group)
@@ -596,7 +619,7 @@ def _ranking(
         for pid, bucket in current.agg.items()
     ]
     ranking.sort(
-        key=lambda r: (not r.qualified, -r.win_rate, -r.points, -(r.goals or 0), r.name)
+        key=lambda r: (not r.qualified, -r.win_rate, -r.points, -(r.goals or 0), r.name),
     )
     return ranking
 
@@ -617,7 +640,8 @@ def compute_stats(db: DBSession, group: models.Group, period: schemas.Period, *,
 
     return schemas.StatsOut(
         matchday_types=days,
-        coverage=tracking_coverage(matchdays),
+        coverage=tracking_coverage(current.matchdays),
+        previous_coverage=tracking_coverage(previous.matchdays),
         ranking=_ranking(current, previous.ranks, group, names, with_goalkeeping=True),
         previous_ranking=(
             _ranking(previous, {}, group, names, with_goalkeeping=False) if total > 1 else []
@@ -656,8 +680,17 @@ def compute_evolution(db: DBSession, group: models.Group, period: schemas.Period
         for index, day in enumerate(dates[first:], start=first):
             totals = after.get(index, totals)
             points.append(schemas.EvolutionPoint(
-                date=day, win_rate=win_rate(totals.points, totals.matches, group),
-                **totals._asdict(),
+                date=day,
+                win_rate=win_rate(totals.points, totals.matches, group),
+                points=totals.points,
+                matches=totals.matches,
+                matchdays=totals.matchdays,
+                goals=_covered(totals.goals, totals.scorer_matchdays),
+                assists=_covered(totals.assists, totals.assist_matchdays),
+                scorer_matches=totals.scorer_matches,
+                scorer_matchdays=totals.scorer_matchdays,
+                assist_matches=totals.assist_matches,
+                assist_matchdays=totals.assist_matchdays,
             ))
         out.append(schemas.EvolutionSeries(player_id=pid, name=names.get(pid, "?"), points=points))
     out.sort(key=lambda s: (-(s.points[-1].win_rate or 0) if s.points else 0, s.name))
@@ -770,6 +803,7 @@ def compute_player_detail(db: DBSession, group: models.Group, player_id: int,
         group,
         entries,
         len(matchdays),
+        tracking_coverage(matchdays),
         (current.ranks.get(player_id), previous.ranks.get(player_id)),
         goalkeeping=goalkeeping_record(entries, group),
         outfield=outfield_appearances(entries),

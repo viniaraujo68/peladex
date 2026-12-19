@@ -1,7 +1,6 @@
 <script>
 	import { formatNumber, formatRate, formatShortDate } from '$lib/format.svelte.js';
 	import { t, teamName } from '$lib/i18n.svelte.js';
-
 	import Icon from './Icon.svelte';
 	import FormDots from './FormDots.svelte';
 	import PairList from './PairList.svelte';

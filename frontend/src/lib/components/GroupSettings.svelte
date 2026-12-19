@@ -377,7 +377,8 @@
 					options={trackingLevelOptions()}
 					value={form.default_tracking_level}
 					label={t('settings.tracking')}
-					onchange={(level) => (form.default_tracking_level = level)}
+					onchange={(level) =>
+						(form.default_tracking_level = /** @type {import('$lib/types.js').TrackingLevel} */ (level))}
 				/>
 			</div>
 

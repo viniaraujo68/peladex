@@ -515,7 +515,7 @@ export default {
 	'apiError.not_found': 'Address not found.',
 	'apiError.method_not_allowed': 'Operation not allowed.',
 
-	'settings.tracking': 'What new days record',
+	'settings.tracking': 'What new matchdays record',
 	'tracking.label': 'What to record',
 	'tracking.score': 'Score only',
 	'tracking.scorers': 'Who scored',
@@ -530,6 +530,8 @@ export default {
 	'day.removeGoal': 'Remove goal',
 	'day.goalOffMatch': '{name} is not on either team in this match. Remove the goal or put the player back on the team.',
 	'day.goalLeftOut': '{name} is marked as having sat this match out. Remove the goal or undo that.',
+	'day.assistOffSide': 'The assist by {name} does not count: they did not play for that side in this match. Remove the assist or put the player back on the team.',
+	'day.removeAssist': 'Remove assist',
 	'day.goalLeftOutProblem': 'Match {n}: {name} scored but is marked as having sat out.',
 	'day.assistOffSideProblem': 'Match {n}: the assist by {name} does not count, they did not play for that side in this match.',
 	'day.matchMenu': 'More options for match {n}',
@@ -675,6 +677,7 @@ export default {
 		other: '{count} assists in {matches}'
 	},
 	'metric.detail.contributions': { one: '{count} G+A in {matches}', other: '{count} G+A in {matches}' },
+	'metric.detailSum': '{first} + {second}',
 	'metric.detailTitles': 'champion on {rate} of {days}',
 	'metric.detailTitleRate': { one: '{count} title in {days}', other: '{count} titles in {days}' },
 	'metric.detailPresence': '{rate} of the matchdays',

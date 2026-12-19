@@ -79,7 +79,9 @@ def test_goal_numbers_stay_out_when_no_matchday_tracks_scorers(api, mcp_public):
     summary = mcp_public.ok("group_summary", group=slug)
     assert "goals" not in row
     assert "scorers_incomplete" not in day
-    assert any("goals" in match for match in day["matches"])
+    assert ["goals" in match for match in day["matches"]] == [
+        bool(match.get("goals")) for match in PELADA_DAY["matches"]
+    ]
     assert summary["matchdays_by_tracking_level"] == {"score": 1, "scorers": 0, "assists": 0}
 
 

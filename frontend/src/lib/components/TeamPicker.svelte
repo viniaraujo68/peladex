@@ -153,7 +153,7 @@
 	const matchdayType = $derived(chosenMatchdayType ?? (teamCount === 2 ? 'single' : 'winner_stays_on'));
 	/** @typedef {'win_rate'|'goals'|'assists'|'team_goals'|'goals_conceded'|'goal_difference'} SortKey */
 	/** @typedef {Exclude<SortKey, 'win_rate'>} PerMatchKey */
-	let sortBy = $state(/** @type {SortKey} */ ('win_rate'));
+	let chosenSort = $state(/** @type {SortKey} */ ('win_rate'));
 	const sortKeys = $derived(
 		/** @type {SortKey[]} */ ([
 			'win_rate',
@@ -164,6 +164,7 @@
 			'goal_difference'
 		])
 	);
+	const sortBy = $derived(sortKeys.includes(chosenSort) ? chosenSort : 'win_rate');
 	const perMatchKeys = $derived(/** @type {PerMatchKey[]} */ (sortKeys.slice(1)));
 	const shownStat = $derived(
 		/** @type {PerMatchKey|null} */ (sortBy === 'win_rate' ? (trackScorers ? 'goals' : null) : sortBy)
@@ -262,11 +263,10 @@
 	const summaries = $derived(
 		teams.map((ids) => {
 			const rated = ids.flatMap((id) => statOf(id) ?? []);
+			const goals = rated.flatMap((r) => unitValue(r, 'goals', 'match') ?? []);
 			return {
 				rate: rated.length ? rated.reduce((sum, r) => sum + r.win_rate, 0) / rated.length : null,
-				goals: rated.length
-					? rated.reduce((sum, r) => sum + unitValue(r, 'goals', 'match'), 0)
-					: null,
+				goals: goals.length ? goals.reduce((sum, value) => sum + value, 0) : null,
 				lines: shownLines.map((line) => ({
 					line,
 					count: ids.filter((id) => lineOf(id) === line).length
@@ -296,6 +296,12 @@
 	function perMatch(stat, key) {
 		const metric = metricById(key);
 		return formatMetric(stat && metricValue(stat, metric, 'match'), metric, 'match');
+	}
+
+	/** @param {import('$lib/types.js').PlayerRow|null} stat @param {PerMatchKey} key */
+	function shortPerMatch(stat, key) {
+		if (!stat || metricValue(stat, metricById(key), 'match') === null) return '—';
+		return t(`short.perMatch.${key}`, { n: perMatch(stat, key) });
 	}
 
 	const canChoose = $derived(!drawing && !(snake && turn === null));
@@ -589,7 +595,7 @@
 									class="sort"
 									class:on={sortBy === key}
 									aria-pressed={sortBy === key}
-									onclick={() => (sortBy = key)}
+									onclick={() => (chosenSort = key)}
 								>
 									{sortLabel(key)}
 								</button>
@@ -635,7 +641,7 @@
 										<span class="prate">{formatRate(stat?.win_rate)}</span>
 										{#if shownStat}
 											<span>
-												{stat ? t(`short.perMatch.${shownStat}`, { n: perMatch(stat, shownStat) }) : '—'}
+												{shortPerMatch(stat, shownStat)}
 											</span>
 										{/if}
 										<span aria-hidden="true"><FormDots form={row?.recent_form ?? []} /></span>
