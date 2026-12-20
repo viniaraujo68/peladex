@@ -132,8 +132,9 @@ export function createGroupView({ tabIds, defaultTab }) {
 		 * one that was pushed goes back through that entry instead of stacking another.
 		 *
 		 * @param {string|null} value
+		 * @param {{ section?: string|null }} [landing]
 		 */
-		async setFocus(value) {
+		async setFocus(value, landing = {}) {
 			const scroller = panel ? scrollParent(panel) : null;
 			const opening = value !== null && !view.focus;
 			const pushed = /** @type {{ focusPushed?: boolean }} */ (page.state).focusPushed === true;
@@ -142,7 +143,7 @@ export function createGroupView({ tabIds, defaultTab }) {
 				return;
 			}
 			if (opening && scroller) boardScroll = scroller.scrollTop;
-			await goto(withSearchParams(page.url, { focus: value }), {
+			await goto(withSearchParams(page.url, { ...(value === null ? landing : {}), focus: value }), {
 				keepFocus: true,
 				noScroll: true,
 				replaceState: !opening,
