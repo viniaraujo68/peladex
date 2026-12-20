@@ -18,7 +18,6 @@ import { t } from './i18n.svelte.js';
  * @property {boolean} [lowerWins]
  * @property {boolean} [signed]
  * @property {Unit} [fixedUnit]
- * @property {false} [leaderboard]
  * @property {boolean} [outfield]
  */
 
@@ -115,7 +114,7 @@ const METRICS = [
 		signed: true,
 		fixedUnit: 'match'
 	},
-	{ id: 'own_goals', kind: 'count', perUnit: true, needs: 'scorers', leaderboard: false },
+	{ id: 'own_goals', kind: 'count', perUnit: true, needs: 'scorers' },
 	{ id: 'best_clean_sheet_streak', kind: 'count', perUnit: false, needs: null },
 	{ id: 'titles', kind: 'count', perUnit: false, needs: null },
 	{ id: 'title_rate', kind: 'rate', perUnit: false, needs: null },
@@ -133,7 +132,6 @@ export function parseUnit(value) {
 /** @param {import('./tracking.svelte.js').Tracking} tracking */
 export function availableMetrics(tracking) {
 	return METRICS.filter((metric) => {
-		if (metric.leaderboard === false) return false;
 		if (metric.needs === 'scorers') return tracking.trackScorers;
 		if (metric.needs === 'assists') return tracking.trackScorers && tracking.trackAssists;
 		return true;

@@ -6,6 +6,7 @@
 	import { localeTag, t } from '$lib/i18n.svelte.js';
 	import { getMatchdayTypeView, visibleUnit } from '$lib/matchdayType.js';
 	import { minimumMatchdays } from '$lib/presence.js';
+	import { revealPressedOption } from '$lib/scroll.js';
 	import { getTracking } from '$lib/tracking.svelte.js';
 	import PlayerBoards from './PlayerBoards.svelte';
 	import PlayerComparisons from './PlayerComparisons.svelte';
@@ -82,10 +83,16 @@
 	const photoOf = (playerId) => photos.get(playerId) ?? null;
 
 	const searchOptions = $derived(
-		[...stats.ranking]
+		[...players]
 			.sort((a, b) => a.name.localeCompare(b.name, localeTag()))
-			.map((row) => ({ value: String(row.player_id), label: row.name }))
+			.map((player) => ({ value: String(player.id), label: player.name }))
 	);
+
+	/** @param {string|null} id */
+	const setFocus = (id) =>
+		view.setFocus(id, {
+			section: focused && focused.section !== sections[0] ? focused.section : null
+		});
 
 	$effect(() => {
 		if (view.focus && !focused) untrack(() => view.setFocus(null));
@@ -104,7 +111,7 @@
 	<div class="flex flex-col gap-4">
 		{#if !focused}
 			<div class="top">
-				<div class="sections">
+				<div class="sections" {@attach revealPressedOption(section)}>
 					<SegmentedControl
 						options={sectionOptions}
 						value={section}
@@ -138,18 +145,20 @@
 		{:else if section === 'roster'}
 			<PlayerRoster ranking={stats.ranking} {photoOf} {playerHref} />
 		{:else}
-			<PlayerBoards
-				label={sectionLabel(section)}
-				backLabel={t('players.backTo', { section: sectionLabel(section) })}
-				controls={section === 'scoring' ? unitControl : undefined}
-				boards={boardsOf(section)}
-				previousBoards={previousBoards.filter((board) => board.section === section)}
-				ranking={stats.ranking}
-				previousRanking={stats.previous_ranking}
-				{playerHref}
-				focus={focused?.id ?? null}
-				onFocus={view.setFocus}
-			/>
+			{#key section}
+				<PlayerBoards
+					label={sectionLabel(section)}
+					backLabel={t('players.backTo', { section: sectionLabel(section) })}
+					controls={section === 'scoring' ? unitControl : undefined}
+					boards={boardsOf(section)}
+					{previousBoards}
+					ranking={stats.ranking}
+					previousRanking={stats.previous_ranking}
+					{playerHref}
+					focus={focused?.id ?? null}
+					onFocus={setFocus}
+				/>
+			{/key}
 		{/if}
 	</div>
 {/if}

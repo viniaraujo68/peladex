@@ -28,6 +28,18 @@ export function revealListRows(list) {
 	scrollParent(list).scrollTop += list.getBoundingClientRect().top - panelOffset();
 }
 
+/** @param {string} _active */
+export function revealPressedOption(_active) {
+	return (/** @type {HTMLElement} */ strip) => {
+		const option = strip.querySelector('[aria-pressed="true"]');
+		if (!option) return;
+		const bounds = strip.getBoundingClientRect();
+		const box = option.getBoundingClientRect();
+		if (box.left < bounds.left) strip.scrollLeft += box.left - bounds.left;
+		else if (box.right > bounds.right) strip.scrollLeft += box.right - bounds.right;
+	};
+}
+
 const TAB_FADE = 44;
 
 /** @param {string} _tab */

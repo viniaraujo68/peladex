@@ -97,12 +97,6 @@ function metricMinimum(metric, { coverage, minimum }) {
 function leaderBoards(context) {
 	const { unit, tracking, minimum } = context;
 	const available = availableMetrics(tracking);
-	return LEADER_SECTIONS.flatMap(({ section, metrics }) =>
-		metrics.flatMap((id) => {
-			const metric = available.find((candidate) => candidate.id === id);
-			return metric ? [leaderBoard(metric, section)] : [];
-		})
-	);
 
 	/**
 	 * @param {import('./metrics.js').Metric} metric
@@ -138,6 +132,13 @@ function leaderBoards(context) {
 			unrankedLabel: t('leaders.fewDays', { count: metricMinimum(metric, context) })
 		};
 	}
+
+	return LEADER_SECTIONS.flatMap(({ section, metrics }) =>
+		metrics.flatMap((id) => {
+			const metric = available.find((candidate) => candidate.id === id);
+			return metric ? [leaderBoard(metric, section)] : [];
+		})
+	);
 }
 
 /**

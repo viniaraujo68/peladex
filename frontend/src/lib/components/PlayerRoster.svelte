@@ -24,11 +24,11 @@
 				<Avatar name={row.name} src={photoOf(row.player_id)} size="2.75rem" />
 				<span class="who">
 					<span class="name">{row.name}</span>
-					<span class="days">{t('common.days', { count: row.matchdays })}</span>
+					<span class="note">{t('common.days', { count: row.matchdays })}</span>
 				</span>
 				<span class="rate">
 					<span class="value">{formatRate(row.win_rate)}</span>
-					<span class="days">{t('ranking.winRate')}</span>
+					<span class="note">{t('ranking.winRate')}</span>
 				</span>
 			</a>
 		</li>
@@ -74,7 +74,7 @@
 		font-variant-numeric: tabular-nums;
 		color: var(--ink-primary);
 	}
-	.days {
+	.note {
 		font-size: 0.72rem;
 		color: var(--ink-muted);
 	}
