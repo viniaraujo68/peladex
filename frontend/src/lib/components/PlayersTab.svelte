@@ -1,5 +1,5 @@
 <script>
-	import { Avatar, Combobox, SegmentedControl, Select } from '@viniaraujo68/plinth/components';
+	import { Avatar, Combobox, Select, Tabs } from '@viniaraujo68/plinth/components';
 	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { BOARD_SECTIONS, playerBoards } from '$lib/boards.js';
@@ -7,7 +7,7 @@
 	import { getMatchdayTypeView, visibleUnit } from '$lib/matchdayType.js';
 	import { LINES } from '$lib/positions.js';
 	import { minimumMatchdays } from '$lib/presence.js';
-	import { revealPressedOption } from '$lib/scroll.js';
+	import { revealActiveTab } from '$lib/scroll.js';
 	import { getTracking } from '$lib/tracking.svelte.js';
 	import PlayerBoards from './PlayerBoards.svelte';
 	import PlayerComparisons from './PlayerComparisons.svelte';
@@ -87,7 +87,7 @@
 	const sectionLabel = (id) =>
 		t(id === 'scoring' && !tracking.trackAssists ? 'players.section.goals' : `players.section.${id}`);
 
-	const sectionOptions = $derived(sections.map((id) => ({ id, label: sectionLabel(id) })));
+	const sectionTabs = $derived(sections.map((id) => ({ id, label: sectionLabel(id) })));
 
 	const photos = $derived(new Map(players.map((player) => [player.id, player.photoUrl])));
 	/** @param {number} playerId */
@@ -135,18 +135,15 @@
 {:else}
 	<div class="flex flex-col gap-4">
 		{#if !focused || ranking.length === 0}
+			<div {@attach revealActiveTab(section)}>
+				<Tabs
+					tabs={sectionTabs}
+					value={section}
+					label={t('players.sections')}
+					onchange={(id) => view.setSection(id === sections[0] ? null : id)}
+				/>
+			</div>
 			<div class="top">
-				<div class="sections" {@attach revealPressedOption(section)}>
-					<SegmentedControl
-						options={sectionOptions}
-						value={section}
-						label={t('players.sections')}
-						onchange={(id) => view.setSection(id === sections[0] ? null : id)}
-					/>
-				</div>
-				{#if section !== 'evolution'}
-					{@render lineFilter()}
-				{/if}
 				<Combobox
 					options={searchOptions}
 					bind:value={() => null, (id) => id && goto(playerHref(Number(id)))}
@@ -162,6 +159,9 @@
 						</span>
 					{/snippet}
 				</Combobox>
+				{#if section !== 'evolution'}
+					{@render lineFilter()}
+				{/if}
 			</div>
 		{/if}
 		{#if section === 'evolution'}
@@ -204,15 +204,6 @@
 		justify-content: space-between;
 		gap: 10px 16px;
 	}
-	.sections {
-		min-width: 0;
-		max-width: 100%;
-		overflow-x: auto;
-		scrollbar-width: none;
-	}
-	.sections::-webkit-scrollbar {
-		display: none;
-	}
 	.top :global(.search) {
 		flex: 1 1 220px;
 		max-width: 320px;
@@ -228,12 +219,10 @@
 	}
 	@media (max-width: 640px) {
 		.top :global(.search) {
-			order: -2;
 			flex-basis: 100%;
 			max-width: none;
 		}
 		.top :global(.line) {
-			order: -1;
 			flex-basis: 100%;
 		}
 	}
