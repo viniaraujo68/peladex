@@ -77,13 +77,16 @@ function requalify(rows, minimum, coverage) {
 	}));
 }
 
+/** @typedef {import('./types.js').Stats & { previous_min_qualifying_matchdays: number }} RankedStats */
+
 /**
  * @param {import('./types.js').Stats} stats
  * @param {Share} share
- * @returns {import('./types.js').Stats}
+ * @returns {RankedStats}
  */
 export function withPresence(stats, share) {
-	if (isDefaultShare(share)) return stats;
+	const previousMinimum = minimumMatchdays(stats.total_matchdays - 1, share);
+	if (isDefaultShare(share)) return { ...stats, previous_min_qualifying_matchdays: previousMinimum };
 	const minimum = minimumMatchdays(stats.total_matchdays, share);
 	const coverage = requalifiedCoverage(stats.coverage, share);
 	const previousCoverage = requalifiedCoverage(stats.previous_coverage, share);
@@ -92,11 +95,8 @@ export function withPresence(stats, share) {
 		coverage,
 		previous_coverage: previousCoverage,
 		ranking: requalify(stats.ranking, minimum, coverage),
-		previous_ranking: requalify(
-			stats.previous_ranking,
-			minimumMatchdays(stats.total_matchdays - 1, share),
-			previousCoverage
-		),
-		min_qualifying_matchdays: minimum
+		previous_ranking: requalify(stats.previous_ranking, previousMinimum, previousCoverage),
+		min_qualifying_matchdays: minimum,
+		previous_min_qualifying_matchdays: previousMinimum
 	};
 }

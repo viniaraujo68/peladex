@@ -6,7 +6,6 @@
 	import { localeTag, t } from '$lib/i18n.svelte.js';
 	import { getMatchdayTypeView, visibleUnit } from '$lib/matchdayType.js';
 	import { LINES } from '$lib/positions.js';
-	import { minimumMatchdays } from '$lib/presence.js';
 	import { revealActiveTab } from '$lib/scroll.js';
 	import { getTracking } from '$lib/tracking.svelte.js';
 	import PlayerBoards from './PlayerBoards.svelte';
@@ -19,7 +18,7 @@
 
 	/**
 	 * @type {{
-	 *   stats: import('$lib/types.js').Stats,
+	 *   stats: import('$lib/presence.js').RankedStats,
 	 *   evolution: import('$lib/types.js').Evolution,
 	 *   view: ReturnType<typeof import('$lib/groupView.svelte.js').createGroupView<any>>,
 	 *   players: { id: number, name: string, photoUrl: string|null }[],
@@ -59,7 +58,7 @@
 		playerBoards({
 			ranking: stats.previous_ranking,
 			coverage: stats.previous_coverage,
-			minimum: minimumMatchdays(stats.total_matchdays - 1, view.presence),
+			minimum: stats.previous_min_qualifying_matchdays,
 			presence: view.presence,
 			unit,
 			tracking
