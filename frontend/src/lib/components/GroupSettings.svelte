@@ -13,6 +13,7 @@
 	import { trackingLevelOptions } from '$lib/tracking.svelte.js';
 	import Icon from './Icon.svelte';
 	import PlayerProfileModal from './PlayerProfileModal.svelte';
+	import SaveBar from './SaveBar.svelte';
 
 	/**
 	 * @type {{
@@ -694,19 +695,21 @@
 </div>
 
 {#if dirty || error}
-	<div class="savebar" role="region" aria-label={t('settings.saveChanges')}>
-		{#if error}
-			<span class="saveerror" role="alert">{error}</span>
-		{:else}
-			<span class="savenote">{t('settings.unsaved')}</span>
-		{/if}
-		<button class="btn btn-sm btn-ghost" disabled={saving || (!dirty && !error)} onclick={discard}>
+	<SaveBar label={t('settings.saveChanges')}>
+		{#snippet status()}
+			{#if error}
+				<span class="text-error" role="alert">{error}</span>
+			{:else}
+				<span class="text-base-content/65">{t('settings.unsaved')}</span>
+			{/if}
+		{/snippet}
+		<button class="btn" disabled={saving || (!dirty && !error)} onclick={discard}>
 			{t('settings.discard')}
 		</button>
-		<button class="btn btn-sm btn-primary" disabled={saving || !dirty || invalid} onclick={save}>
+		<button class="btn btn-primary" disabled={saving || !dirty || invalid} onclick={save}>
 			{saving ? t('common.saving') : t('settings.saveChanges')}
 		</button>
-	</div>
+	</SaveBar>
 {/if}
 
 <style>
@@ -717,32 +720,6 @@
 	.settings > section {
 		break-inside: avoid;
 		margin-bottom: 24px;
-	}
-	.savebar {
-		position: sticky;
-		bottom: 12px;
-		z-index: 2;
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: flex-end;
-		gap: 8px;
-		width: fit-content;
-		max-width: 100%;
-		margin-left: auto;
-		padding: 8px 10px 8px 16px;
-		border: 1px solid color-mix(in oklch, var(--color-base-content) 15%, transparent);
-		border-radius: var(--radius-box);
-		background: var(--color-base-100);
-		box-shadow: 0 6px 24px color-mix(in oklch, var(--color-base-content) 14%, transparent);
-	}
-	.savenote,
-	.saveerror {
-		margin-right: 8px;
-		font-size: 0.82rem;
-	}
-	.saveerror {
-		color: var(--color-error);
 	}
 	.stitle {
 		font-size: 0.78rem;
