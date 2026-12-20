@@ -1,6 +1,12 @@
 <script>
+	import { page } from '$app/state';
+	import { playerBoardRanks, playerBoards } from '$lib/boards.js';
 	import { formatNumber, formatRate, formatShortDate } from '$lib/format.svelte.js';
-	import { t, teamName } from '$lib/i18n.svelte.js';
+	import { localeTag, t, teamName } from '$lib/i18n.svelte.js';
+	import { getMatchdayTypeView, visibleUnit } from '$lib/matchdayType.js';
+	import { parseUnit } from '$lib/metrics.js';
+	import { presenceParam, withPresence } from '$lib/presence.js';
+	import { coverageTracking } from '$lib/tracking.svelte.js';
 	import Icon from './Icon.svelte';
 	import FormDots from './FormDots.svelte';
 	import PairList from './PairList.svelte';
@@ -36,6 +42,27 @@
 	const goalStreak = $derived(summary.goal_streak ?? 0);
 	const scorerMatches = $derived(summary.scorer_matches);
 
+	const RANKS_SHOWN = 6;
+
+	const dayView = getMatchdayTypeView();
+	const presence = $derived(presenceParam(page.url.searchParams));
+	const ranked = $derived(withPresence(stats, presence));
+	const ranks = $derived(
+		playerBoardRanks(
+			playerBoards({
+				ranking: ranked.ranking,
+				coverage: ranked.coverage,
+				minimum: ranked.min_qualifying_matchdays,
+				presence,
+				unit: visibleUnit(parseUnit(page.url.searchParams.get('per')), dayView.single),
+				tracking: coverageTracking(ranked.coverage)
+			}),
+			ranked.ranking,
+			detail.player_id,
+			localeTag(),
+			RANKS_SHOWN
+		)
+	);
 </script>
 
 <div class="profile">
@@ -75,7 +102,12 @@
 			</div>
 		</section>
 
-		<PlayerBoardRanks {stats} playerId={detail.player_id} {boardHref} />
+		{#if ranks.length}
+			<section class="sgroup" style:--cols={1}>
+				<h3 class="gtitle">{t('player.boardRanks')}</h3>
+				<PlayerBoardRanks {ranks} {boardHref} />
+			</section>
+		{/if}
 
 		<div class="groups">
 			<section class="sgroup" style:--cols={3}>

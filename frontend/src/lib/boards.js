@@ -358,6 +358,34 @@ export function scoresOnBoard(board, row) {
 	return Boolean(board.lowerWins) || (board.value(row) ?? 0) > 0;
 }
 
+/**
+ * @param {Board[]} boards
+ * @param {PlayerRow[]} rows
+ * @param {number} playerId
+ * @param {string} locale
+ * @param {number} count
+ */
+export function playerBoardRanks(boards, rows, playerId, locale, count) {
+	return boards
+		.filter((board) => board.section !== 'streaks')
+		.flatMap((board) => {
+			const entry = rankBoard(board, rows, locale).ranked.find(
+				({ row }) => row.player_id === playerId
+			);
+			if (!entry || entry.rank === null) return [];
+			if (!scoresOnBoard(board, entry.row)) return [];
+			return [{ board, rank: entry.rank, value: board.display(entry.row) }];
+		})
+		.sort((a, b) => a.rank - b.rank)
+		.filter(
+			(entry, index, all) =>
+				!entry.board.variant ||
+				all.findIndex((other) => other.board.variant?.group === entry.board.variant?.group) ===
+					index
+		)
+		.slice(0, count);
+}
+
 /** @param {Board} board @param {BoardEntry[]} ranked @param {number} count */
 export function boardPreview(board, ranked, count) {
 	const scoring = ranked.filter(({ row }) => scoresOnBoard(board, row));
