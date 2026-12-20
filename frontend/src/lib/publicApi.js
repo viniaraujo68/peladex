@@ -108,8 +108,8 @@ export async function fetchPublicStats(fetch, slug, token, filters) {
 }
 
 /**
- * What the player page needs from the group: its summary once per visit, and the evolution of the
- * current filters. A visitor arriving from the group page already has both.
+ * What the player page needs from the group: its summary once per visit, and the stats and
+ * evolution of the current filters. A visitor arriving from the group page already has them all.
  *
  * @param {typeof globalThis.fetch} fetch
  * @param {string} slug @param {string|null} token @param {string} filters

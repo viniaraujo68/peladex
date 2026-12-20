@@ -14,7 +14,7 @@
 	import { ownerTabs } from '$lib/groupTabs.js';
 	import { mixesMatchdayTypes, setMatchdayTypeContext } from '$lib/matchdayType.js';
 	import { withQuery } from '$lib/groupView.svelte.js';
-	import { viewFilterQuery } from '$lib/period.js';
+	import { viewFilterQuery, viewLinkQuery } from '$lib/period.js';
 	import { ownerPhotoUrl } from '$lib/photo.js';
 
 	const groupId = $derived(/** @type {string} */ (page.params.id));
@@ -35,12 +35,13 @@
 	let error = $state('');
 
 	const filterQuery = $derived(viewFilterQuery(page.url.searchParams));
+	const linkQuery = $derived(viewLinkQuery(page.url.searchParams));
 
 	/** @param {number} id */
-	const playerHref = (id) => withQuery(`/groups/${groupId}/players/${id}`, filterQuery);
+	const playerHref = (id) => withQuery(`/groups/${groupId}/players/${id}`, linkQuery);
 
 	/** @param {string} tab */
-	const tabHref = (tab) => withQuery(`/groups/${groupId}?tab=${tab}`, filterQuery);
+	const tabHref = (tab) => withQuery(`/groups/${groupId}?tab=${tab}`, linkQuery);
 	/** @param {string} board */
 	const boardHref = (board) => `${tabHref('players')}&focus=${board}`;
 
@@ -146,7 +147,7 @@
 		<a href={group ? tabHref('players') : '/'} class="btn mt-4">
 			{group ? `← ${group.name}` : t('group.back')}
 		</a>
-	{:else if detail && evolution}
+	{:else if detail && stats && evolution}
 		<PlayerTitle
 			name={detail.name}
 			summary={detail.summary}

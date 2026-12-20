@@ -29,7 +29,7 @@
 	import ViewFilters from '$lib/components/ViewFilters.svelte';
 	import { matchdayTypeParam, mixesMatchdayTypes, setMatchdayTypeContext } from '$lib/matchdayType.js';
 	import { createGroupView, withQuery } from '$lib/groupView.svelte.js';
-	import { periodParam, viewFilterQuery } from '$lib/period.js';
+	import { periodParam, viewFilterQuery, viewLinkQuery } from '$lib/period.js';
 	import { groupShareLink } from '$lib/share.js';
 	import { ownerPhotoUrl } from '$lib/photo.js';
 
@@ -56,7 +56,7 @@
 
 	const view = createGroupView({ tabIds: OWNER_TAB_IDS, defaultTab: DEFAULT_TAB });
 	const profileQuery = $derived(
-		viewFilterQuery(page.url.searchParams, tabDefaultMatchdayType(view.tab))
+		viewLinkQuery(page.url.searchParams, tabDefaultMatchdayType(view.tab))
 	);
 
 	const tabs = $derived(ownerTabs().map((tab) => ({ ...tab, href: view.tabHref(tab.id) })));

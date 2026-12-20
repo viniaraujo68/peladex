@@ -22,18 +22,28 @@ export function getTracking() {
 }
 
 /**
+ * @param {import('./types.js').TrackingCoverage|null|undefined} coverage
+ * @returns {Tracking}
+ */
+export function coverageTracking(coverage) {
+	if (!coverage) return DEFAULT;
+	return {
+		trackScorers: coverage.scorer_matchdays > 0,
+		trackAssists: coverage.assist_matchdays > 0
+	};
+}
+
+/**
  * @param {() => import('./types.js').TrackingCoverage|null|undefined} getCoverage
  * @returns {Tracking}
  */
 export function setCoverageTracking(getCoverage) {
 	const tracking = {
 		get trackScorers() {
-			const coverage = getCoverage();
-			return coverage ? coverage.scorer_matchdays > 0 : DEFAULT.trackScorers;
+			return coverageTracking(getCoverage()).trackScorers;
 		},
 		get trackAssists() {
-			const coverage = getCoverage();
-			return coverage ? coverage.assist_matchdays > 0 : DEFAULT.trackAssists;
+			return coverageTracking(getCoverage()).trackAssists;
 		}
 	};
 	setContext(KEY, tracking);
