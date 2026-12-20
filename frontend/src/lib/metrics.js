@@ -194,7 +194,7 @@ export function metricTitle(metric, unit) {
 /** @typedef {{ id: 'matchesGroup'|'titlesGroup', variants: MetricId[] }} VariantGroup */
 
 /** @type {VariantGroup[]} */
-export const VARIANT_GROUPS = [
+const VARIANT_GROUPS = [
 	{ id: 'matchesGroup', variants: ['matches_per_matchday', 'matches'] },
 	{ id: 'titlesGroup', variants: ['titles', 'title_rate'] }
 ];
@@ -202,11 +202,6 @@ export const VARIANT_GROUPS = [
 /** @param {MetricId} id @returns {VariantGroup|null} */
 export function variantGroup(id) {
 	return VARIANT_GROUPS.find((group) => group.variants.includes(id)) ?? null;
-}
-
-/** @param {VariantGroup} group */
-export function variantOptions(group) {
-	return group.variants.map((id) => ({ id, label: t(`metric.variant.${id}`) }));
 }
 
 /** @param {Unit[]} [units] */
