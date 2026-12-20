@@ -45,6 +45,7 @@
 	import GoalMark from './GoalMark.svelte';
 	import Icon from './Icon.svelte';
 	import PlayerChipPicker from './PlayerChipPicker.svelte';
+	import SaveBar from './SaveBar.svelte';
 	import TeamCrest from './TeamCrest.svelte';
 	import TeamPicker, { newPicker, restorePicker } from './TeamPicker.svelte';
 
@@ -2115,8 +2116,8 @@
 		</div>
 	</section>
 
-	<div class="savebar">
-		<div class="savestatus">
+	<SaveBar>
+		{#snippet status()}
 			{#if problems.length}
 				<span class="text-error">{problems[0]}</span>
 			{:else if !matches.length}
@@ -2128,14 +2129,12 @@
 					{t('day.matchCount', { count: matches.length })}
 				</span>
 			{/if}
-		</div>
-		<div class="saveactions">
-			<button type="button" class="btn" onclick={oncancel}>{t('common.cancel')}</button>
-			<button class="btn btn-primary" disabled={saving || submitting || !canSave}>
-				{saving || submitting ? t('day.saving') : t('day.save')}
-			</button>
-		</div>
-	</div>
+		{/snippet}
+		<button type="button" class="btn" onclick={oncancel}>{t('common.cancel')}</button>
+		<button class="btn btn-primary" disabled={saving || submitting || !canSave}>
+			{saving || submitting ? t('day.saving') : t('day.save')}
+		</button>
+	</SaveBar>
 
 	{#if formError}
 		<div class="alert alert-soft alert-error">{formError}</div>
@@ -2733,45 +2732,7 @@
 		color: var(--ink-warning);
 		text-decoration: line-through;
 	}
-	.savebar {
-		position: sticky;
-		bottom: 0;
-		z-index: 20;
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 10px;
-		margin: 0 -20px -96px;
-		padding: 12px 20px calc(12px + env(safe-area-inset-bottom));
-		background: color-mix(in oklch, var(--color-base-100) 92%, transparent);
-		backdrop-filter: blur(10px);
-		border-top: 1px solid color-mix(in oklch, var(--color-base-content) 12%, transparent);
-	}
-	.savestatus {
-		font-size: 0.8rem;
-		min-width: 0;
-		flex: 1 1 140px;
-	}
-	.saveactions {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-	}
-	.saveactions .btn {
-		white-space: nowrap;
-	}
-	@media (max-width: 560px) {
-		.savebar {
-			gap: 6px;
-			padding-top: 8px;
-		}
-		.saveactions {
-			flex: 1 1 100%;
-		}
-		.saveactions .btn {
-			flex: 1;
-			min-height: 44px;
-		}
+	.sheet > :global(.savebar) {
+		margin-bottom: -96px;
 	}
 </style>
