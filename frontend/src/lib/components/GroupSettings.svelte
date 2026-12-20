@@ -700,7 +700,7 @@
 		{:else}
 			<span class="savenote">{t('settings.unsaved')}</span>
 		{/if}
-		<button class="btn btn-sm btn-ghost" disabled={saving || !dirty} onclick={discard}>
+		<button class="btn btn-sm btn-ghost" disabled={saving || (!dirty && !error)} onclick={discard}>
 			{t('settings.discard')}
 		</button>
 		<button class="btn btn-sm btn-primary" disabled={saving || !dirty || invalid} onclick={save}>
@@ -714,7 +714,7 @@
 		columns: 440px;
 		column-gap: 24px;
 	}
-	.settings > :global(section) {
+	.settings > section {
 		break-inside: avoid;
 		margin-bottom: 24px;
 	}
