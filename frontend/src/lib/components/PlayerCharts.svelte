@@ -215,41 +215,45 @@
 	});
 </script>
 
-<div class="charts" class:paired={own && hasGoals}>
-	{#if own}
-		<section class="card flex flex-col gap-3 bg-base-100 p-5">
-			<h3 class="font-semibold">{t('stats.evolution')}</h3>
-			<div class="chart-wrap"><canvas bind:this={rateCanvas}></canvas></div>
-			<div class="legend">
-				<span class="key"><i class="dash solid"></i>{playerName}</span>
-				<span class="key"><i class="dash dotted"></i>{t('player.groupAverage')}</span>
-			</div>
-		</section>
-	{/if}
+<div class="frame">
+	<div class="charts" class:paired={own && hasGoals}>
+		{#if own}
+			<section class="card flex flex-col gap-3 bg-base-100 p-5">
+				<h3 class="font-semibold">{t('stats.evolution')}</h3>
+				<div class="chart-wrap"><canvas bind:this={rateCanvas}></canvas></div>
+				<div class="legend">
+					<span class="key"><i class="dash solid"></i>{playerName}</span>
+					<span class="key"><i class="dash dotted"></i>{t('player.groupAverage')}</span>
+				</div>
+			</section>
+		{/if}
 
-	{#if hasGoals}
-		<section class="card flex flex-col gap-3 bg-base-100 p-5">
-			<div class="goalshead">
-				<h3 class="font-semibold">
-					{goalsUnit === 'match' ? t('player.goalsPerMatchChart') : t('player.goalsChart')}
-				</h3>
-				{#if !dayView.single}
-					<SegmentedControl
-						options={goalsUnits}
-						value={goalsUnit}
-						label={t('unit.label')}
-						onchange={(id) => (goalsUnit = /** @type {'total'|'match'} */ (id))}
-					/>
-				{/if}
-			</div>
-			<div class="chart-wrap short"><canvas bind:this={goalsCanvas}></canvas></div>
-		</section>
-	{/if}
+		{#if hasGoals}
+			<section class="card flex flex-col gap-3 bg-base-100 p-5">
+				<div class="goalshead">
+					<h3 class="font-semibold">
+						{goalsUnit === 'match' ? t('player.goalsPerMatchChart') : t('player.goalsChart')}
+					</h3>
+					{#if !dayView.single}
+						<SegmentedControl
+							options={goalsUnits}
+							value={goalsUnit}
+							label={t('unit.label')}
+							onchange={(id) => (goalsUnit = /** @type {'total'|'match'} */ (id))}
+						/>
+					{/if}
+				</div>
+				<div class="chart-wrap short"><canvas bind:this={goalsCanvas}></canvas></div>
+			</section>
+		{/if}
+	</div>
 </div>
 
 <style>
-	.charts {
+	.frame {
 		container-type: inline-size;
+	}
+	.charts {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, var(--split-track));
 		gap: 16px;
