@@ -125,7 +125,7 @@
 				label: other.variant?.label ?? other.label
 			}))}
 			value={board.id}
-			label={board.variant.title}
+			label={board.label}
 			{onchange}
 		/>
 	{/if}

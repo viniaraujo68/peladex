@@ -26,7 +26,7 @@ import { minimumMatchdays } from './presence.js';
  * @property {string} label
  * @property {string} [hint]
  * @property {string} empty
- * @property {{ group: string, title: string, label: string }} [variant]
+ * @property {{ group: string, label: string }} [variant]
  * @property {boolean} [lowerWins]
  * @property {boolean} [moves]
  * @property {boolean} [phrase]
@@ -73,11 +73,7 @@ function leaderBoards(context) {
 			label: t(`metric.${group?.id ?? metric.id}`),
 			empty: t('leaders.empty'),
 			variant: group
-				? {
-						group: group.id,
-						title: t(`metric.${group.id}`),
-						label: t(`metric.variant.${metric.id}`)
-					}
+				? { group: group.id, label: t(`metric.variant.${metric.id}`) }
 				: undefined,
 			lowerWins: metric.lowerWins,
 			moves: true,
@@ -252,7 +248,7 @@ const KEEPER_BOARDS = [
 ];
 
 /** @param {PlayerRow[]} ranking @param {import('./presence.js').Share} presence */
-export function goalkeeperMinimum(ranking, presence) {
+function goalkeeperMinimum(ranking, presence) {
 	const days = ranking.map((row) => row.goalkeeping?.matchdays ?? 0);
 	return minimumMatchdays(Math.max(0, ...days), presence);
 }
@@ -267,7 +263,7 @@ function goalkeeperBoards({ ranking, presence }) {
 		label: t(board.variant ? 'goalkeepers.matches' : board.title),
 		empty: t('leaders.empty'),
 		variant: board.variant
-			? { group: KEEPER_MATCHES_GROUP, title: t('goalkeepers.matches'), label: t(board.variant) }
+			? { group: KEEPER_MATCHES_GROUP, label: t(board.variant) }
 			: undefined,
 		lowerWins: board.lowerWins,
 		listed: (row) => row.goalkeeping !== null,
@@ -310,9 +306,14 @@ export function rankBoard(board, rows, locale) {
 	};
 }
 
+/** @param {Board} board @param {PlayerRow} row */
+export function scoresOnBoard(board, row) {
+	return Boolean(board.lowerWins) || (board.value(row) ?? 0) > 0;
+}
+
 /** @param {Board} board @param {BoardEntry[]} ranked @param {number} count */
 export function boardPreview(board, ranked, count) {
-	const scoring = ranked.filter(({ row }) => board.lowerWins || (board.value(row) ?? 0) > 0);
+	const scoring = ranked.filter(({ row }) => scoresOnBoard(board, row));
 	const shown = scoring.slice(0, count);
 	const last = shown.at(-1);
 	const tiedOut = last ? scoring.slice(count).filter((entry) => entry.rank === last.rank).length : 0;
