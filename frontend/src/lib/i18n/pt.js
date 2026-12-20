@@ -638,7 +638,7 @@ export default {
 	'players.search': 'Buscar jogador…',
 	'players.noResults': 'Nenhum jogador encontrado para “{query}”.',
 	'player.boardRanks': 'Posição no grupo',
-	'players.line': 'Setor do campo',
+	'players.line.label': 'Setor do campo',
 	'players.line.all': 'Todos os setores',
 	'players.line.goalkeeper': 'Gol',
 	'players.line.defense': 'Zaga',

@@ -215,6 +215,7 @@
 	/** @param {import('$lib/types.js').Player} updated */
 	function profileSaved(updated) {
 		players = players.map((p) => (p.id === updated.id ? updated : p));
+		onchange();
 	}
 
 	/** @param {HTMLInputElement} node */
