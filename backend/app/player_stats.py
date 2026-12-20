@@ -472,6 +472,7 @@ def player_row(
     period_matchdays: int | None = None,
     goalkeeping: schemas.GoalkeepingOut | None = None,
     outfield: tuple[int, int] | None = None,
+    lines: list[str] | None = None,
 ) -> schemas.PlayerRow:
     days = bucket.matchdays
     matches = bucket.matches
@@ -556,6 +557,7 @@ def player_row(
         rank=ranks[0],
         previous_rank=ranks[1],
         goalkeeping=goalkeeping,
+        lines=lines,
     )
 
 
@@ -594,6 +596,7 @@ def _ranking(
     previous_ranks: dict[int, int],
     group: models.Group,
     names: dict[int, str],
+    lines: dict[int, list[str]],
     *,
     with_goalkeeping: bool,
 ) -> list[schemas.PlayerRow]:
@@ -615,6 +618,7 @@ def _ranking(
                 else None
             ),
             outfield=outfield_appearances(current.history.get(pid, [])),
+            lines=lines.get(pid, []),
         )
         for pid, bucket in current.agg.items()
     ]
@@ -637,13 +641,11 @@ def compute_stats(db: DBSession, group: models.Group, period: schemas.Period, *,
     previous = _snapshot(matchdays, group, dropped=1)
     matches = [match for m in matchdays for match in m.matches]
     draws = sum(1 for match in matches if match.home_score == match.away_score)
-    ranking = _ranking(current, previous.ranks, group, names, with_goalkeeping=True)
-    previous_ranking = (
-        _ranking(previous, {}, group, names, with_goalkeeping=False) if total > 1 else []
-    )
     lines = players.lines_by_player(db, current.agg)
-    for row in (*ranking, *previous_ranking):
-        row.lines = lines.get(row.player_id, [])
+    ranking = _ranking(current, previous.ranks, group, names, lines, with_goalkeeping=True)
+    previous_ranking = (
+        _ranking(previous, {}, group, names, lines, with_goalkeeping=False) if total > 1 else []
+    )
 
     return schemas.StatsOut(
         matchday_types=days,

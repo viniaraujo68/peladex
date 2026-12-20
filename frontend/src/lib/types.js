@@ -257,10 +257,9 @@
  * @property {number|null} rank
  * @property {number|null} previous_rank
  * @property {Goalkeeping|null} goalkeeping
- * @property {FieldLine[]} lines
+ * @property {import('./positions.js').Line[]|null} lines
  */
 
-/** @typedef {'goalkeeper'|'defense'|'midfield'|'attack'} FieldLine */
 
 /** @typedef {'score'|'scorers'|'assists'} TrackingLevel */
 

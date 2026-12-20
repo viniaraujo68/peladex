@@ -5,6 +5,7 @@
 	import { BOARD_SECTIONS, playerBoards } from '$lib/boards.js';
 	import { localeTag, t } from '$lib/i18n.svelte.js';
 	import { getMatchdayTypeView, visibleUnit } from '$lib/matchdayType.js';
+	import { LINES } from '$lib/positions.js';
 	import { minimumMatchdays } from '$lib/presence.js';
 	import { revealPressedOption } from '$lib/scroll.js';
 	import { getTracking } from '$lib/tracking.svelte.js';
@@ -29,8 +30,6 @@
 
 	/** @type {Section[]} */
 	const SECTIONS = [...BOARD_SECTIONS, 'evolution', 'roster'];
-	/** @type {import('$lib/types.js').FieldLine[]} */
-	const LINES = ['goalkeeper', 'defense', 'midfield', 'attack'];
 
 	const tracking = getTracking();
 	const dayView = getMatchdayTypeView();
@@ -48,7 +47,7 @@
 
 	const boards = $derived(
 		playerBoards({
-			ranking,
+			ranking: stats.ranking,
 			coverage: stats.coverage,
 			minimum: stats.min_qualifying_matchdays,
 			presence: view.presence,
@@ -58,7 +57,7 @@
 	);
 	const previousBoards = $derived(
 		playerBoards({
-			ranking: previousRanking,
+			ranking: stats.previous_ranking,
 			coverage: stats.previous_coverage,
 			minimum: minimumMatchdays(stats.total_matchdays - 1, view.presence),
 			presence: view.presence,
@@ -75,7 +74,7 @@
 			(id) =>
 				id === 'evolution' ||
 				id === 'roster' ||
-				boardsOf(id).some((board) => ranking.some(board.listed))
+				boardsOf(id).some((board) => stats.ranking.some(board.listed))
 		)
 	);
 
@@ -123,7 +122,7 @@
 			placeholder={t('players.line.all')}
 			clearable={line !== null}
 			clearLabel={t('common.remove')}
-			aria-label={t('players.line')}
+			aria-label={t('players.line.label')}
 			class="line"
 		/>
 	{/if}
@@ -145,7 +144,9 @@
 						onchange={(id) => view.setSection(id === sections[0] ? null : id)}
 					/>
 				</div>
-				{@render lineFilter()}
+				{#if section !== 'evolution'}
+					{@render lineFilter()}
+				{/if}
 				<Combobox
 					options={searchOptions}
 					bind:value={() => null, (id) => id && goto(playerHref(Number(id)))}
@@ -163,16 +164,16 @@
 				</Combobox>
 			</div>
 		{/if}
-		{#if ranking.length === 0}
-			<div class="card bg-base-100 px-5 py-12 text-center text-base-content/65">
-				{t('players.line.empty')}
-			</div>
-		{:else if section === 'evolution'}
+		{#if section === 'evolution'}
 			<PlayerComparisons
 				{evolution}
 				minQualifyingMatchdays={stats.min_qualifying_matchdays}
 				unit={view.unit}
 			/>
+		{:else if ranking.length === 0}
+			<div class="card bg-base-100 px-5 py-12 text-center text-base-content/65">
+				{t('players.line.empty')}
+			</div>
 		{:else if section === 'roster'}
 			<PlayerRoster {ranking} {photoOf} {playerHref} />
 		{:else}

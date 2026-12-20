@@ -404,7 +404,7 @@ class PlayerRow(BaseModel):
     rank: int | None = None
     previous_rank: int | None = None
     goalkeeping: GoalkeepingOut | None = None
-    lines: list[str] = []
+    lines: list[str] | None = None
 
 
 class TrackingCoverage(BaseModel):

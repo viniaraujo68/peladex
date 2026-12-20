@@ -644,7 +644,7 @@ export default {
 	'players.search': 'Search player…',
 	'players.noResults': 'No player found for “{query}”.',
 	'player.boardRanks': 'Standing in the group',
-	'players.line': 'Field line',
+	'players.line.label': 'Field line',
 	'players.line.all': 'All lines',
 	'players.line.goalkeeper': 'Goal',
 	'players.line.defense': 'Defense',

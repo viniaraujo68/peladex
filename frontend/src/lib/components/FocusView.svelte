@@ -35,7 +35,7 @@
 <div class="focus" bind:this={element}>
 	<FocusBar {backLabel} bind:query {onBack} />
 	{@render controls?.()}
-	<div class="body" class:paired={narrow && aside}>
+	<div class:paired={narrow && aside}>
 		<section class="card bg-base-100 p-2 sm:p-4" class:narrow>
 			<h3 class="ftitle">{title}</h3>
 			{#if hint}<span class="fnote">{hint}</span>{/if}
