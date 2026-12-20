@@ -80,7 +80,7 @@
 		<p class="text-base-content/65">{error}</p>
 		<a href="/" class="btn">{t('error.home')}</a>
 	</div>
-{:else if detail && group && data.evolution}
+{:else if detail && group && data.stats && data.evolution}
 	<a href={tabHref('players')} class="mb-2 inline-block text-sm text-base-content/80 hover:text-base-content">
 		← {group.name}
 	</a>
