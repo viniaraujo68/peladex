@@ -1,5 +1,6 @@
 import { browser } from '$app/environment';
-import { matchdayTypeParam, matchdayTypeQuery, mixesMatchdayTypes } from './matchdayType.js';
+import { matchdayListQuery } from './matchdayFeed.svelte.js';
+import { matchdayTypeParam, matchdayTypeQuery } from './matchdayType.js';
 import { t } from './i18n.svelte.js';
 import { periodParam, periodQuery } from './period.js';
 
@@ -57,7 +58,7 @@ function summaryOf(group) {
 	return {
 		name: group.name,
 		description: group.description,
-		mixed_days: mixesMatchdayTypes(group.matchdays)
+		mixed_days: group.matchdays.mixed_types
 	};
 }
 
@@ -146,10 +147,18 @@ export async function loadGroupContext(fetch, slug, token, filters) {
 export async function loadPublicGroup({ fetch, params, url, untrack }) {
 	const slug = params.slug ?? '';
 	const token = url.searchParams.get('t');
-	const filters = untrack(() => statsFilterQuery(url.searchParams));
-	const { data, status } = await fetchPublic(fetch, publicPath(slug, token, filters));
+	const [filters, listQuery] = untrack(() => [
+		statsFilterQuery(url.searchParams),
+		matchdayListQuery(url.searchParams)
+	]);
+	const { data, status } = await fetchPublic(fetch, publicPath(slug, token, listQuery));
 	if (data) rememberGroup(slug, token, filters, data);
-	return { group: /** @type {import('./types.js').PublicGroup|null} */ (data), status, filters };
+	return {
+		group: /** @type {import('./types.js').PublicGroup|null} */ (data),
+		status,
+		filters,
+		listQuery
+	};
 }
 
 /** @param {number} status */

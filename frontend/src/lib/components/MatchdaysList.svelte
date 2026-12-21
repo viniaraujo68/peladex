@@ -2,15 +2,16 @@
 	import { Combobox, MultiSelect } from '@viniaraujo68/plinth/components';
 	import { page } from '$app/state';
 	import { readIdListParam, replaceParams } from '$lib/groupView.svelte.js';
+	import { venueParam } from '$lib/matchdayFeed.svelte.js';
 	import { t } from '$lib/i18n.svelte.js';
 	import Icon from './Icon.svelte';
 	import MatchdayCard from './MatchdayCard.svelte';
 
 	/**
 	 * @type {{
-	 *   matchdays: import('$lib/types.js').Matchday[],
-	 *   period: import('$lib/period.js').Period,
-	 *   matchdayType: import('$lib/types.js').MatchdayType,
+	 *   feed: import('$lib/matchdayFeed.svelte.js').MatchdayFeed,
+	 *   players: import('$lib/types.js').Named[],
+	 *   venues: import('$lib/types.js').Named[],
 	 *   editable?: boolean,
 	 *   showMismatch?: boolean,
 	 *   newHref?: string,
@@ -23,9 +24,9 @@
 	 * }}
 	 */
 	let {
-		matchdays,
-		period,
-		matchdayType,
+		feed,
+		players,
+		venues,
 		editable = false,
 		showMismatch = true,
 		newHref = '',
@@ -44,38 +45,15 @@
 	/** @param {string[]} ids */
 	const setPickedPlayers = (ids) => replaceParams({ players: ids.length ? ids.join(',') : null });
 
-	const venues = $derived.by(() => {
-		/** @type {Map<number, string>} */
-		const map = new Map();
-		for (const m of matchdays) if (m.venue_id) map.set(m.venue_id, m.venue_name ?? '');
-		return [...map]
-			.map(([id, name]) => ({ id, name }))
-			.sort((a, b) => a.name.localeCompare(b.name));
-	});
-
 	/** @type {import('@viniaraujo68/plinth/components').SelectOption[]} */
 	const venueOptions = $derived([
 		{ value: '', label: t('common.all') },
 		...venues.map((v) => ({ value: String(v.id), label: v.name }))
 	]);
 
-	const players = $derived.by(() => {
-		/** @type {Map<number, string>} */
-		const map = new Map();
-		for (const m of matchdays) {
-			for (const s of m.standings) {
-				for (const member of s.members) map.set(member.player_id, member.name);
-			}
-		}
-		return [...map]
-			.map(([id, name]) => ({ id, name }))
-			.sort((a, b) => a.name.localeCompare(b.name));
-	});
-
 	const venueFilter = $derived(
-		readIdListParam(page.url.searchParams, 'venue')
+		venueParam(page.url.searchParams)
 			.filter((id) => venues.some((v) => v.id === id))
-			.slice(0, 1)
 			.join('')
 	);
 	const pickedPlayers = $derived(
@@ -86,7 +64,7 @@
 	const selectedPlayers = $derived(new Set(pickedPlayers.map(Number)));
 
 	$effect(() => {
-		if (matchdays.length === 0) return;
+		if (feed.total === 0) return;
 		const params = page.url.searchParams;
 		const venue = venueFilter || null;
 		const picked = pickedPlayers.length ? pickedPlayers.join(',') : null;
@@ -97,22 +75,6 @@
 
 	/** @type {import('@viniaraujo68/plinth/components').SelectOption[]} */
 	const playerOptions = $derived(players.map((p) => ({ value: String(p.id), label: p.name })));
-
-	const filtered = $derived(
-		matchdays.filter((m) => {
-			if (venueFilter && m.venue_id !== Number(venueFilter)) return false;
-			if (period.from && m.date < period.from) return false;
-			if (period.to && m.date > period.to) return false;
-			if (matchdayType !== 'all' && m.single_match !== (matchdayType === 'single')) return false;
-			if (selectedPlayers.size) {
-				const present = new Set(
-					m.standings.flatMap((s) => s.members.map((member) => member.player_id))
-				);
-				for (const pid of selectedPlayers) if (!present.has(pid)) return false;
-			}
-			return true;
-		})
-	);
 
 	const activeFilterCount = $derived(
 		(venueFilter !== '' ? 1 : 0) + selectedPlayers.size
@@ -126,26 +88,14 @@
 			.join(', ')
 	);
 
-	const PAGE = 15;
-	let shown = $state(PAGE);
-
-	const filterKey = $derived(
-		[venueFilter, pickedPlayers.join(','), period.from, period.to, matchdayType].join('|')
-	);
-
-	$effect(() => {
-		filterKey;
-		shown = PAGE;
-	});
-
-	const paged = $derived(filtered.slice(0, shown));
+	const listVisible = $derived(!(feed.stale && feed.error));
 
 	function clearFilters() {
 		replaceParams({ venue: null, players: null });
 	}
 </script>
 
-{#if matchdays.length === 0}
+{#if feed.total === 0}
 	<div class="card mx-auto max-w-(--form-width) items-center gap-4 bg-base-100 px-5 py-12 text-center">
 		<p class="text-base-content/65">{t(newHref ? 'day.noMatches' : 'day.noMatchdays')}</p>
 		{#if newHref}
@@ -209,7 +159,7 @@
 
 				<div class="fbottom">
 					<span class="text-xs text-base-content/65">
-						{t('filters.count', { shown: filtered.length, total: matchdays.length })}
+						{t('filters.count', { shown: feed.matching, total: feed.total })}
 					</span>
 					{#if activeFilterCount > 0}
 						<button type="button" class="btn btn-ghost btn-xs max-sm:btn-sm" onclick={clearFilters}>
@@ -220,30 +170,44 @@
 			</div>
 		</div>
 
-		{#if filtered.length === 0}
+		{#if feed.error}
+			<div class="alert alert-soft alert-error flex flex-wrap justify-between" role="alert">
+				<span>{t('group.refreshFailed', { message: feed.error })}</span>
+				<button type="button" class="btn btn-sm whitespace-nowrap" onclick={feed.retry}>
+					{t('common.retry')}
+				</button>
+			</div>
+		{/if}
+
+		{#if listVisible && feed.matching === 0}
 			<div class="card bg-base-100 px-5 py-12 text-center text-base-content/65">
 				{t('day.noneWithFilters')}
 			</div>
-		{:else}
-			{#key filterKey}
-				{#each paged as matchday, index (matchday.id)}
-					<MatchdayCard
-						{matchday}
-						{editable}
-						{showMismatch}
-						{playerHref}
-						{photoUrl}
-						{groupName}
-						{shareLink}
-						{onEdit}
-						{onDelete}
-						open={index === 0}
-					/>
-				{/each}
-			{/key}
-			{#if filtered.length > shown}
-				<button class="btn btn-block" onclick={() => (shown += PAGE)}>
-					{t('filters.showMore', { count: filtered.length - shown })}
+		{:else if listVisible}
+			<div class="days" class:refreshing={feed.loading} aria-busy={feed.loading}>
+				{#key feed.shownQuery}
+					{#each feed.items as matchday, index (matchday.id)}
+						<MatchdayCard
+							{matchday}
+							{editable}
+							{showMismatch}
+							{playerHref}
+							{photoUrl}
+							{groupName}
+							{shareLink}
+							{onEdit}
+							{onDelete}
+							open={index === 0}
+						/>
+					{/each}
+				{/key}
+			</div>
+			{#if feed.hasMore}
+				<button class="btn btn-block" disabled={feed.loadingMore} onclick={feed.loadMore}>
+					{#if feed.loadingMore}
+						<span class="loading loading-spinner loading-xs"></span>
+					{/if}
+					{t('filters.showMore', { count: feed.matching - feed.items.length })}
 				</button>
 			{/if}
 		{/if}
@@ -251,10 +215,15 @@
 {/if}
 
 <style>
-	.matchday-list {
+	.matchday-list,
+	.days {
 		display: flex;
 		flex-direction: column;
 		gap: 14px;
+	}
+	.days.refreshing {
+		opacity: 0.6;
+		transition: opacity 150ms 150ms;
 	}
 	.fsummary {
 		display: flex;

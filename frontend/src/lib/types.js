@@ -152,6 +152,23 @@
  */
 
 /**
+ * @typedef {object} MatchdayPage
+ * @property {Matchday[]} items
+ * @property {number} total
+ * @property {number} matching
+ * @property {string|null} next_before
+ * @property {number} mismatch_count
+ * @property {boolean} mixed_types
+ */
+
+/**
+ * @typedef {object} PublicPlayer
+ * @property {number} id
+ * @property {string} name
+ * @property {string|null} photo_version
+ */
+
+/**
  * @typedef {object} MatchdayPayload
  * @property {string} date
  * @property {number|null} venue_id
@@ -478,7 +495,9 @@
  * @property {string} description
  * @property {Stats} stats
  * @property {Evolution} evolution
- * @property {Matchday[]} matchdays
+ * @property {MatchdayPage} matchdays
+ * @property {PublicPlayer[]} players
+ * @property {Named[]} venues
  */
 
 export {};

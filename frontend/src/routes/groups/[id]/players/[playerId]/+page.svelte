@@ -12,7 +12,7 @@
 	import PlayerTitle from '$lib/components/PlayerTitle.svelte';
 	import ViewFilters from '$lib/components/ViewFilters.svelte';
 	import { ownerTabs } from '$lib/groupTabs.js';
-	import { mixesMatchdayTypes, setMatchdayTypeContext } from '$lib/matchdayType.js';
+	import { setMatchdayTypeContext } from '$lib/matchdayType.js';
 	import { withQuery } from '$lib/groupView.svelte.js';
 	import { viewFilterQuery, viewLinkQuery } from '$lib/period.js';
 	import { ownerPhotoUrl } from '$lib/photo.js';
@@ -51,8 +51,8 @@
 
 	$effect(() => {
 		if (!groupId || !auth.user) return;
-		get(`/groups/${groupId}/matchdays`)
-			.then((matchdays) => (mixedDays = mixesMatchdayTypes(matchdays)))
+		get(`/groups/${groupId}/matchdays?limit=1`)
+			.then((days) => (mixedDays = days.mixed_types))
 			.catch(() => {});
 	});
 
