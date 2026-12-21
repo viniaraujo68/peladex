@@ -630,11 +630,9 @@ def test_evolution_carries_cumulative_goals_and_assists(api):
     group = seeded(api)
     evolution = api.get(f"/api/groups/{group}/evolution").json()
     ana = next(s for s in evolution["series"] if s["name"] == "ana")
-    goals = [p["goals"] for p in ana["points"]]
-    assert goals == sorted(goals)
-    assert goals[-1] > 0
-    assists = [p["assists"] for p in ana["points"]]
-    assert assists[-1] == 1
+    assert ana["goals"] == sorted(ana["goals"])
+    assert ana["goals"][-1] > 0
+    assert ana["assists"][-1] == 1
 
 
 TIED_PARTNERS = [

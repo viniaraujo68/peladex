@@ -230,8 +230,8 @@ def test_evolution_pads_series_before_a_player_debuts(api, group):
     evolution = api.get(f"/api/groups/{group}/evolution").json()
     assert len(evolution["dates"]) == 4
     for series in evolution["series"]:
-        assert len(series["points"]) == 4
-        assert series["points"][-1]["win_rate"] is not None
+        assert len(series["win_rate"]) == 4
+        assert series["win_rate"][-1] is not None
 
 
 def test_partner_stats_need_a_minimum_of_shared_days(api, group):
@@ -362,11 +362,11 @@ def test_goal_share_is_empty_when_the_players_teams_never_scored(api, group):
 def test_evolution_carries_the_running_matches_and_days(api, group):
     api.record_days(group, GUEST_ON_THE_LAST_DAY)
     evolution = api.get(f"/api/groups/{group}/evolution").json()
-    series = {s["name"]: s["points"] for s in evolution["series"]}
-    assert [(p["matches"], p["matchdays"]) for p in series["bia"]] == [(2, 1), (4, 2), (4, 2)]
-    assert [(p["matches"], p["matchdays"]) for p in series["zeca"]] == [
-        (None, None), (None, None), (2, 1)
-    ]
+    series = {s["name"]: s for s in evolution["series"]}
+    assert series["bia"]["scorer_matches"] == [2, 4, 4]
+    assert series["bia"]["scorer_matchdays"] == [1, 2, 2]
+    assert series["zeca"]["scorer_matches"] == [0, 0, 2]
+    assert (series["bia"]["matchdays"], series["zeca"]["matchdays"]) == (2, 1)
 
 
 def test_ranks_follow_the_win_rate_and_report_the_rank_before_the_last_day(api, group):

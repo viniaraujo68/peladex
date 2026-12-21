@@ -528,24 +528,17 @@ class ComboOut(BaseModel):
     assist_links: list[AssistLink]
 
 
-class EvolutionPoint(BaseModel):
-    date: date
-    win_rate: float | None
-    points: int | None
-    goals: int | None = None
-    assists: int | None = None
-    matches: int | None = None
-    matchdays: int | None = None
-    scorer_matches: int | None = None
-    scorer_matchdays: int | None = None
-    assist_matches: int | None = None
-    assist_matchdays: int | None = None
-
-
 class EvolutionSeries(BaseModel):
     player_id: int
     name: str
-    points: list[EvolutionPoint]
+    matchdays: int
+    win_rate: list[float | None]
+    goals: list[int | None]
+    assists: list[int | None]
+    scorer_matches: list[int]
+    scorer_matchdays: list[int]
+    assist_matches: list[int]
+    assist_matchdays: list[int]
 
 
 class EvolutionOut(BaseModel):

@@ -42,7 +42,7 @@
 	const average = $derived.by(() => {
 		return evolution.dates.map((_, index) => {
 			const values = evolution.series
-				.map((s) => s.points[index]?.win_rate)
+				.map((s) => s.win_rate[index])
 				.filter((v) => v !== null && v !== undefined);
 			if (values.length === 0) return null;
 			return values.reduce((a, b) => a + b, 0) / values.length;
@@ -85,7 +85,7 @@
 					datasets: [
 						{
 							label: playerName,
-							data: own.points.map((p) => (p.win_rate === null ? null : p.win_rate * 100)),
+							data: own.win_rate.map((rate) => (rate === null ? null : rate * 100)),
 							borderColor: primary,
 							backgroundColor: primary,
 							tension: 0.3,
