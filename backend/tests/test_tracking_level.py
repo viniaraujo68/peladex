@@ -191,7 +191,7 @@ def test_a_new_day_takes_the_group_default_and_older_days_keep_theirs(api, group
 
     levels = {
         row["id"]: row["tracking_level"]
-        for row in api.get(f"/api/groups/{group}/matchdays").json()
+        for row in api.get(f"/api/groups/{group}/matchdays").json()["items"]
     }
     assert levels == {first["id"]: "scorers", second["id"]: "assists"}
 

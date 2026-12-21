@@ -317,6 +317,29 @@ class MatchdayOut(BaseModel):
     single_match: bool
 
 
+class MatchdayPage(BaseModel):
+    items: list[MatchdayOut]
+    total: int
+    matching: int
+    next_before: date | None
+    mismatch_count: int
+    mixed_types: bool
+
+
+class MatchdayDateOut(BaseModel):
+    id: int
+    date: date
+
+
+@dataclass(frozen=True)
+class MatchdayQuery:
+    period: Period
+    venue_id: int | None
+    player_ids: frozenset[int]
+    before: date | None
+    limit: int
+
+
 class FormEntry(BaseModel):
     date: date
     position: int
@@ -598,13 +621,21 @@ class PlayerDetailOut(BaseModel):
     opponents_by_matchdays: list[int]
 
 
+class PublicPlayerOut(BaseModel):
+    id: int
+    name: str
+    photo_version: str | None = None
+
+
 class PublicGroupOut(BaseModel):
     name: str
     slug: str
     description: str
     stats: StatsOut
     evolution: EvolutionOut
-    matchdays: list[MatchdayOut]
+    matchdays: MatchdayPage
+    players: list[PublicPlayerOut]
+    venues: list[NamedOut]
 
 
 class PublicStatsOut(BaseModel):

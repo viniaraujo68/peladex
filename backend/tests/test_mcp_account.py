@@ -192,7 +192,7 @@ def test_a_day_is_previewed_then_committed_and_never_replaced(api, mcp_account):
     assert (preview["ok"], preview["issues"], preview["new_players"]) == (True, [], ["novato"])
     assert preview["matchday"]["table"][0] == {
         "name": "branco", "points": 3, "played": 1, "wins": 1, "draws": 0, "losses": 0}
-    assert len(api.get(f"/api/groups/{group['id']}/matchdays").json()) == 1
+    assert api.get(f"/api/groups/{group['id']}/matchdays").json()["total"] == 1
 
     commit = {
         "group": group["slug"],
@@ -208,7 +208,7 @@ def test_a_day_is_previewed_then_committed_and_never_replaced(api, mcp_account):
 
     again = mcp_account.error("commit_matchday", **commit)
     assert "already exists on 2026-09-23" in again
-    assert len(api.get(f"/api/groups/{group['id']}/matchdays").json()) == 2
+    assert api.get(f"/api/groups/{group['id']}/matchdays").json()["total"] == 2
 
 
 def test_a_preview_shows_the_whole_day_and_saves_nothing(api, mcp_account):
@@ -289,7 +289,7 @@ def test_a_preview_shows_the_whole_day_and_saves_nothing(api, mcp_account):
     assert "estreante" not in players and len(players) == 21
     assert api.get(f"/api/groups/{group['id']}/venues").json()[0]["name"] == "Campo do Ze"
     assert len(api.get(f"/api/groups/{group['id']}/venues").json()) == 1
-    assert len(api.get(f"/api/groups/{group['id']}/matchdays").json()) == 1
+    assert api.get(f"/api/groups/{group['id']}/matchdays").json()["total"] == 1
 
 
 def test_a_day_that_ends_level_at_the_top_has_no_champion(api, mcp_account):
@@ -368,7 +368,7 @@ def test_writes_are_refused_on_a_group_the_account_does_not_own(other_api, mcp_a
         ("set_player_positions", {"name": "tico", "positions": ["forward"]}),
     ]:
         assert "does not own" in mcp_account.error(tool, group=theirs["slug"], **arguments)
-    assert other_api.get(f"/api/groups/{theirs['id']}/matchdays").json() == []
+    assert other_api.get(f"/api/groups/{theirs['id']}/matchdays").json()["total"] == 0
 
 
 def test_positions_are_replaced_and_show_up_in_the_ranking(api, mcp_account):
@@ -424,9 +424,9 @@ def test_a_commit_needs_a_recent_preview_of_the_same_matchday_and_group(api, mcp
         matchday=NEXT_DAY,
         **{**commit, "preview_token": expired},
     )
-    assert len(api.get(f"/api/groups/{first}/matchdays").json()) == 1
+    assert api.get(f"/api/groups/{first}/matchdays").json()["total"] == 1
     assert mcp_account.ok("commit_matchday", group=slug, matchday=NEXT_DAY, **commit)
-    assert len(api.get(f"/api/groups/{first}/matchdays").json()) == 2
+    assert api.get(f"/api/groups/{first}/matchdays").json()["total"] == 2
 
 
 @pytest.mark.parametrize("token", ["².abc", "{now}.é"])

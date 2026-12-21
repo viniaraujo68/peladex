@@ -22,7 +22,7 @@ def test_create_read_and_delete_a_matchday(api, group):
     assert api.get(f"/api/groups/{group}/matchdays/{day['id']}").status_code == 200
     assert api.delete(f"/api/groups/{group}/matchdays/{day['id']}").status_code == 204
     assert api.get(f"/api/groups/{group}/matchdays/{day['id']}").status_code == 404
-    assert api.get(f"/api/groups/{group}/matchdays").json() == []
+    assert api.get(f"/api/groups/{group}/matchdays").json()["total"] == 0
 
 
 def test_updating_a_matchday_replaces_its_teams_and_matches(api, group):
@@ -42,7 +42,7 @@ def test_updating_a_matchday_replaces_its_teams_and_matches(api, group):
     assert body["date"] == "2026-09-17"
     assert {s["name"] for s in body["standings"]} == {"verde", "preto"}
     assert body["standings"][0]["name"] == "preto"
-    assert len(api.get(f"/api/groups/{group}/matchdays").json()) == 1
+    assert api.get(f"/api/groups/{group}/matchdays").json()["total"] == 1
 
 
 def test_own_goal_is_credited_to_the_other_team(api, group):

@@ -90,7 +90,7 @@ def test_a_recorded_day_carries_assists_through(api, group):
         ],
     }
     api.record_day(group, assisted)
-    day = api.get(f"/api/groups/{group}/matchdays").json()[0]
+    day = api.get(f"/api/groups/{group}/matchdays").json()["items"][0]
     assert day["venue_name"] == "Campo do Ze"
     assert [g["assist_name"] for g in day["matches"][0]["goals"]] == ["bento", "tico"]
     assert day["total_assists"] == 2
@@ -134,7 +134,7 @@ def test_a_day_recorded_without_a_venue_falls_back_to_the_default(api, group):
     api.patch(f"/api/groups/{group}", json={"default_venue_id": venue})
 
     api.record_day(group, one_match_day())
-    day = api.get(f"/api/groups/{group}/matchdays").json()[0]
+    day = api.get(f"/api/groups/{group}/matchdays").json()["items"][0]
     assert day["venue_name"] == "Campo do Ze"
 
 
@@ -143,7 +143,7 @@ def test_a_venue_named_in_the_day_beats_the_default(api, group):
     api.patch(f"/api/groups/{group}", json={"default_venue_id": venue})
 
     api.record_day(group, one_match_day("Society da Vila"))
-    day = api.get(f"/api/groups/{group}/matchdays").json()[0]
+    day = api.get(f"/api/groups/{group}/matchdays").json()["items"][0]
     assert day["venue_name"] == "Society da Vila"
 
 

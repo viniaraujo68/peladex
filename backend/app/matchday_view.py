@@ -1,6 +1,8 @@
 from collections import defaultdict
-from typing import NamedTuple
+from datetime import date
+from typing import Annotated, NamedTuple
 
+from fastapi import Depends, Query
 from sqlmodel import Session as DBSession
 from sqlmodel import select
 
@@ -17,6 +19,9 @@ from .player_stats import (
 from .standings import champion_team_id, count_goals, ranked_tallies, tally, win_rate
 
 GOALKEEPER_POSITION = "goalkeeper"
+DEFAULT_PAGE_SIZE = 10
+MAX_PAGE_SIZE = 100
+MAX_PLAYER_FILTERS = 40
 
 
 def venue_names(db: DBSession, group_id: int) -> dict[int, str]:
@@ -221,3 +226,75 @@ def serialize_matchday(
 
 def goals_in_order(match: models.Match) -> list[models.Goal]:
     return sorted(match.goals, key=lambda g: g.id or 0)
+
+
+def page_query(
+    period: schemas.Period = Depends(),
+    venue_id: Annotated[int | None, Query(ge=1, le=schemas.MAX_ID)] = None,
+    player_id: Annotated[list[schemas.Id], Query(max_length=MAX_PLAYER_FILTERS)] = [],
+    before: date | None = None,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
+) -> schemas.MatchdayQuery:
+    return schemas.MatchdayQuery(
+        period=period,
+        venue_id=venue_id,
+        player_ids=frozenset(player_id),
+        before=before,
+        limit=limit,
+    )
+
+
+def present_player_ids(matchday: models.Matchday) -> set[int]:
+    return {member.player_id for team in matchday.teams for member in team.members}
+
+
+def _matches_query(matchday: models.Matchday, query: schemas.MatchdayQuery) -> bool:
+    period = query.period
+    if period.date_from is not None and matchday.date < period.date_from:
+        return False
+    if period.date_to is not None and matchday.date > period.date_to:
+        return False
+    if (period.matchday_type in ("single", "winner_stays_on")
+            and is_single_match(matchday) != (period.matchday_type == "single")):
+        return False
+    if query.venue_id is not None and matchday.venue_id != query.venue_id:
+        return False
+    return query.player_ids <= present_player_ids(matchday)
+
+
+def _page_of(
+    matching: list[models.Matchday],
+    before: date | None,
+    limit: int,
+) -> tuple[list[models.Matchday], date | None]:
+    older = [m for m in matching if before is None or m.date < before]
+    size = min(limit, len(older))
+    while 0 < size < len(older) and older[size].date == older[size - 1].date:
+        size += 1
+    next_before = older[size - 1].date if size < len(older) else None
+    return older[:size], next_before
+
+
+def mixes_types(matchdays: list[models.Matchday]) -> bool:
+    return len({is_single_match(matchday) for matchday in matchdays}) == 2
+
+
+def matchday_page(
+    db: DBSession,
+    group: models.Group,
+    matchdays: list[models.Matchday],
+    players_roster: Roster,
+    venues: dict[int, str],
+    query: schemas.MatchdayQuery,
+) -> schemas.MatchdayPage:
+    newest_first = sorted(matchdays, key=lambda m: (m.date, m.id), reverse=True)
+    matching = [matchday for matchday in newest_first if _matches_query(matchday, query)]
+    shown, next_before = _page_of(matching, query.before, query.limit)
+    return schemas.MatchdayPage(
+        items=[serialize_matchday(db, m, group, players_roster, venues) for m in shown],
+        total=len(matchdays),
+        matching=len(matching),
+        next_before=next_before,
+        mismatch_count=sum(1 for matchday in matchdays if _goal_mismatch(matchday)),
+        mixed_types=mixes_types(matchdays),
+    )

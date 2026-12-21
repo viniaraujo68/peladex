@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, status
 from sqlmodel import Session as DBSession
+from sqlmodel import select
 
 from .. import matchday_view, models, player_stats, schemas, writes
 from ..auth import require_owner
@@ -17,16 +18,32 @@ def get_matchday(db: DBSession, group_id: int, matchday_id: int) -> models.Match
     return matchday
 
 
-@router.get("/matchdays", response_model=list[schemas.MatchdayOut])
-def list_matchdays(group_id: schemas.PathId, _: models.User = Depends(require_owner),
-                   db: DBSession = Depends(get_session)):
+@router.get("/matchdays", response_model=schemas.MatchdayPage)
+def list_matchdays(
+    group_id: schemas.PathId,
+    query: schemas.MatchdayQuery = Depends(matchday_view.page_query),
+    _: models.User = Depends(require_owner),
+    db: DBSession = Depends(get_session),
+):
     group = load_group(db, group_id)
     matchdays = player_stats.active_matchdays(db, group_id)
     players_roster = matchday_view.roster(db, group, matchdays)
     venues = matchday_view.venue_names(db, group_id)
-    matchdays.sort(key=lambda m: (m.date, m.id), reverse=True)
-    return [matchday_view.serialize_matchday(db, m, group, players_roster, venues)
-            for m in matchdays]
+    return matchday_view.matchday_page(db, group, matchdays, players_roster, venues, query)
+
+
+@router.get("/matchdays/dates", response_model=list[schemas.MatchdayDateOut])
+def list_matchday_dates(
+    group_id: schemas.PathId,
+    _: models.User = Depends(require_owner),
+    db: DBSession = Depends(get_session),
+):
+    rows = db.exec(
+        select(models.Matchday.id, models.Matchday.date)
+        .where(models.Matchday.group_id == group_id)
+        .order_by(models.Matchday.date.desc(), models.Matchday.id.desc())
+    ).all()
+    return [schemas.MatchdayDateOut(id=matchday_id, date=day) for matchday_id, day in rows]
 
 
 @router.post("/matchdays", response_model=schemas.MatchdayOut, status_code=201)

@@ -17,6 +17,7 @@ OWNER_ONLY = [
     ("get", "/api/groups/{gid}/positions"),
     ("get", "/api/groups/{gid}/venues"),
     ("get", "/api/groups/{gid}/matchdays"),
+    ("get", "/api/groups/{gid}/matchdays/dates"),
     ("post", "/api/groups/{gid}/matchdays"),
     ("get", "/api/groups/{gid}/stats"),
     ("get", "/api/groups/{gid}/evolution"),
@@ -58,8 +59,8 @@ def test_a_public_group_is_readable_by_anyone(api, client):
 
     body = client.get(f"/api/public/{slug}").json()
     assert body["stats"]["total_matchdays"] == 1
-    assert len(body["matchdays"]) == 1
-    assert body["matchdays"][0]["mvp_name"] == "tico"
+    days = client.get(f"/api/public/{slug}/matchdays").json()
+    assert [day["mvp_name"] for day in days["items"]] == ["tico"]
 
     player_id = body["stats"]["ranking"][0]["player_id"]
     detail = client.get(f"/api/public/{slug}/players/{player_id}")
