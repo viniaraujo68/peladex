@@ -28,7 +28,12 @@
 	} from '$lib/groupTabs.js';
 	import ViewFilters from '$lib/components/ViewFilters.svelte';
 	import { matchdayTypeParam, setMatchdayTypeContext } from '$lib/matchdayType.js';
-	import { createMatchdayFeed, matchdayListQuery } from '$lib/matchdayFeed.svelte.js';
+	import {
+	createMatchdayFeed,
+	DEFAULT_PAGE_SIZE,
+	matchdayListQuery,
+	MAX_PAGE_SIZE
+} from '$lib/matchdayFeed.svelte.js';
 	import { createGroupView, withQuery } from '$lib/groupView.svelte.js';
 	import { periodParam, viewFilterQuery, viewLinkQuery } from '$lib/period.js';
 	import { groupShareLink } from '$lib/share.js';
@@ -68,9 +73,12 @@
 		active: () => view.tab === 'matchdays'
 	});
 
-	async function fetchFirstDays() {
+	/** @param {number} [loaded] */
+	async function fetchFirstDays(loaded = 0) {
 		const query = matchdayListQuery(page.url.searchParams);
-		return { query, page: await get(withQuery(`/groups/${groupId}/matchdays`, query)) };
+		const depth = loaded > DEFAULT_PAGE_SIZE ? `limit=${Math.min(loaded, MAX_PAGE_SIZE)}` : '';
+		const search = [query, depth].filter(Boolean).join('&');
+		return { query, page: await get(withQuery(`/groups/${groupId}/matchdays`, search)) };
 	}
 
 	/** @param {number} playerId */
@@ -140,7 +148,7 @@
 	async function refreshData() {
 		try {
 			[firstDays, [stats, evolution, timeline]] = await Promise.all([
-				fetchFirstDays(),
+				fetchFirstDays(feed.stale ? 0 : feed.items.length),
 				fetchPeriod(filterQuery)
 			]);
 		} catch (e) {

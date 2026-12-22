@@ -48,7 +48,9 @@
 	/** @type {import('@viniaraujo68/plinth/components').SelectOption[]} */
 	const venueOptions = $derived([
 		{ value: '', label: t('common.all') },
-		...venues.map((v) => ({ value: String(v.id), label: v.name }))
+		...venues
+			.toSorted((a, b) => a.name.localeCompare(b.name))
+			.map((v) => ({ value: String(v.id), label: v.name }))
 	]);
 
 	const venueFilter = $derived(
@@ -74,7 +76,11 @@
 	});
 
 	/** @type {import('@viniaraujo68/plinth/components').SelectOption[]} */
-	const playerOptions = $derived(players.map((p) => ({ value: String(p.id), label: p.name })));
+	const playerOptions = $derived(
+		players
+			.toSorted((a, b) => a.name.localeCompare(b.name))
+			.map((p) => ({ value: String(p.id), label: p.name }))
+	);
 
 	const activeFilterCount = $derived(
 		(venueFilter !== '' ? 1 : 0) + selectedPlayers.size
@@ -203,7 +209,7 @@
 				{/key}
 			</div>
 			{#if feed.hasMore}
-				<button class="btn btn-block" disabled={feed.loadingMore} onclick={feed.loadMore}>
+				<button class="btn btn-block" disabled={feed.loadingMore || feed.stale} onclick={feed.loadMore}>
 					{#if feed.loadingMore}
 						<span class="loading loading-spinner loading-xs"></span>
 					{/if}

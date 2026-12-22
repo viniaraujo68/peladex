@@ -1,11 +1,13 @@
 import { page } from '$app/state';
 import { readIdListParam } from './groupView.svelte.js';
 import { get, errorMessage } from './http.js';
-import { matchdayTypeParam, matchdayTypeQuery } from './matchdayType.js';
-import { periodParam, periodQuery } from './period.js';
+import { viewFilterQuery } from './period.js';
 
 /** @typedef {import('./types.js').MatchdayPage} MatchdayPage */
 /** @typedef {{ query: string, page: MatchdayPage }} FirstPage */
+
+export const DEFAULT_PAGE_SIZE = 10;
+export const MAX_PAGE_SIZE = 100;
 
 /** @param {URLSearchParams} params */
 export function venueParam(params) {
@@ -15,8 +17,7 @@ export function venueParam(params) {
 /** @param {URLSearchParams} params */
 export function matchdayListQuery(params) {
 	return [
-		periodQuery(periodParam(params)),
-		matchdayTypeQuery(matchdayTypeParam(params)),
+		viewFilterQuery(params),
 		...venueParam(params).map((id) => `venue_id=${id}`),
 		...readIdListParam(params, 'players').map((id) => `player_id=${id}`)
 	]
@@ -51,9 +52,14 @@ export function createMatchdayFeed({ path, access = () => '', first, active }) {
 		return { seed: seed.page, query: seed.query, page: seed.page, items: seed.page.items };
 	});
 
-	/** @param {string} [before] */
-	const pageUrl = (before) => {
-		const search = [access(), query, before ? `before=${before}` : ''].filter(Boolean).join('&');
+	/**
+	 * @param {string} listQuery
+	 * @param {string} [before]
+	 */
+	const pageUrl = (listQuery, before) => {
+		const search = [access(), listQuery, before ? `before=${before}` : '']
+			.filter(Boolean)
+			.join('&');
 		return `${path()}${search ? `?${search}` : ''}`;
 	};
 
@@ -61,11 +67,15 @@ export function createMatchdayFeed({ path, access = () => '', first, active }) {
 		attempt;
 		const wanted = query;
 		const from = seed?.page;
-		if (!from || !active() || shown?.query === wanted) return;
+		if (!from || !active()) return;
+		if (shown?.query === wanted) {
+			error = '';
+			return;
+		}
 		let current = true;
 		loading = true;
 		error = '';
-		get(pageUrl())
+		get(pageUrl(wanted))
 			.then((loaded) => {
 				if (current) fetched = { seed: from, query: wanted, page: loaded, items: loaded.items };
 			})
@@ -87,7 +97,7 @@ export function createMatchdayFeed({ path, access = () => '', first, active }) {
 		loadingMore = true;
 		error = '';
 		try {
-			const more = await get(pageUrl(from.page.next_before));
+			const more = await get(pageUrl(from.query, from.page.next_before));
 			if (shown === from) {
 				fetched = { ...from, page: more, items: [...from.items, ...more.items] };
 			}
