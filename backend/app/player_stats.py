@@ -34,6 +34,7 @@ from .standings import (
 
 RECENT_MATCHDAYS = 5
 QUALIFYING_SHARE = Fraction(1, 3)
+RATE_DECIMALS = 4
 
 Number = TypeVar("Number", int, float)
 
@@ -666,6 +667,11 @@ def compute_stats(db: DBSession, group: models.Group, period: schemas.Period, *,
     )
 
 
+def _rounded_rate(totals: _Totals, group: models.Group) -> float | None:
+    rate = win_rate(totals.points, totals.matches, group)
+    return None if rate is None else round(rate, RATE_DECIMALS)
+
+
 def compute_evolution(db: DBSession, group: models.Group, period: schemas.Period, *,
                       matchdays: list[models.Matchday] | None = None,
                       names: dict[int, str] | None = None) -> schemas.EvolutionOut:
@@ -678,29 +684,26 @@ def compute_evolution(db: DBSession, group: models.Group, period: schemas.Period
     _, history = aggregate(matchdays, group)
     out: list[schemas.EvolutionSeries] = []
     for pid, entries in history.items():
-        first = entries[0].index
         after = {entry.index: totals
                  for entry, totals in zip(entries, running_totals(entries)[1:])}
-        points = [schemas.EvolutionPoint(date=day, win_rate=None, points=None)
-                  for day in dates[:first]]
+        running: list[_Totals] = []
         totals = _Totals()
-        for index, day in enumerate(dates[first:], start=first):
+        for index in range(len(dates)):
             totals = after.get(index, totals)
-            points.append(schemas.EvolutionPoint(
-                date=day,
-                win_rate=win_rate(totals.points, totals.matches, group),
-                points=totals.points,
-                matches=totals.matches,
-                matchdays=totals.matchdays,
-                goals=_covered(totals.goals, totals.scorer_matchdays),
-                assists=_covered(totals.assists, totals.assist_matchdays),
-                scorer_matches=totals.scorer_matches,
-                scorer_matchdays=totals.scorer_matchdays,
-                assist_matches=totals.assist_matches,
-                assist_matchdays=totals.assist_matchdays,
-            ))
-        out.append(schemas.EvolutionSeries(player_id=pid, name=names.get(pid, "?"), points=points))
-    out.sort(key=lambda s: (-(s.points[-1].win_rate or 0) if s.points else 0, s.name))
+            running.append(totals)
+        out.append(schemas.EvolutionSeries(
+            player_id=pid,
+            name=names.get(pid, "?"),
+            matchdays=totals.matchdays,
+            win_rate=[_rounded_rate(day, group) for day in running],
+            goals=[_covered(day.goals, day.scorer_matchdays) for day in running],
+            assists=[_covered(day.assists, day.assist_matchdays) for day in running],
+            scorer_matches=[day.scorer_matches for day in running],
+            scorer_matchdays=[day.scorer_matchdays for day in running],
+            assist_matches=[day.assist_matches for day in running],
+            assist_matchdays=[day.assist_matchdays for day in running],
+        ))
+    out.sort(key=lambda s: (-(s.win_rate[-1] or 0), s.name))
     return schemas.EvolutionOut(dates=dates, series=out)
 
 

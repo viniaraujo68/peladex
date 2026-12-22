@@ -109,11 +109,11 @@ def test_the_other_views_count_the_same_days(api, group):
     assert only_scorers["assists_per_matchday"] is None
 
     evolution = api.get(f"/api/groups/{group}/evolution").json()
-    points = next(s["points"] for s in evolution["series"] if s["name"] == "ana")
-    assert [point["goals"] for point in points] == [None, 2, 3, 5]
-    assert [point["assists"] for point in points] == [None, None, None, 1]
-    assert (points[-1]["matches"], points[-1]["scorer_matches"]) == (4, 3)
-    assert (points[-1]["matchdays"], points[-1]["assist_matchdays"]) == (4, 1)
+    ana = next(s for s in evolution["series"] if s["name"] == "ana")
+    assert ana["goals"] == [None, 2, 3, 5]
+    assert ana["assists"] == [None, None, None, 1]
+    assert (ana["matchdays"], ana["scorer_matches"][-1]) == (4, 3)
+    assert (ana["scorer_matchdays"][-1], ana["assist_matchdays"][-1]) == (3, 1)
 
     detail = api.get(f"/api/groups/{group}/players/{ids['ana']}/detail").json()
     assert [row["goals"] for row in detail["history"]] == [2, 1, 2, None]

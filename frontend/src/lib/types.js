@@ -387,21 +387,6 @@
  */
 
 /**
- * @typedef {object} EvolutionPoint
- * @property {string} date
- * @property {number|null} win_rate
- * @property {number|null} points
- * @property {number|null} goals
- * @property {number|null} assists
- * @property {number|null} matches
- * @property {number|null} matchdays
- * @property {number|null} scorer_matches
- * @property {number|null} scorer_matchdays
- * @property {number|null} assist_matches
- * @property {number|null} assist_matchdays
- */
-
-/**
  * @typedef {object} TimelinePoint
  * @property {string} date
  * @property {number} matches
@@ -432,7 +417,14 @@
  * @typedef {object} EvolutionSeries
  * @property {number} player_id
  * @property {string} name
- * @property {EvolutionPoint[]} points
+ * @property {number} matchdays
+ * @property {(number|null)[]} win_rate
+ * @property {(number|null)[]} goals
+ * @property {(number|null)[]} assists
+ * @property {number[]} scorer_matches
+ * @property {number[]} scorer_matchdays
+ * @property {number[]} assist_matches
+ * @property {number[]} assist_matchdays
  */
 
 /**

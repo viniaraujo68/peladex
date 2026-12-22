@@ -75,21 +75,21 @@
 	 * @returns {(number|null)[]}
 	 */
 	function valuesOf(s, length, kind, per) {
+		if (kind === 'win_rate') {
+			return Array.from({ length }, (_, i) => {
+				const rate = s.win_rate[i];
+				return rate === null || rate === undefined ? null : rate * 100;
+			});
+		}
+		const counts = kind === 'goals' ? s.goals : s.assists;
+		const matches = kind === 'goals' ? s.scorer_matches : s.assist_matches;
+		const days = kind === 'goals' ? s.scorer_matchdays : s.assist_matchdays;
+		const divisors = per === 'match' ? matches : days;
 		return Array.from({ length }, (_, i) => {
-			const point = s.points[i];
-			if (!point) return null;
-			if (kind === 'win_rate') {
-				return point.win_rate === null || point.win_rate === undefined
-					? null
-					: point.win_rate * 100;
-			}
-			const count = kind === 'goals' ? point.goals : point.assists;
+			const count = counts[i];
 			if (count === null || count === undefined) return null;
 			if (per === 'total') return count;
-			const matches = kind === 'goals' ? point.scorer_matches : point.assist_matches;
-			const days = kind === 'goals' ? point.scorer_matchdays : point.assist_matchdays;
-			const divisor = per === 'match' ? matches : days;
-			return divisor ? count / divisor : null;
+			return divisors[i] ? count / divisors[i] : null;
 		});
 	}
 
@@ -122,7 +122,7 @@
 			id: String(s.player_id),
 			label: s.name,
 			values: valuesOf(s, length, kind, per),
-			matchdays: s.points.at(-1)?.matchdays ?? 0
+			matchdays: s.matchdays
 		}));
 		const ranked = [...base].sort((a, b) => (currentValue(b) ?? 0) - (currentValue(a) ?? 0));
 		const rated = kind === 'win_rate' || per !== 'total';
