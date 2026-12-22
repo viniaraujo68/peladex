@@ -1,5 +1,5 @@
 import { browser } from '$app/environment';
-import { matchdayListQuery } from './matchdayFeed.svelte.js';
+import { matchdayListQuery, matchdayListRequest } from './matchdayFeed.svelte.js';
 import { matchdayTypeParam, matchdayTypeQuery } from './matchdayType.js';
 import { t } from './i18n.svelte.js';
 import { periodParam, periodQuery } from './period.js';
@@ -148,17 +148,18 @@ export async function loadGroupContext(fetch, slug, token, filters) {
 export async function loadPublicGroup({ fetch, params, url, untrack }) {
 	const slug = params.slug ?? '';
 	const token = url.searchParams.get('t');
-	const [filters, listQuery] = untrack(() => [
+	const [filters, listRequest] = untrack(() => [
 		statsFilterQuery(url.searchParams),
-		matchdayListQuery(url.searchParams)
+		matchdayListRequest(url.searchParams)
 	]);
-	const { data, status } = await fetchPublic(fetch, publicPath(slug, token, listQuery));
+	const path = publicPath(slug, token, matchdayListQuery(listRequest));
+	const { data, status } = await fetchPublic(fetch, path);
 	if (data) rememberGroup(slug, token, filters, data);
 	return {
 		group: /** @type {import('./types.js').PublicGroup|null} */ (data),
 		status,
 		filters,
-		listQuery
+		listRequest
 	};
 }
 

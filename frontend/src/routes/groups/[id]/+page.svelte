@@ -28,7 +28,11 @@
 	} from '$lib/groupTabs.js';
 	import ViewFilters from '$lib/components/ViewFilters.svelte';
 	import { matchdayTypeParam, setMatchdayTypeContext } from '$lib/matchdayType.js';
-	import { createMatchdayFeed, matchdayListQuery } from '$lib/matchdayFeed.svelte.js';
+	import {
+		createMatchdayFeed,
+		matchdayListQuery,
+		matchdayListRequest
+	} from '$lib/matchdayFeed.svelte.js';
 	import { createGroupView, withQuery } from '$lib/groupView.svelte.js';
 	import { periodParam, viewFilterQuery, viewLinkQuery } from '$lib/period.js';
 	import { groupShareLink } from '$lib/share.js';
@@ -69,8 +73,9 @@
 	});
 
 	async function fetchFirstDays() {
-		const query = matchdayListQuery(page.url.searchParams);
-		return { query, page: await get(withQuery(`/groups/${groupId}/matchdays`, query)) };
+		const request = matchdayListRequest(page.url.searchParams);
+		const path = withQuery(`/groups/${groupId}/matchdays`, matchdayListQuery(request));
+		return { request, page: await get(path) };
 	}
 
 	/** @param {number} playerId */

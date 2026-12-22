@@ -3,9 +3,9 @@
 	import { withSearchParams } from '@viniaraujo68/plinth/routing';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { readIdListParam, replaceParams } from '$lib/groupView.svelte.js';
-	import { pageUpdate, venueParam } from '$lib/matchdayFeed.svelte.js';
-	import { t } from '$lib/i18n.svelte.js';
+	import { replaceParams } from '$lib/groupView.svelte.js';
+	import { pageUpdate, playersParam, venueParam } from '$lib/matchdayFeed.svelte.js';
+	import { localeTag, t } from '$lib/i18n.svelte.js';
 	import Icon from './Icon.svelte';
 	import MatchdayCard from './MatchdayCard.svelte';
 
@@ -59,17 +59,21 @@
 		list?.scrollIntoView({ block: 'start' });
 	}
 
+	/** @param {{ venue?: string|null, players?: string|null }} updates */
+	const setFilters = (updates) => replaceParams({ ...updates, page: null });
+
 	/** @param {string} value */
-	const setVenueFilter = (value) => replaceParams({ venue: value || null });
+	const setVenueFilter = (value) => setFilters({ venue: value || null });
 	/** @param {string[]} ids */
-	const setPickedPlayers = (ids) => replaceParams({ players: ids.length ? ids.join(',') : null });
+	const setPickedPlayers = (ids) => setFilters({ players: ids.length ? ids.join(',') : null });
+
+	/** @param {import('$lib/types.js').Named[]} named */
+	const byName = (named) => [...named].sort((a, b) => a.name.localeCompare(b.name, localeTag()));
 
 	/** @type {import('@viniaraujo68/plinth/components').SelectOption[]} */
 	const venueOptions = $derived([
 		{ value: '', label: t('common.all') },
-		...venues
-			.toSorted((a, b) => a.name.localeCompare(b.name))
-			.map((v) => ({ value: String(v.id), label: v.name }))
+		...byName(venues).map((v) => ({ value: String(v.id), label: v.name }))
 	]);
 
 	const venueFilter = $derived(
@@ -78,7 +82,7 @@
 			.join('')
 	);
 	const pickedPlayers = $derived(
-		readIdListParam(page.url.searchParams, 'players')
+		playersParam(page.url.searchParams)
 			.filter((id) => players.some((p) => p.id === id))
 			.map(String)
 	);
@@ -96,9 +100,7 @@
 
 	/** @type {import('@viniaraujo68/plinth/components').SelectOption[]} */
 	const playerOptions = $derived(
-		players
-			.toSorted((a, b) => a.name.localeCompare(b.name))
-			.map((p) => ({ value: String(p.id), label: p.name }))
+		byName(players).map((p) => ({ value: String(p.id), label: p.name }))
 	);
 
 	const activeFilterCount = $derived(
@@ -116,7 +118,7 @@
 	const listVisible = $derived(!(feed.stale && feed.error));
 
 	function clearFilters() {
-		replaceParams({ venue: null, players: null });
+		setFilters({ venue: null, players: null });
 	}
 </script>
 

@@ -36,7 +36,7 @@
 	 *   group: import('$lib/types.js').PublicGroup|null,
 	 *   status: number,
 	 *   filters: string,
-	 *   listQuery: string
+	 *   listRequest: import('$lib/matchdayFeed.svelte.js').ListRequest
 	 * } }}
 	 */
 	let { data } = $props();
@@ -156,9 +156,8 @@
 	const base = $derived(`/public/${encodeURIComponent(slug)}`);
 
 	const feed = createMatchdayFeed({
-		path: () => `${base}/matchdays`,
-		access: () => tokenQuery,
-		first: () => (data.group ? { query: data.listQuery, page: data.group.matchdays } : null),
+		path: () => withQuery(`${base}/matchdays`, tokenQuery),
+		first: () => (data.group ? { request: data.listRequest, page: data.group.matchdays } : null),
 		active: () => view.tab === 'matchdays'
 	});
 	const filterSuffix = $derived(filterQuery ? `?${filterQuery}` : '');
