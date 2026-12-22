@@ -139,8 +139,9 @@ export async function loadGroupContext(fetch, slug, token, filters) {
 }
 
 /**
- * The full group, read once per page visit: a filter change afterwards only fetches the stats, so
- * the filters are read untracked and changing them does not run this again.
+ * The group with its first page of matchdays, read once per page visit. The filters are read
+ * untracked, so changing them does not run this again: the page fetches what the new filters need,
+ * the stats and, on the matchdays tab, the matching page of days through the matchday feed.
  *
  * @param {import('@sveltejs/kit').LoadEvent<{ slug?: string }>} event
  */
