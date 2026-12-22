@@ -156,7 +156,8 @@
  * @property {Matchday[]} items
  * @property {number} total
  * @property {number} matching
- * @property {string|null} next_before
+ * @property {number} page
+ * @property {number} pages
  * @property {number} mismatch_count
  * @property {boolean} mixed_types
  */

@@ -1,8 +1,10 @@
 <script>
-	import { Combobox, MultiSelect } from '@viniaraujo68/plinth/components';
+	import { Combobox, MultiSelect, Paginator } from '@viniaraujo68/plinth/components';
+	import { withSearchParams } from '@viniaraujo68/plinth/routing';
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { readIdListParam, replaceParams } from '$lib/groupView.svelte.js';
-	import { venueParam } from '$lib/matchdayFeed.svelte.js';
+	import { pageUpdate, venueParam } from '$lib/matchdayFeed.svelte.js';
 	import { t } from '$lib/i18n.svelte.js';
 	import Icon from './Icon.svelte';
 	import MatchdayCard from './MatchdayCard.svelte';
@@ -39,6 +41,23 @@
 	} = $props();
 
 	let filtersOpen = $state(false);
+	let list = $state(/** @type {HTMLElement|undefined} */ (undefined));
+
+	const pagerLabels = $derived({
+		navigation: t('pager.navigation'),
+		previous: t('pager.previous'),
+		next: t('pager.next'),
+		page: (/** @type {number} */ number) => t('pager.page', { page: number })
+	});
+
+	/** @param {number} number */
+	async function goToPage(number) {
+		await goto(withSearchParams(page.url, pageUpdate(number)), {
+			keepFocus: true,
+			noScroll: true
+		});
+		list?.scrollIntoView({ block: 'start' });
+	}
 
 	/** @param {string} value */
 	const setVenueFilter = (value) => replaceParams({ venue: value || null });
@@ -111,7 +130,7 @@
 		{/if}
 	</div>
 {:else}
-	<div class="matchday-list">
+	<div class="matchday-list" bind:this={list}>
 		<div class="card filters bg-base-100 px-4 py-2">
 			<button
 				type="button"
@@ -208,13 +227,14 @@
 					{/each}
 				{/key}
 			</div>
-			{#if feed.hasMore}
-				<button class="btn btn-block" disabled={feed.loadingMore || feed.stale} onclick={feed.loadMore}>
-					{#if feed.loadingMore}
-						<span class="loading loading-spinner loading-xs"></span>
-					{/if}
-					{t('filters.showMore', { count: feed.matching - feed.items.length })}
-				</button>
+			{#if feed.pages > 1}
+				<Paginator
+					class="self-center"
+					pageNumber={feed.page}
+					totalPages={feed.pages}
+					onPageChange={goToPage}
+					labels={pagerLabels}
+				/>
 			{/if}
 		{/if}
 	</div>

@@ -1,13 +1,10 @@
 import { page } from '$app/state';
-import { readIdListParam } from './groupView.svelte.js';
+import { readIdListParam, replaceParams } from './groupView.svelte.js';
 import { get, errorMessage } from './http.js';
 import { viewFilterQuery } from './period.js';
 
 /** @typedef {import('./types.js').MatchdayPage} MatchdayPage */
 /** @typedef {{ query: string, page: MatchdayPage }} FirstPage */
-
-export const DEFAULT_PAGE_SIZE = 10;
-export const MAX_PAGE_SIZE = 100;
 
 /** @param {URLSearchParams} params */
 export function venueParam(params) {
@@ -15,7 +12,16 @@ export function venueParam(params) {
 }
 
 /** @param {URLSearchParams} params */
-export function matchdayListQuery(params) {
+export function pageParam(params) {
+	const number = Number(params.get('page'));
+	return Number.isInteger(number) && number > 1 ? number : 1;
+}
+
+/** @param {number} number */
+export const pageUpdate = (number) => ({ page: number > 1 ? String(number) : null });
+
+/** @param {URLSearchParams} params */
+function matchdayFilterQuery(params) {
 	return [
 		viewFilterQuery(params),
 		...venueParam(params).map((id) => `venue_id=${id}`),
@@ -23,6 +29,18 @@ export function matchdayListQuery(params) {
 	]
 		.filter(Boolean)
 		.join('&');
+}
+
+/** @param {string} filters @param {number} number */
+const numbered = (filters, number) =>
+	[filters, number > 1 ? `page=${number}` : ''].filter(Boolean).join('&');
+
+/** @param {string} query */
+const filtersOf = (query) => query.replace(/&?page=\d+$/, '');
+
+/** @param {URLSearchParams} params */
+export function matchdayListQuery(params) {
+	return numbered(matchdayFilterQuery(params), pageParam(params));
 }
 
 /**
@@ -35,12 +53,9 @@ export function matchdayListQuery(params) {
  */
 export function createMatchdayFeed({ path, access = () => '', first, active }) {
 	let fetched = $state.raw(
-		/** @type {{ seed: MatchdayPage, query: string, page: MatchdayPage, items: import('./types.js').Matchday[] }|null} */ (
-			null
-		)
+		/** @type {{ seed: MatchdayPage, query: string, page: MatchdayPage }|null} */ (null)
 	);
 	let loading = $state(false);
-	let loadingMore = $state(false);
 	let error = $state('');
 	let attempt = $state(0);
 
@@ -49,35 +64,32 @@ export function createMatchdayFeed({ path, access = () => '', first, active }) {
 	const shown = $derived.by(() => {
 		if (!seed) return null;
 		if (fetched?.seed === seed.page) return fetched;
-		return { seed: seed.page, query: seed.query, page: seed.page, items: seed.page.items };
+		return { seed: seed.page, query: seed.query, page: seed.page };
 	});
-
-	/**
-	 * @param {string} listQuery
-	 * @param {string} [before]
-	 */
-	const pageUrl = (listQuery, before) => {
-		const search = [access(), listQuery, before ? `before=${before}` : '']
-			.filter(Boolean)
-			.join('&');
-		return `${path()}${search ? `?${search}` : ''}`;
-	};
 
 	$effect(() => {
 		attempt;
 		const wanted = query;
 		const from = seed?.page;
-		if (!from || !active()) return;
-		if (shown?.query === wanted) {
+		if (!from || !shown || !active()) return;
+		const wantedPage = pageParam(page.url.searchParams);
+		if (shown.query === wanted) {
 			error = '';
+			if (shown.page.page !== wantedPage) replaceParams(pageUpdate(shown.page.page));
+			return;
+		}
+		if (wantedPage > 1 && filtersOf(shown.query) !== filtersOf(wanted)) {
+			replaceParams(pageUpdate(1));
 			return;
 		}
 		let current = true;
 		loading = true;
 		error = '';
-		get(pageUrl(wanted))
+		const search = [access(), wanted].filter(Boolean).join('&');
+		get(`${path()}${search ? `?${search}` : ''}`)
 			.then((loaded) => {
-				if (current) fetched = { seed: from, query: wanted, page: loaded, items: loaded.items };
+				if (!current) return;
+				fetched = { seed: from, query: numbered(filtersOf(wanted), loaded.page), page: loaded };
 			})
 			.catch((e) => {
 				if (current) error = errorMessage(e);
@@ -91,26 +103,9 @@ export function createMatchdayFeed({ path, access = () => '', first, active }) {
 		};
 	});
 
-	async function loadMore() {
-		const from = shown;
-		if (!from?.page.next_before || loadingMore) return;
-		loadingMore = true;
-		error = '';
-		try {
-			const more = await get(pageUrl(from.query, from.page.next_before));
-			if (shown === from) {
-				fetched = { ...from, page: more, items: [...from.items, ...more.items] };
-			}
-		} catch (e) {
-			if (shown === from) error = errorMessage(e);
-		} finally {
-			loadingMore = false;
-		}
-	}
-
 	return {
 		get items() {
-			return shown?.items ?? [];
+			return shown?.page.items ?? [];
 		},
 		get total() {
 			return shown?.page.total ?? 0;
@@ -118,14 +113,17 @@ export function createMatchdayFeed({ path, access = () => '', first, active }) {
 		get matching() {
 			return shown?.page.matching ?? 0;
 		},
+		get page() {
+			return shown?.page.page ?? 1;
+		},
+		get pages() {
+			return shown?.page.pages ?? 1;
+		},
 		get mismatchCount() {
 			return shown?.page.mismatch_count ?? 0;
 		},
 		get mixedTypes() {
 			return shown?.page.mixed_types ?? false;
-		},
-		get hasMore() {
-			return Boolean(shown?.page.next_before);
 		},
 		get shownQuery() {
 			return shown?.query ?? '';
@@ -136,18 +134,12 @@ export function createMatchdayFeed({ path, access = () => '', first, active }) {
 		get loading() {
 			return loading;
 		},
-		get loadingMore() {
-			return loadingMore;
-		},
 		get error() {
 			return error;
 		},
 		retry() {
-			error = '';
-			if (shown?.query === query) return loadMore();
 			attempt += 1;
-		},
-		loadMore
+		}
 	};
 }
 
