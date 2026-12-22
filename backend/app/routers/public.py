@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Query, Request, status
 from sqlmodel import Session as DBSession
 from sqlmodel import select
 
-from .. import matchday_view, models, pairs, player_stats, players, schemas
+from .. import matchday_view, models, pairs, player_stats, players, schemas, standings
 from ..config import settings
 from ..db import get_session
 from ..errors import api_error
@@ -28,7 +28,6 @@ def get_public_group(
     request: Request,
     slug: str,
     t: str | None = None,
-    period: schemas.Period = Depends(),
     query: schemas.MatchdayQuery = Depends(matchday_view.page_query),
     db: DBSession = Depends(get_session),
 ):
@@ -37,17 +36,17 @@ def get_public_group(
     players_roster = matchday_view.roster(db, group, matchdays)
     names = players_roster.names
     venues = matchday_view.venue_names(db, group.id)
-    present = set().union(*map(matchday_view.present_player_ids, matchdays))
+    present = set().union(*map(standings.present_players, matchdays))
     used_venues = {matchday.venue_id for matchday in matchdays}
     return schemas.PublicGroupOut(
         name=group.name,
         slug=group.slug,
         description=group.description,
-        stats=player_stats.compute_stats(db, group, period, matchdays=matchdays, names=names),
+        stats=player_stats.compute_stats(db, group, query.period, matchdays=matchdays, names=names),
         evolution=player_stats.compute_evolution(
             db,
             group,
-            period,
+            query.period,
             matchdays=matchdays,
             names=names,
         ),

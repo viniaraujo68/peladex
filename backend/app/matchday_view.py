@@ -1,4 +1,5 @@
 from collections import defaultdict
+from dataclasses import replace
 from typing import Annotated, NamedTuple
 
 from fastapi import Depends, Query
@@ -14,8 +15,16 @@ from .player_stats import (
     matchday_goals,
     player_names,
     running_totals,
+    select_days,
 )
-from .standings import champion_team_id, count_goals, ranked_tallies, tally, win_rate
+from .standings import (
+    champion_team_id,
+    count_goals,
+    present_players,
+    ranked_tallies,
+    tally,
+    win_rate,
+)
 
 GOALKEEPER_POSITION = "goalkeeper"
 DEFAULT_PAGE_SIZE = 10
@@ -229,7 +238,7 @@ def goals_in_order(match: models.Match) -> list[models.Goal]:
 
 def page_query(
     period: schemas.Period = Depends(),
-    venue_id: Annotated[int | None, Query(ge=1, le=schemas.MAX_ID)] = None,
+    venue_id: schemas.Id | None = None,
     player_id: Annotated[list[schemas.Id], Query(max_length=MAX_PLAYER_FILTERS)] = [],
     page: Annotated[int, Query(ge=1)] = 1,
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
@@ -243,22 +252,16 @@ def page_query(
     )
 
 
-def present_player_ids(matchday: models.Matchday) -> set[int]:
-    return {member.player_id for team in matchday.teams for member in team.members}
-
-
-def _matches_query(matchday: models.Matchday, query: schemas.MatchdayQuery) -> bool:
-    period = query.period
-    if period.date_from is not None and matchday.date < period.date_from:
-        return False
-    if period.date_to is not None and matchday.date > period.date_to:
-        return False
-    if (period.matchday_type in ("single", "winner_stays_on")
-            and is_single_match(matchday) != (period.matchday_type == "single")):
-        return False
-    if query.venue_id is not None and matchday.venue_id != query.venue_id:
-        return False
-    return query.player_ids <= present_player_ids(matchday)
+def _matching(
+    matchdays: list[models.Matchday],
+    query: schemas.MatchdayQuery,
+) -> list[models.Matchday]:
+    period = replace(query.period, matchday_type=query.period.matchday_type or "all")
+    return [
+        matchday for matchday in select_days(matchdays, period).matchdays
+        if query.venue_id in (None, matchday.venue_id)
+        and query.player_ids <= present_players(matchday)
+    ]
 
 
 def mixes_types(matchdays: list[models.Matchday]) -> bool:
@@ -274,7 +277,7 @@ def matchday_page(
     query: schemas.MatchdayQuery,
 ) -> schemas.MatchdayPage:
     newest_first = sorted(matchdays, key=lambda m: (m.date, m.id), reverse=True)
-    matching = [matchday for matchday in newest_first if _matches_query(matchday, query)]
+    matching = _matching(newest_first, query)
     pages = max(1, -(-len(matching) // query.limit))
     page = min(query.page, pages)
     shown = matching[(page - 1) * query.limit:page * query.limit]
