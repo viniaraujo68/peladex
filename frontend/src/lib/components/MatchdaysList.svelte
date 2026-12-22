@@ -224,7 +224,7 @@
 							{shareLink}
 							{onEdit}
 							{onDelete}
-							open={index === 0}
+							open={index === 0 && feed.page === 1}
 						/>
 					{/each}
 				{/key}
