@@ -117,7 +117,7 @@ def test_two_teams_with_the_same_name_are_an_error(api, group):
     with pytest.raises(NamedMatchdayError) as refused:
         record(group, day)
     assert refused.value.code == "duplicate_team"
-    assert api.get(f"/api/groups/{group}/matchdays").json() == []
+    assert api.get(f"/api/groups/{group}/matchdays").json()["total"] == 0
 
 
 def test_a_new_player_close_to_an_existing_one_is_a_warning(api, group):
@@ -202,7 +202,7 @@ def test_a_preview_rolls_everything_back(api, group):
     assert [(row.name, row.points) for row in shown.card.standings] == [("branco", 3), ("azul", 0)]
     assert list(roster(api, group)) == ["tico"]
     assert api.get(f"/api/groups/{group}/venues").json() == []
-    assert api.get(f"/api/groups/{group}/matchdays").json() == []
+    assert api.get(f"/api/groups/{group}/matchdays").json()["total"] == 0
 
 
 def test_a_preview_of_a_taken_date_says_the_day_exists(api, group):
@@ -216,7 +216,7 @@ def test_a_preview_of_a_taken_date_says_the_day_exists(api, group):
         ("matchday_exists", "The group already has a matchday on 2026-09-16."),
     ]
     assert shown.card is None
-    assert len(api.get(f"/api/groups/{group}/matchdays").json()) == 1
+    assert api.get(f"/api/groups/{group}/matchdays").json()["total"] == 1
 
 
 def test_a_completer_of_a_team_off_the_match_is_the_form_error(api, group):

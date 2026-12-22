@@ -286,7 +286,7 @@ def test_the_public_lineup_is_placed_too(api):
     api.patch(f"/api/groups/{group}/players/{striker}", json={"positions": ["forward"]})
     _day(api, group, [striker], [])
 
-    day = api.client.get(f"/api/public/{slug}").json()["matchdays"][0]
+    day = api.client.get(f"/api/public/{slug}").json()["matchdays"]["items"][0]
 
     members = [m for s in day["standings"] for m in s["members"]]
     assert members[0]["line"] == "attack"

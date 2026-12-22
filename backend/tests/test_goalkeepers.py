@@ -80,7 +80,7 @@ def test_a_fixed_goalkeeper_is_stored_placed_in_goal_and_keeps_the_title(api, gr
     api.patch(f"/api/groups/{group}/players/{bento}", json={"positions": ["goalkeeper"]})
     api.record_day(group, FIXED)
 
-    day = api.get(f"/api/groups/{group}/matchdays").json()[0]
+    day = api.get(f"/api/groups/{group}/matchdays").json()["items"][0]
     branco = members(day, "branco")
     assert {name: member["goalkeeper"] for name, member in branco.items()} == {
         "bento": False,
@@ -137,7 +137,7 @@ def test_a_rotating_goalkeeper_pairs_and_faces_only_in_the_matches_he_kept_goal(
 
 def test_a_rotating_goalkeepers_goal_counts_for_his_team_in_that_match(api, group):
     api.record_day(group, ROTATION)
-    day = api.get(f"/api/groups/{group}/matchdays").json()[0]
+    day = api.get(f"/api/groups/{group}/matchdays").json()["items"][0]
     azul = next(s for s in day["standings"] if s["name"] == "azul")
     assert day["champion_team_id"] == azul["team_id"]
     assert (azul["goals_for"], azul["goals_against"]) == (2, 1)
@@ -154,7 +154,7 @@ def test_a_rotating_goalkeepers_goal_counts_for_his_team_in_that_match(api, grou
 
 def test_a_rotating_goalkeeper_may_be_the_mvp(api, group):
     api.record_day(group, {**ROTATION, "mvp": "gil"})
-    day = api.get(f"/api/groups/{group}/matchdays").json()[0]
+    day = api.get(f"/api/groups/{group}/matchdays").json()["items"][0]
     assert day["mvp_name"] == "gil"
 
 

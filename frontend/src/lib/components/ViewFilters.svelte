@@ -130,7 +130,7 @@
 			const preset = presets.find((p) => p.id === anchored);
 			if (!preset || document.hidden) return;
 			const range = buildRange(preset, Date.now(), 'date');
-			if (range.from !== period.from || range.to !== period.to) replaceParams(periodUpdates(range));
+			if (range.from !== period.from || range.to !== period.to) setListFilters(periodUpdates(range));
 		};
 		const timer = setInterval(reanchor, REANCHOR_MS);
 		document.addEventListener('visibilitychange', reanchor);
@@ -140,10 +140,13 @@
 		};
 	});
 
+	/** @param {Record<string, string|null>} updates */
+	const setListFilters = (updates) => replaceParams({ ...updates, page: null });
+
 	/** @param {Option} option */
 	function pickMatchdayType(option) {
 		dayMenu?.close();
-		replaceParams({ matchday_type: option.value });
+		setListFilters({ matchday_type: option.value });
 	}
 
 	/** @param {Option} option */
@@ -168,7 +171,7 @@
 		}
 		editing = false;
 		const preset = presets.find((p) => p.id === option.value);
-		if (preset) replaceParams(periodUpdates(buildRange(preset, Date.now(), 'date')));
+		if (preset) setListFilters(periodUpdates(buildRange(preset, Date.now(), 'date')));
 	}
 
 	/** @param {string} value */
@@ -190,7 +193,7 @@
 		if (from === null || to === null || invalidRange) return;
 		if (from === period.from && to === period.to) return;
 		committed = `${from}|${to}`;
-		replaceParams(periodUpdates({ from, to }));
+		setListFilters(periodUpdates({ from, to }));
 	}
 </script>
 

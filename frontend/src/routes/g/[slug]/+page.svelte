@@ -27,14 +27,16 @@
 		publicTabs
 	} from '$lib/groupTabs.js';
 	import ViewFilters from '$lib/components/ViewFilters.svelte';
-	import { matchdayTypeParam, mixesMatchdayTypes, setMatchdayTypeContext } from '$lib/matchdayType.js';
+	import { matchdayTypeParam, setMatchdayTypeContext } from '$lib/matchdayType.js';
+	import { createMatchdayFeed } from '$lib/matchdayFeed.svelte.js';
 	import { createGroupView, replaceParams, withQuery } from '$lib/groupView.svelte.js';
 
 	/**
 	 * @type {{ data: {
 	 *   group: import('$lib/types.js').PublicGroup|null,
 	 *   status: number,
-	 *   filters: string
+	 *   filters: string,
+	 *   listRequest: import('$lib/matchdayFeed.svelte.js').ListRequest
 	 * } }}
 	 */
 	let { data } = $props();
@@ -130,20 +132,13 @@
 
 	const tokenQuery = $derived(token ? `t=${encodeURIComponent(token)}` : '');
 
-	const players = $derived([
-		...new Map(
-			(data.group?.matchdays ?? [])
-				.flatMap((matchday) => matchday.standings.flatMap((standing) => standing.members))
-				.map((member) => [
-					member.player_id,
-					{
-						id: member.player_id,
-						name: member.name,
-						photoUrl: publicPhotoUrl(slug, member.player_id, member.photo_version, token)
-					}
-				])
-		).values()
-	]);
+	const players = $derived(
+		(data.group?.players ?? []).map((player) => ({
+			id: player.id,
+			name: player.name,
+			photoUrl: publicPhotoUrl(slug, player.id, player.photo_version, token)
+		}))
+	);
 
 	const filterQuery = $derived(
 		[tokenQuery, viewFilterQuery(page.url.searchParams)].filter(Boolean).join('&')
@@ -159,6 +154,12 @@
 	const timelines = new Map();
 
 	const base = $derived(`/public/${encodeURIComponent(slug)}`);
+
+	const feed = createMatchdayFeed({
+		path: () => withQuery(`${base}/matchdays`, tokenQuery),
+		first: () => (data.group ? { request: data.listRequest, page: data.group.matchdays } : null),
+		active: () => view.tab === 'matchdays'
+	});
 	const filterSuffix = $derived(filterQuery ? `?${filterQuery}` : '');
 
 	$effect(() => {
@@ -187,7 +188,7 @@
 	const metaDescription = $derived.by(() => {
 		if (!group) return '';
 		const counts = t('public.metaCounts', {
-			matchdays: t('group.matchdayCount', { count: group.matchdays.length }),
+			matchdays: t('group.matchdayCount', { count: group.matchdays.total }),
 			players: t('group.playerCount', { count: players.length })
 		});
 		return [group.description.replace(/\.+$/, ''), counts, t('public.metaTagline')]
@@ -238,7 +239,7 @@
 	{#if hasViewFilters(view.tab)}
 		<ViewFilters
 			days={group.stats.matchday_types}
-			mixedDays={mixesMatchdayTypes(group.matchdays)}
+			mixedDays={group.matchdays.mixed_types}
 			narrow={view.tab === 'matchdays'}
 			defaultMatchdayType={tabDefaultMatchdayType(view.tab) ?? undefined}
 			unit={hasUnitFilter(view.tab)}
@@ -265,9 +266,9 @@
 	>
 		{#if view.tab === 'matchdays'}
 			<MatchdaysList
-				matchdays={group.matchdays}
-				{period}
-				matchdayType={matchdayType ?? 'all'}
+				{feed}
+				{players}
+				venues={group.venues}
 				showMismatch={false}
 				{playerHref}
 				photoUrl={(playerId, version) => publicPhotoUrl(slug, playerId, version, token)}

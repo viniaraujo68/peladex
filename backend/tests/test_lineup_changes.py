@@ -86,7 +86,7 @@ def test_each_match_counts_for_whoever_played_it(api, group):
 
 def test_the_day_table_and_the_goal_credit_follow_the_completed_team(api, group):
     api.record_day(group, THREE_TEAMS)
-    day = api.get(f"/api/groups/{group}/matchdays").json()[0]
+    day = api.get(f"/api/groups/{group}/matchdays").json()["items"][0]
     branco = next(s for s in day["standings"] if s["name"] == "branco")
     assert (branco["played"], branco["wins"], branco["points"]) == (2, 2, 6)
     assert day["champion_team_id"] == branco["team_id"]

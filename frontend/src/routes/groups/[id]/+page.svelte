@@ -27,7 +27,12 @@
 		ownerTabs
 	} from '$lib/groupTabs.js';
 	import ViewFilters from '$lib/components/ViewFilters.svelte';
-	import { matchdayTypeParam, mixesMatchdayTypes, setMatchdayTypeContext } from '$lib/matchdayType.js';
+	import { matchdayTypeParam, setMatchdayTypeContext } from '$lib/matchdayType.js';
+	import {
+		createMatchdayFeed,
+		matchdayListQuery,
+		matchdayListRequest
+	} from '$lib/matchdayFeed.svelte.js';
 	import { createGroupView, withQuery } from '$lib/groupView.svelte.js';
 	import { periodParam, viewFilterQuery, viewLinkQuery } from '$lib/period.js';
 	import { groupShareLink } from '$lib/share.js';
@@ -39,7 +44,7 @@
 	setMatchdayTypeContext(() => stats?.matchday_types);
 
 	let group = $state(/** @type {import('$lib/types.js').Group|null} */ (null));
-	let matchdays = $state(/** @type {import('$lib/types.js').Matchday[]} */ ([]));
+	let firstDays = $state.raw(/** @type {import('$lib/matchdayFeed.svelte.js').FirstPage|null} */ (null));
 	let players = $state(/** @type {import('$lib/types.js').Player[]} */ ([]));
 	let venues = $state(/** @type {import('$lib/types.js').Named[]} */ ([]));
 	let positions = $state(/** @type {import('$lib/types.js').Position[]} */ ([]));
@@ -61,7 +66,17 @@
 
 	const tabs = $derived(ownerTabs().map((tab) => ({ ...tab, href: view.tabHref(tab.id) })));
 
-	const mismatchCount = $derived(matchdays.filter((m) => m.goal_mismatch).length);
+	const feed = createMatchdayFeed({
+		path: () => `/groups/${groupId}/matchdays`,
+		first: () => firstDays,
+		active: () => view.tab === 'matchdays'
+	});
+
+	async function fetchFirstDays() {
+		const request = matchdayListRequest(page.url.searchParams);
+		const path = withQuery(`/groups/${groupId}/matchdays`, matchdayListQuery(request));
+		return { request, page: await get(path) };
+	}
 
 	/** @param {number} playerId */
 	const playerHref = (playerId) =>
@@ -79,11 +94,11 @@
 		loading = true;
 		error = '';
 		try {
-			[[group, matchdays, players, venues, positions], [stats, evolution, timeline]] =
+			[[group, firstDays, players, venues, positions], [stats, evolution, timeline]] =
 				await Promise.all([
 					Promise.all([
 						get(`/groups/${groupId}`),
-						get(`/groups/${groupId}/matchdays`),
+						fetchFirstDays(),
 						get(`/groups/${groupId}/players`),
 						get(`/groups/${groupId}/venues`),
 						get(`/groups/${groupId}/positions`)
@@ -129,8 +144,8 @@
 
 	async function refreshData() {
 		try {
-			[matchdays, [stats, evolution, timeline]] = await Promise.all([
-				get(`/groups/${groupId}/matchdays`),
+			[firstDays, [stats, evolution, timeline]] = await Promise.all([
+				fetchFirstDays(),
 				fetchPeriod(filterQuery)
 			]);
 		} catch (e) {
@@ -205,10 +220,10 @@
 		/>
 	</div>
 
-	{#if hasViewFilters(view.tab) && !(view.tab === 'matchdays' && matchdays.length === 0)}
+	{#if hasViewFilters(view.tab) && !(view.tab === 'matchdays' && feed.total === 0)}
 		<ViewFilters
 			days={stats.matchday_types}
-			mixedDays={mixesMatchdayTypes(matchdays)}
+			mixedDays={feed.mixedTypes}
 			narrow={view.tab === 'matchdays'}
 			defaultMatchdayType={tabDefaultMatchdayType(view.tab) ?? undefined}
 			unit={hasUnitFilter(view.tab)}
@@ -216,11 +231,11 @@
 		/>
 	{/if}
 
-	{#if mismatchCount > 0 && view.tab === 'matchdays'}
+	{#if feed.mismatchCount > 0 && view.tab === 'matchdays'}
 		<div class="warnrow">
 			<span class="badge badge-soft badge-warning warn">
 				<Icon name="warning" class="h-[1lh] w-[1em] shrink-0" />
-				{t('group.mismatch', { count: mismatchCount })}
+				{t('group.mismatch', { count: feed.mismatchCount })}
 			</span>
 		</div>
 	{/if}
@@ -231,15 +246,15 @@
 		aria-labelledby={`tab-${view.tab}`}
 		bind:this={view.panel}
 	>
-		{#if view.tab === 'matchdays' && matchdays.length === 0}
+		{#if view.tab === 'matchdays' && feed.total === 0}
 			<div class="card mx-auto max-w-(--form-width) bg-base-100 px-5 py-12 text-center">
 				<p class="text-base-content/65">{t('group.noMatchdays')}</p>
 			</div>
 		{:else if view.tab === 'matchdays'}
 			<MatchdaysList
-				{matchdays}
-				{period}
-				matchdayType={matchdayType ?? 'all'}
+				{feed}
+				{players}
+				{venues}
 				editable
 				showMismatch
 				groupName={group.name}

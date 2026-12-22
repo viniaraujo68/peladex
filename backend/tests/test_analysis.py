@@ -367,14 +367,14 @@ def test_the_public_surface_exposes_the_new_views(api, client):
     assert body["stats"]["total_matchdays"] == 2
 
 
-def test_the_public_period_filters_the_stats_but_lists_every_matchday(api, client):
+def test_the_public_period_filters_the_stats_and_the_listed_matchdays(api, client):
     group = api.group(visibility="public")
     slug = api.last_group["slug"]
     api.record_days(group, SEASON)
 
     body = client.get(f"/api/public/{slug}?date_from=2026-09-10&date_to=2026-09-17").json()
     assert body["stats"]["total_matchdays"] == 2
-    assert len(body["matchdays"]) == 4
+    assert (body["matchdays"]["matching"], body["matchdays"]["total"]) == (2, 4)
 
 
 def test_the_player_profile_follows_the_period_for_the_owner_and_the_public(api, client):

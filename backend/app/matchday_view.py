@@ -1,6 +1,8 @@
 from collections import defaultdict
-from typing import NamedTuple
+from dataclasses import replace
+from typing import Annotated, NamedTuple
 
+from fastapi import Depends, Query
 from sqlmodel import Session as DBSession
 from sqlmodel import select
 
@@ -13,10 +15,21 @@ from .player_stats import (
     matchday_goals,
     player_names,
     running_totals,
+    select_days,
 )
-from .standings import champion_team_id, count_goals, ranked_tallies, tally, win_rate
+from .standings import (
+    champion_team_id,
+    count_goals,
+    present_players,
+    ranked_tallies,
+    tally,
+    win_rate,
+)
 
 GOALKEEPER_POSITION = "goalkeeper"
+DEFAULT_PAGE_SIZE = 10
+MAX_PAGE_SIZE = 100
+MAX_PLAYER_FILTERS = 40
 
 
 def venue_names(db: DBSession, group_id: int) -> dict[int, str]:
@@ -221,3 +234,59 @@ def serialize_matchday(
 
 def goals_in_order(match: models.Match) -> list[models.Goal]:
     return sorted(match.goals, key=lambda g: g.id or 0)
+
+
+def page_query(
+    period: schemas.Period = Depends(),
+    venue_id: schemas.Id | None = None,
+    player_id: Annotated[list[schemas.Id], Query(max_length=MAX_PLAYER_FILTERS)] = [],
+    page: Annotated[int, Query(ge=1)] = 1,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
+) -> schemas.MatchdayQuery:
+    return schemas.MatchdayQuery(
+        period=period,
+        venue_id=venue_id,
+        player_ids=frozenset(player_id),
+        page=page,
+        limit=limit,
+    )
+
+
+def _matching(
+    matchdays: list[models.Matchday],
+    query: schemas.MatchdayQuery,
+) -> list[models.Matchday]:
+    period = replace(query.period, matchday_type=query.period.matchday_type or "all")
+    return [
+        matchday for matchday in select_days(matchdays, period).matchdays
+        if query.venue_id in (None, matchday.venue_id)
+        and query.player_ids <= present_players(matchday)
+    ]
+
+
+def mixes_types(matchdays: list[models.Matchday]) -> bool:
+    return len({is_single_match(matchday) for matchday in matchdays}) == 2
+
+
+def matchday_page(
+    db: DBSession,
+    group: models.Group,
+    matchdays: list[models.Matchday],
+    players_roster: Roster,
+    venues: dict[int, str],
+    query: schemas.MatchdayQuery,
+) -> schemas.MatchdayPage:
+    newest_first = sorted(matchdays, key=lambda m: (m.date, m.id), reverse=True)
+    matching = _matching(newest_first, query)
+    pages = max(1, -(-len(matching) // query.limit))
+    page = min(query.page, pages)
+    shown = matching[(page - 1) * query.limit:page * query.limit]
+    return schemas.MatchdayPage(
+        items=[serialize_matchday(db, m, group, players_roster, venues) for m in shown],
+        total=len(matchdays),
+        matching=len(matching),
+        page=page,
+        pages=pages,
+        mismatch_count=sum(1 for matchday in matchdays if _goal_mismatch(matchday)),
+        mixed_types=mixes_types(matchdays),
+    )

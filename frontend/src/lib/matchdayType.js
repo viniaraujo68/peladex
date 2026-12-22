@@ -17,11 +17,6 @@ export function matchdayTypeQuery(matchdayType) {
 	return matchdayType ? `matchday_type=${matchdayType}` : '';
 }
 
-/** @param {{ single_match: boolean }[]} matchdays */
-export function mixesMatchdayTypes(matchdays) {
-	return matchdays.some((m) => m.single_match) && matchdays.some((m) => !m.single_match);
-}
-
 /** @param {import('./types.js').MatchdayTypes} days */
 export function hasBothMatchdayTypes(days) {
 	return days.winner_stays_on_matchdays > 0 && days.single_match_matchdays > 0;

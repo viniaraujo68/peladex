@@ -220,12 +220,12 @@ def test_the_combo_follows_the_day_type(api, season):
 
 
 def test_the_matchday_list_keeps_every_day_and_flags_the_single_game(api, season):
-    matchdays = api.get(f"/api/groups/{season}/matchdays").json()
+    matchdays = api.get(f"/api/groups/{season}/matchdays").json()["items"]
     flags = {day["date"]: day["single_match"] for day in matchdays}
     assert flags == {"2026-09-03": False, "2026-09-10": False, "2026-10-14": True}
 
 
-def test_the_public_group_splits_the_stats_but_lists_every_day(api, client):
+def test_the_public_group_splits_the_stats_and_the_listed_days(api, client):
     group = api.group(visibility="public")
     slug = api.last_group["slug"]
     api.record_days(group, TWO_ROTATION_DAYS_THEN_A_SINGLE_GAME)
@@ -233,12 +233,12 @@ def test_the_public_group_splits_the_stats_but_lists_every_day(api, client):
     default = client.get(f"/api/public/{slug}").json()
     assert default["stats"]["matchday_types"]["matchday_type"] == "winner_stays_on"
     assert default["stats"]["total_matchdays"] == 2
-    assert len(default["matchdays"]) == 3
+    assert default["matchdays"]["total"] == 3
     assert default["evolution"]["dates"] == ["2026-09-03", "2026-09-10"]
 
     single = client.get(f"/api/public/{slug}?matchday_type=single").json()
     assert single["stats"]["total_matchdays"] == 1
-    assert len(single["matchdays"]) == 3
+    assert (single["matchdays"]["matching"], single["matchdays"]["total"]) == (1, 3)
 
     ana = {row["name"]: row["player_id"] for row in single["stats"]["ranking"]}["ana"]
     detail = client.get(f"/api/public/{slug}/players/{ana}?matchday_type=single").json()

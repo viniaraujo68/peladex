@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Query, Request, status
 from sqlmodel import Session as DBSession
 from sqlmodel import select
 
-from .. import matchday_view, models, pairs, player_stats, players, schemas
+from .. import matchday_view, models, pairs, player_stats, players, schemas, standings
 from ..config import settings
 from ..db import get_session
 from ..errors import api_error
@@ -24,27 +24,70 @@ def visible_group(db: DBSession, slug: str, token: str | None) -> models.Group:
 
 @router.get("/{slug}", response_model=schemas.PublicGroupOut)
 @limiter.limit(settings.rate_limit_public)
-def get_public_group(request: Request, slug: str, t: str | None = None,
-                     period: schemas.Period = Depends(),
-                     db: DBSession = Depends(get_session)):
+def get_public_group(
+    request: Request,
+    slug: str,
+    t: str | None = None,
+    query: schemas.MatchdayQuery = Depends(matchday_view.page_query),
+    db: DBSession = Depends(get_session),
+):
     group = visible_group(db, slug, t)
     matchdays = player_stats.active_matchdays(db, group.id)
     players_roster = matchday_view.roster(db, group, matchdays)
     names = players_roster.names
     venues = matchday_view.venue_names(db, group.id)
-    newest_first = sorted(matchdays, key=lambda m: (m.date, m.id), reverse=True)
+    present = set().union(*map(standings.present_players, matchdays))
+    used_venues = {matchday.venue_id for matchday in matchdays}
     return schemas.PublicGroupOut(
         name=group.name,
         slug=group.slug,
         description=group.description,
-        stats=player_stats.compute_stats(db, group, period, matchdays=matchdays, names=names),
-        evolution=player_stats.compute_evolution(db, group, period, matchdays=matchdays,
-                                                 names=names),
-        matchdays=[
-            matchday_view.serialize_matchday(db, m, group, players_roster, venues)
-            for m in newest_first
+        stats=player_stats.compute_stats(db, group, query.period, matchdays=matchdays, names=names),
+        evolution=player_stats.compute_evolution(
+            db,
+            group,
+            query.period,
+            matchdays=matchdays,
+            names=names,
+        ),
+        matchdays=matchday_view.matchday_page(
+            db,
+            group,
+            matchdays,
+            players_roster,
+            venues,
+            query,
+        ),
+        players=[
+            schemas.PublicPlayerOut(
+                id=player_id,
+                name=names.get(player_id, "?"),
+                photo_version=players_roster.photos.get(player_id),
+            )
+            for player_id in sorted(present, key=lambda player_id: names.get(player_id, ""))
+        ],
+        venues=[
+            schemas.NamedOut(id=venue_id, name=name)
+            for venue_id, name in sorted(venues.items(), key=lambda item: item[1])
+            if venue_id in used_venues
         ],
     )
+
+
+@router.get("/{slug}/matchdays", response_model=schemas.MatchdayPage)
+@limiter.limit(settings.rate_limit_public)
+def get_public_matchdays(
+    request: Request,
+    slug: str,
+    t: str | None = None,
+    query: schemas.MatchdayQuery = Depends(matchday_view.page_query),
+    db: DBSession = Depends(get_session),
+):
+    group = visible_group(db, slug, t)
+    matchdays = player_stats.active_matchdays(db, group.id)
+    players_roster = matchday_view.roster(db, group, matchdays)
+    venues = matchday_view.venue_names(db, group.id)
+    return matchday_view.matchday_page(db, group, matchdays, players_roster, venues, query)
 
 
 @router.get("/{slug}/stats", response_model=schemas.PublicStatsOut)

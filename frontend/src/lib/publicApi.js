@@ -1,5 +1,6 @@
 import { browser } from '$app/environment';
-import { matchdayTypeParam, matchdayTypeQuery, mixesMatchdayTypes } from './matchdayType.js';
+import { matchdayListQuery, matchdayListRequest } from './matchdayFeed.svelte.js';
+import { matchdayTypeParam, matchdayTypeQuery } from './matchdayType.js';
 import { t } from './i18n.svelte.js';
 import { periodParam, periodQuery } from './period.js';
 
@@ -57,7 +58,7 @@ function summaryOf(group) {
 	return {
 		name: group.name,
 		description: group.description,
-		mixed_days: mixesMatchdayTypes(group.matchdays)
+		mixed_days: group.matchdays.mixed_types
 	};
 }
 
@@ -138,18 +139,28 @@ export async function loadGroupContext(fetch, slug, token, filters) {
 }
 
 /**
- * The full group, read once per page visit: a filter change afterwards only fetches the stats, so
- * the filters are read untracked and changing them does not run this again.
+ * The group with its first page of matchdays, read once per page visit. The filters are read
+ * untracked, so changing them does not run this again: the page fetches what the new filters need,
+ * the stats and, on the matchdays tab, the matching page of days through the matchday feed.
  *
  * @param {import('@sveltejs/kit').LoadEvent<{ slug?: string }>} event
  */
 export async function loadPublicGroup({ fetch, params, url, untrack }) {
 	const slug = params.slug ?? '';
 	const token = url.searchParams.get('t');
-	const filters = untrack(() => statsFilterQuery(url.searchParams));
-	const { data, status } = await fetchPublic(fetch, publicPath(slug, token, filters));
+	const [filters, listRequest] = untrack(() => [
+		statsFilterQuery(url.searchParams),
+		matchdayListRequest(url.searchParams)
+	]);
+	const path = publicPath(slug, token, matchdayListQuery(listRequest));
+	const { data, status } = await fetchPublic(fetch, path);
 	if (data) rememberGroup(slug, token, filters, data);
-	return { group: /** @type {import('./types.js').PublicGroup|null} */ (data), status, filters };
+	return {
+		group: /** @type {import('./types.js').PublicGroup|null} */ (data),
+		status,
+		filters,
+		listRequest
+	};
 }
 
 /** @param {number} status */
