@@ -321,7 +321,8 @@ class MatchdayPage(BaseModel):
     items: list[MatchdayOut]
     total: int
     matching: int
-    next_before: date | None
+    page: int
+    pages: int
     mismatch_count: int
     mixed_types: bool
 
@@ -336,7 +337,7 @@ class MatchdayQuery:
     period: Period
     venue_id: int | None
     player_ids: frozenset[int]
-    before: date | None
+    page: int
     limit: int
 
 

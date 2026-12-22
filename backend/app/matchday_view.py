@@ -1,5 +1,4 @@
 from collections import defaultdict
-from datetime import date
 from typing import Annotated, NamedTuple
 
 from fastapi import Depends, Query
@@ -232,14 +231,14 @@ def page_query(
     period: schemas.Period = Depends(),
     venue_id: Annotated[int | None, Query(ge=1, le=schemas.MAX_ID)] = None,
     player_id: Annotated[list[schemas.Id], Query(max_length=MAX_PLAYER_FILTERS)] = [],
-    before: date | None = None,
+    page: Annotated[int, Query(ge=1)] = 1,
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
 ) -> schemas.MatchdayQuery:
     return schemas.MatchdayQuery(
         period=period,
         venue_id=venue_id,
         player_ids=frozenset(player_id),
-        before=before,
+        page=page,
         limit=limit,
     )
 
@@ -262,19 +261,6 @@ def _matches_query(matchday: models.Matchday, query: schemas.MatchdayQuery) -> b
     return query.player_ids <= present_player_ids(matchday)
 
 
-def _page_of(
-    matching: list[models.Matchday],
-    before: date | None,
-    limit: int,
-) -> tuple[list[models.Matchday], date | None]:
-    older = [m for m in matching if before is None or m.date < before]
-    size = min(limit, len(older))
-    while 0 < size < len(older) and older[size].date == older[size - 1].date:
-        size += 1
-    next_before = older[size - 1].date if size < len(older) else None
-    return older[:size], next_before
-
-
 def mixes_types(matchdays: list[models.Matchday]) -> bool:
     return len({is_single_match(matchday) for matchday in matchdays}) == 2
 
@@ -289,12 +275,15 @@ def matchday_page(
 ) -> schemas.MatchdayPage:
     newest_first = sorted(matchdays, key=lambda m: (m.date, m.id), reverse=True)
     matching = [matchday for matchday in newest_first if _matches_query(matchday, query)]
-    shown, next_before = _page_of(matching, query.before, query.limit)
+    pages = max(1, -(-len(matching) // query.limit))
+    page = min(query.page, pages)
+    shown = matching[(page - 1) * query.limit:page * query.limit]
     return schemas.MatchdayPage(
         items=[serialize_matchday(db, m, group, players_roster, venues) for m in shown],
         total=len(matchdays),
         matching=len(matching),
-        next_before=next_before,
+        page=page,
+        pages=pages,
         mismatch_count=sum(1 for matchday in matchdays if _goal_mismatch(matchday)),
         mixed_types=mixes_types(matchdays),
     )

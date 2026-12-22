@@ -59,28 +59,33 @@ def dates(body):
 def test_pages_walk_from_the_newest_day_to_the_oldest(api, season):
     first = page(api, season, limit=2)
     assert dates(first) == ["2026-09-22", "2026-09-15"]
-    assert first["next_before"] == "2026-09-15"
-
-    second = page(api, season, limit=2, before=first["next_before"])
-    assert dates(second) == ["2026-09-08", "2026-09-08"]
-
-    last = page(api, season, limit=2, before=second["next_before"])
-    assert dates(last) == ["2026-09-01"]
-    assert last["next_before"] is None
+    assert (first["page"], first["pages"]) == (1, 3)
+    assert dates(page(api, season, limit=2, page=2)) == ["2026-09-08", "2026-09-08"]
+    assert dates(page(api, season, limit=2, page=3)) == ["2026-09-01"]
 
 
-def test_a_page_never_splits_two_days_of_the_same_date(api, season):
-    first = page(api, season, limit=3)
-    assert dates(first) == ["2026-09-22", "2026-09-15", "2026-09-08", "2026-09-08"]
-    assert dates(page(api, season, limit=3, before=first["next_before"])) == ["2026-09-01"]
+def test_two_days_of_the_same_date_split_across_pages_without_repeating(api, season):
+    listed = [
+        day["id"]
+        for number in (1, 2)
+        for day in page(api, season, limit=3, page=number)["items"]
+    ]
+    assert len(listed) == len(set(listed)) == 5
+
+
+def test_a_page_past_the_end_answers_with_the_last_one(api, season):
+    beyond = page(api, season, limit=2, page=9)
+    assert (beyond["page"], dates(beyond)) == (3, ["2026-09-01"])
+    assert page(api, season, player_id=season["caio"], venue_id=season["field"], page=4)["page"] == 1
 
 
 def test_filters_narrow_the_pages_and_the_counts_say_how_much(api, season):
     with_ana = page(api, season, player_id=season["ana"], limit=2)
     assert (with_ana["total"], with_ana["matching"]) == (5, 4)
-    assert dates(with_ana) == ["2026-09-15", "2026-09-08", "2026-09-08"]
-    rest = page(api, season, player_id=season["ana"], limit=2, before=with_ana["next_before"])
-    assert dates(rest) == ["2026-09-01"]
+    assert dates(with_ana) == ["2026-09-15", "2026-09-08"]
+    assert with_ana["pages"] == 2
+    rest = page(api, season, player_id=season["ana"], limit=2, page=2)
+    assert dates(rest) == ["2026-09-08", "2026-09-01"]
 
     together = page(api, season, player_id=[season["ana"], season["caio"]])
     assert dates(together) == ["2026-09-15", "2026-09-08"]
@@ -114,6 +119,6 @@ def test_the_public_group_carries_the_first_page_of_its_filters(api, client, sea
 
     older = client.get(
         f"/api/public/{slug}/matchdays",
-        params={"player_id": season["caio"], "before": body["matchdays"]["next_before"]},
+        params={"player_id": season["caio"], "limit": 2, "page": 2},
     ).json()
     assert dates(older) == ["2026-09-08"]
