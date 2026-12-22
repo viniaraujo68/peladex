@@ -34,6 +34,7 @@ from .standings import (
 
 RECENT_MATCHDAYS = 5
 QUALIFYING_SHARE = Fraction(1, 3)
+RATE_DECIMALS = 4
 
 Number = TypeVar("Number", int, float)
 
@@ -666,9 +667,6 @@ def compute_stats(db: DBSession, group: models.Group, period: schemas.Period, *,
     )
 
 
-RATE_DECIMALS = 4
-
-
 def _rounded_rate(totals: _Totals, group: models.Group) -> float | None:
     rate = win_rate(totals.points, totals.matches, group)
     return None if rate is None else round(rate, RATE_DECIMALS)
@@ -705,7 +703,7 @@ def compute_evolution(db: DBSession, group: models.Group, period: schemas.Period
             assist_matches=[day.assist_matches for day in running],
             assist_matchdays=[day.assist_matchdays for day in running],
         ))
-    out.sort(key=lambda s: (-(s.win_rate[-1] or 0) if s.win_rate else 0, s.name))
+    out.sort(key=lambda s: (-(s.win_rate[-1] or 0), s.name))
     return schemas.EvolutionOut(dates=dates, series=out)
 
 
