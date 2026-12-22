@@ -35,21 +35,20 @@
 		loading = true;
 		error = '';
 		try {
-			const [g, p, v, dates, shown] = await Promise.all([
+			const [g, p, v, dates, edited, latest] = await Promise.all([
 				get(`/groups/${groupId}`),
 				get(`/groups/${groupId}/players`),
 				get(`/groups/${groupId}/venues`),
 				get(`/groups/${groupId}/matchdays/dates`),
-				get(
-					editId ? `/groups/${groupId}/matchdays/${editId}` : `/groups/${groupId}/matchdays?limit=1`
-				)
+				editId ? get(`/groups/${groupId}/matchdays/${editId}`) : null,
+				editId ? null : get(`/groups/${groupId}/matchdays?limit=1`)
 			]);
 			group = g;
 			players = p;
 			venues = v;
 			existingDays = dates;
-			matchday = editId ? shown : null;
-			lastMatchday = editId ? null : (shown.items[0] ?? null);
+			matchday = edited;
+			lastMatchday = latest?.items[0] ?? null;
 		} catch (e) {
 			error = t('day.loadFailed', { message: errorMessage(e) });
 		} finally {
