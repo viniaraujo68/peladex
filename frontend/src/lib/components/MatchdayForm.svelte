@@ -18,37 +18,28 @@
 	import { i18n, localeTag, t, teamName } from '$lib/i18n.svelte.js';
 	import {
 		GOALKEEPER,
-		anyGoalkeeper,
 		fixedKeeperPlays,
-		goalkeeperChangeValid,
 		goalkeeperOf,
 		keeperAvailable,
-		propagateGoalkeepers,
-		refreshGoalkeepers,
-		rotatingSides,
-		setGoalkeeper
+		rotatingSides
 	} from '$lib/goalkeepers.js';
 	import { GOALKEEPER_POSITION } from '$lib/positions.js';
 	import { trackingLevelOptions } from '$lib/tracking.svelte.js';
 	import { nextMatch } from '$lib/rotation.js';
-	import { explicitTeamColor } from '$lib/teamColor.js';
-	import {
-		clampScore,
-		creditedSide,
-		goalTally,
-		matchTeamOf,
-		moveGoalCredit,
-		scoreOf,
-		setScore,
-		shiftScore
-	} from '$lib/matchDraft.js';
+	import { creditedSide, matchTeamOf, scoreOf, setScore } from '$lib/matchDraft.js';
 	import { createFormDraft, draftDate, draftKey } from '$lib/formDraft.svelte.js';
+	import {
+		MAX_TEAMS,
+		MIN_DATE,
+		createMatchdayEditor,
+		tidyName
+	} from '$lib/matchdayEditor.svelte.js';
 	import GoalMark from './GoalMark.svelte';
 	import Icon from './Icon.svelte';
 	import PlayerChipPicker from './PlayerChipPicker.svelte';
 	import SaveBar from './SaveBar.svelte';
 	import TeamCrest from './TeamCrest.svelte';
-	import TeamPicker, { newPicker, restorePicker } from './TeamPicker.svelte';
+	import TeamPicker from './TeamPicker.svelte';
 
 	/**
 	 * @type {{
@@ -79,233 +70,75 @@
 		oncancel
 	} = $props();
 
-	const DEFAULT_TEAM_COLORS = ['black', 'white', 'red'];
-	const TEAM_COLORS = [...DEFAULT_TEAM_COLORS, 'blue', 'green', 'yellow', 'gray'];
-	const MAX_TEAMS = 20;
-	const MAX_TEAM_PLAYERS = 40;
 	const MAX_NOTES_LENGTH = 2000;
-	const MIN_DATE = '2000-01-01';
 
-	/** @param {string} color */
-	function colorName(color) {
-		return t(`teamColor.${color}`);
-	}
-
-	/** @param {string} value */
-	function tidyName(value) {
-		return value.replace(/\s+/g, ' ').trim().toLowerCase();
-	}
-
-	/** @param {Date} d */
-	function ymd(d) {
-		return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-			d.getDate()
-		).padStart(2, '0')}`;
-	}
-	let now = $state(new Date());
-	function refreshNow() {
-		now = new Date();
-	}
-	const today = $derived(ymd(now));
-	const yesterday = $derived(ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)));
-	const maxDate = $derived(ymd(new Date(now.getFullYear() + 1, now.getMonth(), now.getDate())));
-
-	/**
-	 * @typedef {{ key: number, name: string, color: string, playerIds: number[],
-	 *   goalkeeperId: number|null }} TeamDraft
-	 */
+	/** @typedef {import('$lib/matchdayEditor.svelte.js').TeamDraft} TeamDraft */
 	/** @typedef {import('$lib/matchDraft.js').GoalDraft} GoalDraft */
 	/** @typedef {import('$lib/matchDraft.js').MatchDraft} MatchDraft */
 	/** @typedef {import('$lib/matchDraft.js').LineupChangeDraft} LineupChangeDraft */
 
-	let teamKeys = 0;
-	const nextTeamKey = () => ++teamKeys;
-
-	/** @returns {TeamDraft[]} */
-	function seedTeams() {
-		if (matchday) {
-			return matchday.standings
-				.slice()
-				.sort((a, b) => a.team_id - b.team_id)
-				.map((s) => ({
-					key: nextTeamKey(),
-					name: s.name,
-					color: explicitTeamColor(s.color),
-					playerIds: s.members.map((m) => m.player_id),
-					goalkeeperId: s.members.find((m) => m.goalkeeper)?.player_id ?? null
-				}));
+	const editor = createMatchdayEditor({
+		get catalogs() {
+			return catalogs;
+		},
+		get matchday() {
+			return matchday;
+		},
+		get lastMatchday() {
+			return lastMatchday;
+		},
+		get existingDays() {
+			return existingDays;
+		},
+		get defaultTrackingLevel() {
+			return defaultTrackingLevel;
+		},
+		get defaultVenueId() {
+			return defaultVenueId;
 		}
-		return DEFAULT_TEAM_COLORS.map((color) => ({
-			key: nextTeamKey(),
-			name: colorName(color),
-			color: '',
-			playerIds: [],
-			goalkeeperId: null
-		}));
-	}
+	});
 
-	/** @param {TeamDraft[]} seeded @param {MatchDraft[]} seededMatches */
-	function seedKeepers(seeded, seededMatches) {
-		const fixed = seeded.flatMap((team) => (team.goalkeeperId === null ? [] : [team.goalkeeperId]));
-		const rotating = seededMatches.flatMap((m) =>
-			m.lineupChanges.filter((c) => c.kind === GOALKEEPER).map((c) => c.playerId)
-		);
-		return [...new Set([...fixed, ...rotating])];
-	}
-
-	/** @returns {MatchDraft[]} */
-	function seedMatches() {
-		if (!matchday) return [];
-		const order = matchday.standings
-			.slice()
-			.sort((a, b) => a.team_id - b.team_id)
-			.map((s) => s.team_id);
-		return matchday.matches.map((m) => ({
-			home: order.indexOf(m.home_team_id),
-			away: order.indexOf(m.away_team_id),
-			homeScore: m.home_score,
-			awayScore: m.away_score,
-			goals: m.goals.map((g) => ({
-				playerId: g.player_id,
-				ownGoal: g.own_goal,
-				assistId: g.assist_player_id
-			})),
-			lineupChanges: (m.lineup_changes ?? []).map((c) => ({
-				playerId: c.player_id,
-				team: order.indexOf(c.team_id),
-				kind: c.kind
-			}))
-		}));
-	}
-
-	// svelte-ignore state_referenced_locally
-	let date = $state(matchday?.date ?? today);
-	// svelte-ignore state_referenced_locally
-	let showDateInput = $state(
-		!!matchday?.date && matchday.date !== today && matchday.date !== yesterday
-	);
 	// svelte-ignore state_referenced_locally
 	let venues = $state([...catalogs.venues]);
-	// svelte-ignore state_referenced_locally
-	let venueId = $state(
-		/** @type {string} */ (
-			matchday
-				? String(matchday.venue_id ?? '')
-				: String(defaultVenueId ?? lastMatchday?.venue_id ?? '')
-		)
-	);
 	let newVenue = $state('');
 	let addingVenue = $state(false);
 	let showNewVenue = $state(false);
 
-	// svelte-ignore state_referenced_locally
-	let players = $state([...catalogs.players]);
 	let query = $state('');
 	let addingPlayer = $state(false);
-
-	let teams = $state(seedTeams());
-	let matches = $state(seedMatches());
-	// svelte-ignore state_referenced_locally
-	let keeperIds = $state(seedKeepers(teams, matches));
 	let keeperQuery = $state('');
-	let showAllKeepers = $state(false);
-	let pickingKeepers = $state(false);
-	// svelte-ignore state_referenced_locally
-	let autoRotation = !anyGoalkeeper(matches);
-	/** @type {number[]} */
-	let autoFixed = [];
-	let balancedCounts = keeperCounts();
-	// svelte-ignore state_referenced_locally
-	const loadedWithKeepers = keeperIds.length > 0;
-	// svelte-ignore state_referenced_locally
-	let mvpId = $state(/** @type {string} */ (String(matchday?.mvp_player_id ?? '')));
-	// svelte-ignore state_referenced_locally
-	let notes = $state(matchday?.notes ?? '');
-	// svelte-ignore state_referenced_locally
-	let trackingLevel = $state(matchday?.tracking_level ?? defaultTrackingLevel);
-	const trackScorers = $derived(trackingLevel !== 'score');
-	const trackAssists = $derived(trackingLevel === 'assists');
 
-	let activeTeam = $state(0);
-	let openMatches = $state(/** @type {number[]} */ ([]));
-	let editingGoal = $state(/** @type {{ match: number, goal: number }|null} */ (null));
-	let editingLineup = $state(/** @type {number|null} */ (null));
-	let completerPick = $state(
-		/** @type {Record<'home'|'away', string|null>} */ ({ home: null, away: null })
-	);
-	let replacedPick = $state(
-		/** @type {Record<'home'|'away', string|null>} */ ({ home: null, away: null })
-	);
 	/** @type {Record<number, Dropdown|undefined>} */
 	const matchMenus = {};
 	let formError = $state('');
 	let submitting = $state(false);
-	let picker = $state(
-		/** @type {import('./TeamPicker.svelte').PickerState|null} */ (null)
-	);
 
-	const nameById = $derived(new Map(players.map((p) => [p.id, p.name])));
-	const assigned = $derived.by(() => {
-		/** @type {Map<number, number>} */
-		const map = new Map();
-		teams.forEach((team, index) => {
-			for (const id of team.playerIds) map.set(id, index);
-		});
-		return map;
-	});
-	/** @param {number} playerId */
-	const teamOf = (playerId) => assigned.get(playerId);
-
-	const rosterPlayers = $derived(
-		players.filter((p) => p.active || assigned.has(p.id) || keeperIds.includes(p.id))
-	);
 	/** @param {import('$lib/types.js').Player} player */
 	const playsInGoal = (player) => player.positions.includes(GOALKEEPER_POSITION);
-	const anyPlaysInGoal = $derived(rosterPlayers.some(playsInGoal));
+	const anyPlaysInGoal = $derived(editor.rosterPlayers.some(playsInGoal));
 	const keeperCandidates = $derived(
-		showAllKeepers || keeperQuery || !anyPlaysInGoal
-			? rosterPlayers
-			: rosterPlayers.filter((p) => playsInGoal(p) || keeperIds.includes(p.id))
+		editor.showAllKeepers || keeperQuery || !anyPlaysInGoal
+			? editor.rosterPlayers
+			: editor.rosterPlayers.filter((p) => playsInGoal(p) || editor.keeperIds.includes(p.id))
 	);
-	const playingIds = $derived(
-		new Set([
-			...assigned.keys(),
-			...matches.flatMap((m) =>
-				m.lineupChanges.filter((c) => c.kind !== 'out').map((c) => c.playerId)
-			)
-		])
-	);
-	const fixedKeepers = $derived(teams.map((team) => team.goalkeeperId));
-	const rotatingKeepers = $derived(keeperIds.filter((id) => !fixedKeepers.includes(id)));
-	const keeperSetup = $derived({ rotating: rotatingKeepers, fixed: fixedKeepers, teamOf });
 
 	/** @type {import('@viniaraujo68/plinth/components').SelectOption[]} */
 	const keeperModeOptions = $derived([
 		{ value: 'rotating', label: t('day.goalkeeperRotating') },
-		...teams.map((_, index) => ({
+		...editor.teams.map((_, index) => ({
 			value: String(index),
-			label: t('day.goalkeeperFixedOf', { team: teamLabel(index) })
+			label: t('day.goalkeeperFixedOf', { team: editor.teamLabel(index) })
 		}))
 	]);
 
 	/** @param {MatchDraft} match */
 	function keeperOptions(match) {
-		return rotatingKeepers
-			.filter((id) => keeperAvailable(match, id, keeperSetup))
-			.map((id) => ({ value: String(id), label: nameById.get(id) ?? '?' }));
+		return editor.rotatingKeepers
+			.filter((id) => keeperAvailable(match, id, editor.keeperSetup))
+			.map((id) => ({ value: String(id), label: editor.nameById.get(id) ?? '?' }));
 	}
-	const mvpPlaying = $derived(mvpId !== '' && playingIds.has(Number(mvpId)));
-	const sameDay = $derived(
-		existingDays.find((day) => day.date === date && day.id !== matchday?.id) ?? null
-	);
-	const dateInRange = $derived(date >= MIN_DATE && date <= maxDate);
 
-	const freePresets = $derived.by(() => {
-		const taken = new Set(teams.map((team) => teamName(tidyName(team.name))));
-		return TEAM_COLORS.map(colorName).filter((preset) => !taken.has(preset));
-	});
-
-	const upcoming = $derived(nextMatch(teams.length, matches));
+	const upcoming = $derived(nextMatch(editor.teams.length, editor.matches));
 	const upcomingPairs = $derived(
 		upcoming
 			? upcoming.stayers.flatMap((home) => upcoming.challengers.map((away) => ({ home, away })))
@@ -317,411 +150,57 @@
 
 	/** @type {import('@viniaraujo68/plinth/components').SelectOption[]} */
 	const mvpOptions = $derived(
-		[...playingIds]
-			.map((id) => ({ value: String(id), label: nameById.get(id) ?? '?' }))
+		[...editor.playingIds]
+			.map((id) => ({ value: String(id), label: editor.nameById.get(id) ?? '?' }))
 			.sort((a, b) => a.label.localeCompare(b.label, localeTag()))
 	);
 
 	/** @param {number} index */
-	function teamLabel(index) {
-		return teamName(tidyName(teams[index]?.name ?? '')) || `#${index + 1}`;
-	}
-
-	/** @param {number} index */
-	function tidyTeamName(index) {
-		if (teams[index]) teams[index].name = tidyName(teams[index].name);
-	}
-
-	/** @param {number} index */
 	function pickerTeam(index) {
-		return { name: teamLabel(index), color: teams[index]?.color ?? '' };
-	}
-
-	function openPicker() {
-		picker = newPicker(teams.map((team) => team.playerIds));
-	}
-
-	/** @param {number[][]} picked */
-	async function applyPicked(picked) {
-		if (
-			matches.length &&
-			!(await confirm({
-				title: t('picker.replaceTitle'),
-				description: t('picker.replaceBody'),
-				confirmLabel: t('picker.apply')
-			}))
-		) {
-			return;
-		}
-		teams = teams.map((team, index) => ({ ...team, playerIds: picked[index] ?? [] }));
-		reconcileKeepers();
-		picker = null;
-		activeTeam = 0;
-		editingGoal = null;
-		editingLineup = null;
+		return { name: editor.teamLabel(index), color: editor.teams[index]?.color ?? '' };
 	}
 
 	/** @param {string} value */
 	function pickDate(value) {
-		date = value;
-		showDateInput = false;
+		editor.date = value;
+		editor.showDateInput = false;
 	}
 
 	const dateChoice = $derived(
-		showDateInput ? 'other' : date === today ? 'today' : date === yesterday ? 'yesterday' : 'other'
+		editor.showDateInput
+			? 'other'
+			: editor.date === editor.today
+				? 'today'
+				: editor.date === editor.yesterday
+					? 'yesterday'
+					: 'other'
 	);
 
 	/** @param {string} choice */
 	function pickDateChoice(choice) {
-		if (choice === 'today') pickDate(today);
-		else if (choice === 'yesterday') pickDate(yesterday);
-		else showDateInput = true;
-	}
-
-	function addTeam() {
-		const name = freePresets[Math.floor(Math.random() * freePresets.length)] ?? '';
-		const fixedBefore = fixedKeepers;
-		teams = [...teams, { key: nextTeamKey(), name, color: '', playerIds: [], goalkeeperId: null }];
-		activeTeam = teams.length - 1;
-		if (balanceKeepers()) keepersChanged(fixedBefore);
-	}
-
-	/** @param {number} index */
-	async function removeTeam(index) {
-		const played = matches.filter((m) => m.home === index || m.away === index).length;
-		if (
-			played &&
-			!(await confirm({
-				title: t('day.removeTeamTitle', { name: teamLabel(index) }),
-				description: t('day.removeTeamBody', { count: played }),
-				confirmLabel: t('common.remove'),
-				danger: true
-			}))
-		) {
-			return;
-		}
-		const removedKeeper = teams[index]?.goalkeeperId ?? null;
-		const firstGone = matches.findIndex((m) => m.home === index || m.away === index);
-		teams = teams.filter((_, i) => i !== index);
-		/** @param {number} team */
-		const shift = (team) => (team > index ? team - 1 : team);
-		matches = matches
-			.filter((m) => m.home !== index && m.away !== index)
-			.map((m) => ({
-				...m,
-				home: shift(m.home),
-				away: shift(m.away),
-				lineupChanges: m.lineupChanges
-					.filter((c) => c.team !== index)
-					.map((c) => ({ ...c, team: shift(c.team) }))
-			}));
-		if (removedKeeper !== null) keeperIds = keeperIds.filter((id) => id !== removedKeeper);
-		if (firstGone !== -1) repropagate(firstGone);
-		const fixedBefore = fixedKeepers;
-		if (balanceKeepers()) keepersChanged(fixedBefore);
-		if (activeTeam >= teams.length) activeTeam = Math.max(0, teams.length - 1);
-		openMatches = [];
-		editingGoal = null;
-		editingLineup = null;
-	}
-
-	/**
-	 * @param {number} from
-	 * @param {number} to
-	 */
-	function moveTeam(from, to) {
-		if (from === to || to < 0 || to >= teams.length) return;
-		const order = teams.map((_, index) => index);
-		order.splice(to, 0, ...order.splice(from, 1));
-		const position = new Map(order.map((previous, index) => [previous, index]));
-		teams = order.map((previous) => teams[previous]);
-		matches = matches.map((m) => ({
-			...m,
-			home: position.get(m.home) ?? m.home,
-			away: position.get(m.away) ?? m.away,
-			lineupChanges: m.lineupChanges.map((c) => ({ ...c, team: position.get(c.team) ?? c.team }))
-		}));
-		activeTeam = position.get(activeTeam) ?? activeTeam;
-	}
-
-	/** @param {number} playerId */
-	function togglePlayer(playerId) {
-		const current = assigned.get(playerId);
-		editingGoal = null;
-		if (keeperIds.includes(playerId)) {
-			const fixedBefore = fixedKeepers;
-			autoFixed = autoFixed.filter((id) => id !== playerId);
-			if (current === activeTeam) makeRotating(playerId);
-			else makeFixed(playerId, activeTeam);
-			keepersChanged(fixedBefore);
-			return;
-		}
-		teams = teams.map((team, index) => {
-			if (index === current) {
-				return { ...team, playerIds: team.playerIds.filter((id) => id !== playerId) };
-			}
-			if (index === activeTeam && current !== activeTeam) {
-				return { ...team, playerIds: [...team.playerIds, playerId] };
-			}
-			return team;
-		});
+		if (choice === 'today') pickDate(editor.today);
+		else if (choice === 'yesterday') pickDate(editor.yesterday);
+		else editor.showDateInput = true;
 	}
 
 	/** @param {number} home @param {number} away */
 	async function addMatch(home, away) {
-		matches = [
-			...matches,
-			{ home, away, homeScore: 0, awayScore: 0, goals: [], lineupChanges: [] }
-		];
-		repropagate(matches.length - 1);
-		openMatches = [matches.length - 1];
-		editingGoal = null;
-		editingLineup = null;
+		editor.addMatch(home, away);
 		await tick();
 		document
-			.getElementById(`match-${matches.length - 1}`)
+			.getElementById(`match-${editor.matches.length - 1}`)
 			?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-	}
-
-	/** @param {number} index */
-	function isOpen(index) {
-		return openMatches.includes(index);
-	}
-
-	/** @param {number} index */
-	function toggleMatch(index) {
-		openMatches = openMatches.includes(index)
-			? openMatches.filter((i) => i !== index)
-			: [...openMatches, index];
-		if (editingGoal?.match === index) editingGoal = null;
-		if (editingLineup === index) editingLineup = null;
-	}
-
-	/** @param {number} index */
-	async function removeMatch(index) {
-		const match = matches[index];
-		const recorded =
-			Number(match.homeScore) > 0 ||
-			Number(match.awayScore) > 0 ||
-			match.goals.length > 0 ||
-			match.lineupChanges.length > 0;
-		if (
-			recorded &&
-			!(await confirm({
-				title: t('day.removeMatchTitle', { n: index + 1 }),
-				description: `${teamLabel(match.home)} ${match.homeScore} x ${match.awayScore} ${teamLabel(match.away)}`,
-				confirmLabel: t('common.remove'),
-				danger: true
-			}))
-		) {
-			return;
-		}
-		matches = matches.filter((_, i) => i !== index);
-		repropagate(index);
-		openMatches = openMatches.filter((i) => i !== index).map((i) => (i > index ? i - 1 : i));
-		editingGoal = null;
-		editingLineup = null;
-	}
-
-	/** @param {number} from */
-	function repropagate(from) {
-		matches = propagateGoalkeepers(matches, from, keeperSetup);
-		autoRotation ||= !anyGoalkeeper(matches);
-	}
-
-	function refreshKeepers() {
-		matches = refreshGoalkeepers(matches, keeperSetup);
-		autoRotation ||= !anyGoalkeeper(matches);
-	}
-
-	/** @param {(number|null)[]} fixedBefore */
-	function settleKeepers(fixedBefore) {
-		const from = matches.findIndex((m) =>
-			[m.home, m.away].some((team) => fixedKeepers[team] !== fixedBefore[team])
-		);
-		refreshKeepers();
-		if (from !== -1) repropagate(from);
-	}
-
-	function toggleKeeperPicking() {
-		pickingKeepers = !pickingKeepers;
-		showAllKeepers = false;
-	}
-
-	function keeperCounts() {
-		return `${keeperIds.length}:${teams.length}`;
-	}
-
-	function balanceKeepers(keeperAddedOrRemoved = false) {
-		autoRotation ||= !anyGoalkeeper(matches);
-		autoFixed = autoFixed.filter((id) => fixedKeepers.includes(id));
-		if (!keeperAddedOrRemoved && keeperCounts() === balancedCounts) return false;
-		balancedCounts = keeperCounts();
-		if (keeperIds.length < teams.length) {
-			const reverted = autoFixed;
-			for (const id of reverted) releaseAutoFixed(id);
-			autoFixed = [];
-			return reverted.length > 0;
-		}
-		if (keeperIds.length > teams.length || !autoRotation || loadedWithKeepers) return false;
-		const open = teams.flatMap((team, index) => (team.goalkeeperId === null ? [index] : []));
-		const fixing = rotatingKeepers.filter((id) => !assigned.has(id)).slice(0, open.length);
-		fixing.forEach((id, index) => makeFixed(id, open[index]));
-		autoFixed = [...autoFixed, ...fixing];
-		return fixing.length > 0;
-	}
-
-	/** @param {(number|null)[]} fixedBefore */
-	function keepersChanged(fixedBefore) {
-		balanceKeepers();
-		autoRotation ||= !anyGoalkeeper(matches);
-		if (autoRotation) repropagate(0);
-		else settleKeepers(fixedBefore);
-	}
-
-	/** @param {number} matchIndex @param {'home'|'away'} side @param {number} team */
-	function setMatchTeam(matchIndex, side, team) {
-		const match = matches[matchIndex];
-		match[side] = team;
-		if (match.home !== match.away) repropagate(matchIndex);
-	}
-
-	/** @param {number} playerId @param {number} team */
-	function makeFixed(playerId, team) {
-		const replaced = teams[team].goalkeeperId;
-		const left = fixedKeepers.indexOf(playerId);
-		const bumped =
-			replaced !== null && replaced !== playerId && autoFixed.includes(replaced) ? replaced : null;
-		teams = teams.map((t, index) => {
-			if (index === team) {
-				const kept = t.playerIds.filter((id) => id !== bumped);
-				const playerIds = kept.includes(playerId) ? kept : [...kept, playerId];
-				return { ...t, playerIds, goalkeeperId: playerId };
-			}
-			return {
-				...t,
-				playerIds: t.playerIds.filter((id) => id !== playerId),
-				goalkeeperId: t.goalkeeperId === playerId ? null : t.goalkeeperId
-			};
-		});
-		if (left !== -1 && left !== team) dropOutChanges(playerId, left);
-		if (bumped !== null) {
-			dropOutChanges(bumped, team);
-			if (left !== -1 && left !== team) {
-				const target = teams[left];
-				teams[left] = { ...target, playerIds: [...target.playerIds, bumped], goalkeeperId: bumped };
-			}
-		} else if (replaced !== null && replaced !== playerId) {
-			keeperIds = keeperIds.filter((id) => id !== replaced);
-		}
-	}
-
-	/** @param {number} playerId */
-	function releaseAutoFixed(playerId) {
-		const team = fixedKeepers.indexOf(playerId);
-		makeRotating(playerId);
-		if (team !== -1) dropOutChanges(playerId, team);
-	}
-
-	/** @param {number} playerId @param {number} team */
-	function dropOutChanges(playerId, team) {
-		matches = matches.map((m) => ({
-			...m,
-			lineupChanges: m.lineupChanges.filter(
-				(c) => c.kind !== 'out' || c.playerId !== playerId || c.team !== team
-			)
-		}));
-	}
-
-	/** @param {number} playerId */
-	function makeRotating(playerId) {
-		teams = teams.map((t) => ({
-			...t,
-			playerIds: t.playerIds.filter((id) => id !== playerId),
-			goalkeeperId: t.goalkeeperId === playerId ? null : t.goalkeeperId
-		}));
-	}
-
-	function reconcileKeepers() {
-		const fixedBefore = fixedKeepers;
-		teams = teams.map((t) => ({
-			...t,
-			goalkeeperId:
-				t.goalkeeperId !== null && t.playerIds.includes(t.goalkeeperId) ? t.goalkeeperId : null
-		}));
-		keeperIds = keeperIds.filter((id) => {
-			const team = assigned.get(id);
-			if (!fixedBefore.includes(id) || team === undefined || teams[team].goalkeeperId === id) return true;
-			if (teams[team].goalkeeperId !== null) return false;
-			teams[team].goalkeeperId = id;
-			return true;
-		});
-		autoFixed = autoFixed.filter((id) => fixedKeepers.indexOf(id) === fixedBefore.indexOf(id));
-		balanceKeepers();
-		settleKeepers(fixedBefore);
-	}
-
-	/** @param {number} playerId */
-	function toggleKeeper(playerId) {
-		if (keeperIds.includes(playerId)) {
-			removeKeeper(playerId);
-			return;
-		}
-		const fixedBefore = fixedKeepers;
-		keeperIds = [...keeperIds, playerId];
-		const team = assigned.get(playerId);
-		if (team !== undefined) makeFixed(playerId, team);
-		balanceKeepers(true);
-		keepersChanged(fixedBefore);
-	}
-
-	/** @param {number} playerId */
-	function removeKeeper(playerId) {
-		const fixedBefore = fixedKeepers;
-		if (autoFixed.includes(playerId)) releaseAutoFixed(playerId);
-		keeperIds = keeperIds.filter((id) => id !== playerId);
-		teams = teams.map((t) => (t.goalkeeperId === playerId ? { ...t, goalkeeperId: null } : t));
-		balanceKeepers(true);
-		keepersChanged(fixedBefore);
-	}
-
-	/** @param {number} playerId */
-	function keeperMode(playerId) {
-		const team = fixedKeepers.indexOf(playerId);
-		return team === -1 ? 'rotating' : String(team);
-	}
-
-	/** @param {number} playerId @param {string|null} mode */
-	function setKeeperMode(playerId, mode) {
-		if (mode === null || mode === keeperMode(playerId)) return;
-		const fixedBefore = fixedKeepers;
-		autoFixed = autoFixed.filter((id) => id !== playerId);
-		if (mode === 'rotating') makeRotating(playerId);
-		else makeFixed(playerId, Number(mode));
-		keepersChanged(fixedBefore);
-	}
-
-	/** @param {number} matchIndex @param {number} team @param {string|null} keeper */
-	function setMatchKeeper(matchIndex, team, keeper) {
-		matches = setGoalkeeper(
-			matches,
-			matchIndex,
-			team,
-			keeper === null ? null : Number(keeper),
-			keeperSetup
-		);
-		autoRotation = !anyGoalkeeper(matches);
 	}
 
 	/** @param {number} team */
 	function fixedKeeperName(team) {
-		const keeper = fixedKeepers[team];
-		return keeper == null ? '?' : (nameById.get(keeper) ?? '?');
+		const keeper = editor.fixedKeepers[team];
+		return keeper == null ? '?' : (editor.nameById.get(keeper) ?? '?');
 	}
 
 	/** @param {MatchDraft} match */
 	function showsKeepers(match) {
-		return rotatingKeepers.length > 0 && rotatingSides(match, keeperSetup).length > 0;
+		return editor.rotatingKeepers.length > 0 && rotatingSides(match, editor.keeperSetup).length > 0;
 	}
 
 	/** @param {MatchDraft} match @param {number} index */
@@ -735,146 +214,67 @@
 		return match.lineupChanges.filter((c) => c.kind !== GOALKEEPER);
 	}
 
-	/** @param {number} matchIndex @param {'home'|'away'} side @param {number} delta */
-	function bumpScore(matchIndex, side, delta) {
-		const match = matches[matchIndex];
-		if (delta < 0 && goalTally(match, teamOf)[side] >= scoreOf(match, side)) {
-			const last = match.goals.findLastIndex((goal) => creditedSide(match, goal, teamOf) === side);
-			if (last !== -1) {
-				removeGoal(matchIndex, last);
-				return;
-			}
-		}
-		shiftScore(match, side, delta);
-	}
-
 	/** @param {MatchDraft} match @param {'home'|'away'} side @param {HTMLInputElement} input @param {boolean} commit */
 	function typeScore(match, side, input, commit) {
 		if (input.value !== '') setScore(match, side, Number(input.value));
 		if (commit) input.value = String(scoreOf(match, side));
 	}
 
-	/** @param {number} matchIndex @param {number} playerId */
-	function addGoal(matchIndex, playerId) {
-		const match = matches[matchIndex];
-		/** @type {GoalDraft} */
-		const goal = { playerId, ownGoal: false, assistId: null };
-		const side = creditedSide(match, goal, teamOf);
-		if (side === null) return;
-		moveGoalCredit(match, null, side, teamOf);
-		match.goals = [...match.goals, goal];
-		editingGoal = trackAssists ? { match: matchIndex, goal: match.goals.length - 1 } : null;
-	}
-
-	/** @param {number} matchIndex @param {number} goalIndex */
-	function removeGoal(matchIndex, goalIndex) {
-		const match = matches[matchIndex];
-		moveGoalCredit(match, creditedSide(match, match.goals[goalIndex], teamOf), null, teamOf);
-		match.goals = match.goals.filter((_, i) => i !== goalIndex);
-		editingGoal = null;
-	}
-
-	/** @param {number} matchIndex @param {number} goalIndex */
-	function toggleOwnGoal(matchIndex, goalIndex) {
-		const match = matches[matchIndex];
-		const goal = match.goals[goalIndex];
-		const from = creditedSide(match, goal, teamOf);
-		if (from) moveGoalCredit(match, from, from === 'home' ? 'away' : 'home', teamOf);
-		goal.ownGoal = !goal.ownGoal;
-		if (goal.ownGoal) goal.assistId = null;
-	}
-
-	/** @param {number} matchIndex @param {number} goalIndex @param {number|null} assistId */
-	function setAssist(matchIndex, goalIndex, assistId) {
-		const goal = matches[matchIndex].goals[goalIndex];
-		goal.assistId = goal.assistId === assistId ? null : assistId;
-		editingGoal = null;
-	}
-
-	/** @param {number} matchIndex @param {number} goalIndex */
-	function openGoal(matchIndex, goalIndex) {
-		editingGoal =
-			editingGoal && editingGoal.match === matchIndex && editingGoal.goal === goalIndex
-				? null
-				: { match: matchIndex, goal: goalIndex };
-	}
-
 	/** @param {MatchDraft} match @param {GoalDraft} goal */
 	function assistOptions(match, goal) {
-		const team = matchTeamOf(match, goal.playerId, teamOf);
+		const team = matchTeamOf(match, goal.playerId, editor.teamOf);
 		if (team === undefined) return [];
 		return sidePlayers(match, team).filter((player) => player.id !== goal.playerId);
-	}
-
-	/** @param {MatchDraft} match */
-	function mismatched(match) {
-		if (!trackScorers) return false;
-		const tally = goalTally(match, teamOf);
-		return tally.home !== match.homeScore || tally.away !== match.awayScore;
 	}
 
 	/** @param {number[]} ids */
 	function namedPlayers(ids) {
 		return ids
-			.map((id) => ({ id, name: nameById.get(id) ?? '?' }))
+			.map((id) => ({ id, name: editor.nameById.get(id) ?? '?' }))
 			.sort((a, b) => a.name.localeCompare(b.name, localeTag()));
 	}
 
 	/** @param {number} team */
 	function teamPlayers(team) {
-		return namedPlayers(teams[team]?.playerIds ?? []);
+		return namedPlayers(editor.teams[team]?.playerIds ?? []);
 	}
 
 	/** @param {MatchDraft} match @param {number} team */
 	function sidePlayers(match, team) {
 		return namedPlayers([
-			...(teams[team]?.playerIds ?? []).filter((id) => !leftOut(match, id)),
+			...(editor.teams[team]?.playerIds ?? []).filter((id) => !editor.leftOut(match, id)),
 			...match.lineupChanges
 				.filter((c) => c.kind !== 'out' && c.team === team)
 				.map((c) => c.playerId)
 		]);
 	}
 
-	/** @param {MatchDraft} match @param {LineupChangeDraft} change */
-	function lineupChangeValid(match, change) {
-		if (change.team !== match.home && change.team !== match.away) return false;
-		const team = assigned.get(change.playerId);
-		if (change.kind === 'out') return team === change.team;
-		if (change.kind === GOALKEEPER) return goalkeeperChangeValid(match, change, keeperSetup);
-		return team !== match.home && team !== match.away;
-	}
-
-	/** @param {MatchDraft} match @param {number} playerId */
-	function leftOut(match, playerId) {
-		return match.lineupChanges.some((c) => c.playerId === playerId && c.kind === 'out');
-	}
-
 	/** @param {LineupChangeDraft} change */
 	function lineupChangeLabel(change) {
-		const name = nameById.get(change.playerId) ?? '?';
+		const name = editor.nameById.get(change.playerId) ?? '?';
 		if (change.kind === GOALKEEPER) return name;
 		return `${change.kind === 'in' ? '+' : '−'}${name}`;
 	}
 
 	/** @param {LineupChangeDraft} change */
 	function lineupChangeTitle(change) {
-		const name = nameById.get(change.playerId) ?? '?';
+		const name = editor.nameById.get(change.playerId) ?? '?';
 		if (change.kind === GOALKEEPER) return t('day.keptGoal', { name });
 		return t(change.kind === 'in' ? 'day.completedTeam' : 'day.satOut', { name });
 	}
 
 	/** @param {LineupChangeDraft} change */
 	function staleLabel(change) {
-		const name = nameById.get(change.playerId) ?? '?';
+		const name = editor.nameById.get(change.playerId) ?? '?';
 		return t(change.kind === GOALKEEPER ? 'day.goalkeeperStale' : 'day.lineupStale', { name });
 	}
 
 	/** @param {MatchDraft} match */
 	function completerOptions(match) {
 		const changed = new Set(match.lineupChanges.map((c) => c.playerId));
-		return rosterPlayers
+		return editor.rosterPlayers
 			.filter((p) => !changed.has(p.id))
-			.map((p) => ({ player: p, team: assigned.get(p.id) }))
+			.map((p) => ({ player: p, team: editor.assigned.get(p.id) }))
 			.filter(({ team }) => team !== match.home && team !== match.away)
 			.sort(
 				(a, b) =>
@@ -886,61 +286,21 @@
 				label:
 					team === undefined
 						? player.name
-						: t('common.withNote', { label: player.name, note: teamLabel(team) })
+						: t('common.withNote', { label: player.name, note: editor.teamLabel(team) })
 			}));
 	}
 
 	/** @param {MatchDraft} match @param {number} team */
 	function replacedOptions(match, team) {
 		return teamPlayers(team)
-			.filter((player) => !leftOut(match, player.id))
+			.filter((player) => !editor.leftOut(match, player.id))
 			.map((player) => ({ value: String(player.id), label: player.name }));
 	}
 
 	/** @param {number} matchIndex */
 	function openLineup(matchIndex) {
 		matchMenus[matchIndex]?.close();
-		completerPick = { home: null, away: null };
-		replacedPick = { home: null, away: null };
-		editingGoal = null;
-		editingLineup = editingLineup === matchIndex ? null : matchIndex;
-	}
-
-	/** @param {number} matchIndex @param {LineupChangeDraft[]} changes */
-	function putLineupChanges(matchIndex, changes) {
-		const match = matches[matchIndex];
-		const ids = new Set(changes.map((c) => c.playerId));
-		match.lineupChanges = [...match.lineupChanges.filter((c) => !ids.has(c.playerId)), ...changes];
-	}
-
-	/** @param {number} matchIndex @param {number} playerId */
-	function removeLineupChange(matchIndex, playerId) {
-		const match = matches[matchIndex];
-		match.lineupChanges = match.lineupChanges.filter((c) => c.playerId !== playerId);
-		refreshKeepers();
-	}
-
-	/** @param {number} matchIndex @param {number} team @param {number} playerId */
-	function toggleLeftOut(matchIndex, team, playerId) {
-		if (leftOut(matches[matchIndex], playerId)) removeLineupChange(matchIndex, playerId);
-		else putLineupChanges(matchIndex, [{ playerId, team, kind: 'out' }]);
-		refreshKeepers();
-	}
-
-	/** @param {number} matchIndex @param {'home'|'away'} side */
-	function addCompleter(matchIndex, side) {
-		const match = matches[matchIndex];
-		const completer = completerPick[side];
-		if (completer === null) return;
-		const team = side === 'home' ? match.home : match.away;
-		/** @type {LineupChangeDraft[]} */
-		const changes = [{ playerId: Number(completer), team, kind: 'in' }];
-		const replaced = replacedPick[side];
-		if (replaced !== null) changes.push({ playerId: Number(replaced), team, kind: 'out' });
-		putLineupChanges(matchIndex, changes);
-		refreshKeepers();
-		completerPick[side] = null;
-		replacedPick[side] = null;
+		editor.openLineup(matchIndex);
 	}
 
 	/** @param {MatchDraft} match @param {number} playerId */
@@ -955,7 +315,9 @@
 		addingPlayer = true;
 		try {
 			const created = await post(`/groups/${groupId}/players`, { name });
-			players = [...players, created].sort((a, b) => a.name.localeCompare(b.name, localeTag()));
+			editor.players = [...editor.players, created].sort((a, b) =>
+				a.name.localeCompare(b.name, localeTag())
+			);
 			use(created);
 		} catch (e) {
 			toast.error(errorMessage(e));
@@ -967,14 +329,14 @@
 	function addPlayer() {
 		return createPlayer(query, (created) => {
 			query = '';
-			if (!assigned.has(created.id)) togglePlayer(created.id);
+			if (!editor.assigned.has(created.id)) editor.togglePlayer(created.id);
 		});
 	}
 
 	function addKeeperPlayer() {
 		return createPlayer(keeperQuery, (created) => {
 			keeperQuery = '';
-			if (!keeperIds.includes(created.id)) toggleKeeper(created.id);
+			if (!editor.keeperIds.includes(created.id)) editor.toggleKeeper(created.id);
 		});
 	}
 
@@ -985,7 +347,7 @@
 		try {
 			const created = await post(`/groups/${groupId}/venues`, { name });
 			venues = [...venues, created].sort((a, b) => a.name.localeCompare(b.name, localeTag()));
-			venueId = String(created.id);
+			editor.venueId = String(created.id);
 			newVenue = '';
 			showNewVenue = false;
 		} catch (e) {
@@ -995,131 +357,11 @@
 		}
 	}
 
-	/** @param {MatchDraft} match @param {GoalDraft} goal */
-	function assistOffSide(match, goal) {
-		return (
-			!goal.ownGoal &&
-			goal.assistId !== null &&
-			matchTeamOf(match, goal.assistId, teamOf) !== matchTeamOf(match, goal.playerId, teamOf)
-		);
-	}
-
-	/** @param {MatchDraft} match @param {GoalDraft} goal */
-	function fixableAssist(match, goal) {
-		return assistOffSide(match, goal) && creditedSide(match, goal, teamOf) !== null;
-	}
-
-	const problems = $derived.by(() => {
-		/** @type {string[]} */
-		const found = [];
-		if (picker) found.push(t('picker.unfinished'));
-		if (!dateInRange) found.push(t('day.dateOutOfRange'));
-		if (sameDay) found.push(t('day.dateTaken', { date: formatMatchdayDate(sameDay.date) }));
-		if (teams.length < 2) found.push(t('day.needTwoTeams'));
-		if (teams.some((team) => !team.name.trim())) found.push(t('day.needTeamName'));
-		const names = teams.map((team) => teamName(tidyName(team.name))).filter(Boolean);
-		if (new Set(names).size !== names.length) found.push(t('day.duplicateTeamName'));
-		if (matches.some((m) => m.home === m.away)) found.push(t('day.sameTeamTwice'));
-		if (teams.length > MAX_TEAMS) found.push(t('day.tooManyTeams', { max: MAX_TEAMS }));
-		if (teams.some((team) => team.playerIds.length > MAX_TEAM_PLAYERS)) {
-			found.push(t('day.tooManyPlayers', { max: MAX_TEAM_PLAYERS }));
-		}
-		if (matches.some((m) => m.goals.length > m.homeScore + m.awayScore)) {
-			found.push(t('day.tooManyGoals'));
-		}
-		for (const [index, match] of matches.entries()) {
-			const ids = match.lineupChanges.map((c) => c.playerId);
-			const twice = ids.find((id, at) => ids.indexOf(id) !== at);
-			if (twice !== undefined) {
-				found.push(
-					t('day.duplicateChangeProblem', { n: index + 1, name: nameById.get(twice) ?? '?' })
-				);
-				break;
-			}
-		}
-		for (const [index, match] of matches.entries()) {
-			const stale = match.lineupChanges.find((c) => !lineupChangeValid(match, c));
-			if (stale) {
-				found.push(
-					t(stale.kind === GOALKEEPER ? 'day.goalkeeperStaleProblem' : 'day.lineupStaleProblem', {
-						n: index + 1,
-						name: nameById.get(stale.playerId) ?? '?'
-					})
-				);
-				break;
-			}
-		}
-		for (const [index, match] of matches.entries()) {
-			const stray = match.goals.find((goal) => creditedSide(match, goal, teamOf) === null);
-			if (stray) {
-				found.push(
-					t(
-						leftOut(match, stray.playerId)
-							? 'day.goalLeftOutProblem'
-							: 'day.goalOffMatchProblem',
-						{ n: index + 1, name: nameById.get(stray.playerId) ?? '?' }
-					)
-				);
-				break;
-			}
-		}
-		for (const [index, match] of matches.entries()) {
-			const stray = match.goals.find((goal) => assistOffSide(match, goal));
-			if (stray?.assistId) {
-				found.push(
-					t('day.assistOffSideProblem', {
-						n: index + 1,
-						name: nameById.get(stray.assistId) ?? '?'
-					})
-				);
-				break;
-			}
-		}
-		return found;
-	});
-
-	const mismatchCount = $derived(matches.filter(mismatched).length);
-	const canSave = $derived(!problems.length && matches.length > 0);
-
-	const savedTeams = $derived.by(() => {
-		const used = teams
-			.map((_, index) => index)
-			.filter(
-				(index) =>
-					teams[index].playerIds.length > 0 ||
-					matches.some((m) => m.home === index || m.away === index)
-			);
-		return used.length >= 2 ? used : teams.map((_, index) => index);
-	});
-
 	// svelte-ignore state_referenced_locally
 	const draft = createFormDraft(draftKey(groupId, editing ? matchday?.id : null));
 
-	function formState() {
-		return {
-			date,
-			venueId,
-			mvpId,
-			notes,
-			trackingLevel,
-			teams: teams.map((team) => ({
-				name: team.name,
-				color: team.color,
-				playerIds: [...team.playerIds],
-				goalkeeperId: team.goalkeeperId
-			})),
-			keeperIds: [...keeperIds],
-			matches: matches.map((m) => ({
-				...m,
-				goals: m.goals.map((g) => ({ ...g })),
-				lineupChanges: m.lineupChanges.map((c) => ({ ...c }))
-			})),
-			picker
-		};
-	}
-
-	const stateJson = $derived(JSON.stringify(formState()));
-	let pristineJson = $state(JSON.stringify(formState()));
+	const stateJson = $derived(JSON.stringify(editor.formState()));
+	let pristineJson = $state(JSON.stringify(editor.formState()));
 	let formLocale = i18n.locale;
 
 	$effect(() => {
@@ -1127,7 +369,7 @@
 		if (locale === formLocale) return;
 		formLocale = locale;
 		if (editing) return;
-		teams = teams.map((team) => ({ ...team, name: teamName(team.name) }));
+		editor.teams = editor.teams.map((team) => ({ ...team, name: teamName(team.name) }));
 		const pristine = JSON.parse(pristineJson);
 		pristine.teams = pristine.teams.map((/** @type {TeamDraft} */ team) => ({
 			...team,
@@ -1137,41 +379,7 @@
 	});
 	const dirty = $derived(stateJson !== pristineJson);
 
-	/** @param {import('$lib/formDraft.svelte.js').DraftState|null} s */
-	function applyDraft(s) {
-		if (!s) return;
-		date = s.date;
-		showDateInput = date !== today && date !== yesterday;
-		venueId = s.venueId;
-		mvpId = s.mvpId;
-		notes = s.notes;
-		trackingLevel = s.trackingLevel ?? trackingLevel;
-		teams = s.teams.map((team) => ({
-			key: nextTeamKey(),
-			name: team.name,
-			color: explicitTeamColor(team.color),
-			playerIds: team.playerIds,
-			goalkeeperId: team.goalkeeperId
-		}));
-		keeperIds = s.keeperIds;
-		matches = s.matches.map((m) => ({
-			...m,
-			homeScore: clampScore(m.homeScore),
-			awayScore: clampScore(m.awayScore)
-		}));
-		autoRotation = !anyGoalkeeper(matches);
-		autoFixed = [];
-		balancedCounts = keeperCounts();
-		pickingKeepers = false;
-		showAllKeepers = false;
-		picker = restorePicker(s.picker, new Set(rosterPlayers.map((p) => p.id)), teams.length);
-		activeTeam = 0;
-		openMatches = matches.length ? [matches.length - 1] : [];
-		editingGoal = null;
-		editingLineup = null;
-	}
-
-	const restoreDraft = () => applyDraft(draft.take(date));
+	const restoreDraft = () => editor.applyDraft(draft.take(editor.date));
 
 	let leaveConfirmed = false;
 
@@ -1228,7 +436,7 @@
 	}
 
 	function onVisibilityChange() {
-		if (document.visibilityState === 'visible') refreshNow();
+		if (document.visibilityState === 'visible') editor.refreshNow();
 	}
 
 	/** @param {KeyboardEvent} ev */
@@ -1238,43 +446,13 @@
 
 	async function save() {
 		formError = '';
-		if (!canSave) {
-			formError = problems[0] ?? t('day.needMatch');
+		if (!editor.canSave) {
+			formError = editor.problems[0] ?? t('day.needMatch');
 			return;
 		}
 		draft.save(stateJson);
 		submitting = true;
-		const position = new Map(savedTeams.map((teamIndex, index) => [teamIndex, index]));
-		const payload = {
-			date,
-			venue_id: venueId ? Number(venueId) : null,
-			mvp_player_id: mvpPlaying ? Number(mvpId) : null,
-			notes,
-			tracking_level: trackingLevel,
-			teams: savedTeams.map((index) => ({
-				name: tidyName(teams[index].name),
-				color: teams[index].color,
-				player_ids: [...teams[index].playerIds],
-				goalkeeper_id: teams[index].goalkeeperId
-			})),
-			matches: matches.map((m) => ({
-				home_team_index: position.get(m.home) ?? m.home,
-				away_team_index: position.get(m.away) ?? m.away,
-				home_score: m.homeScore,
-				away_score: m.awayScore,
-				goals: m.goals.map((g) => ({
-					player_id: g.playerId,
-					own_goal: g.ownGoal,
-					assist_player_id: g.ownGoal ? null : g.assistId
-				})),
-				lineup_changes: m.lineupChanges.map((c) => ({
-					team_index: position.get(c.team) ?? c.team,
-					player_id: c.playerId,
-					kind: c.kind
-				}))
-			}))
-		};
-		const ok = await onsubmit(payload);
+		const ok = await onsubmit(editor.payload());
 		if (ok === false) {
 			submitting = false;
 			return;
@@ -1283,7 +461,7 @@
 	}
 </script>
 
-<svelte:window onpagehide={onPageHide} onfocus={refreshNow} onstorage={draft.watch} />
+<svelte:window onpagehide={onPageHide} onfocus={editor.refreshNow} onstorage={draft.watch} />
 
 {#snippet scoreStepper(
 	/** @type {number} */ index,
@@ -1291,8 +469,11 @@
 	/** @type {'home'|'away'} */ side
 )}
 	<div class="stepper {side}-score">
-		<button type="button" class="stepbtn" aria-label="-" onclick={() => bumpScore(index, side, -1)}
-			>−</button
+		<button
+			type="button"
+			class="stepbtn"
+			aria-label="-"
+			onclick={() => editor.bumpScore(index, side, -1)}>−</button
 		>
 		<input
 			class="scoreinput"
@@ -1305,8 +486,11 @@
 			onchange={(event) => typeScore(match, side, event.currentTarget, true)}
 			aria-label={t(side === 'home' ? 'standings.goalsFor' : 'standings.goalsAgainst')}
 		/>
-		<button type="button" class="stepbtn" aria-label="+" onclick={() => bumpScore(index, side, 1)}
-			>+</button
+		<button
+			type="button"
+			class="stepbtn"
+			aria-label="+"
+			onclick={() => editor.bumpScore(index, side, 1)}>+</button
 		>
 	</div>
 {/snippet}
@@ -1318,7 +502,7 @@
 	{@const keeper = goalkeeperOf(match, team)}
 	<span class="gkpick">
 		<Icon name="glove" class="size-4 shrink-0 text-[var(--ink-muted)]" />
-		{#if fixedKeeperPlays(match, team, keeperSetup)}
+		{#if fixedKeeperPlays(match, team, editor.keeperSetup)}
 			<span class="gkfixed">{t('day.goalkeeperFixedNote', { name: fixedKeeperName(team) })}</span>
 		{:else}
 			<Select
@@ -1327,8 +511,8 @@
 				placeholder={t('day.noGoalkeeper')}
 				clearable={keeper !== null}
 				clearLabel={t('common.remove')}
-				aria-label={t('day.goalkeeperOf', { team: teamLabel(team) })}
-				onchange={(value) => setMatchKeeper(index, team, value)}
+				aria-label={t('day.goalkeeperOf', { team: editor.teamLabel(team) })}
+				onchange={(value) => editor.setMatchKeeper(index, team, value)}
 				class="min-w-0 flex-1"
 			/>
 		{/if}
@@ -1373,25 +557,25 @@
 					label={t('day.date')}
 					onchange={pickDateChoice}
 				/>
-				{#if showDateInput}
+				{#if editor.showDateInput}
 					<input
 						class="input mt-2 w-full"
 						type="date"
 						aria-label={t('day.date')}
 						min={MIN_DATE}
-						max={maxDate}
-						bind:value={date}
+						max={editor.maxDate}
+						bind:value={editor.date}
 						required
 					/>
 				{/if}
-				{#if sameDay}
+				{#if editor.sameDay}
 					<p class="mwarn">
-						{t('day.dateTaken', { date: formatMatchdayDate(sameDay.date) })}
-						<a class="link" href={`/groups/${groupId}/matchdays/new?edit=${sameDay.id}`}>
+						{t('day.dateTaken', { date: formatMatchdayDate(editor.sameDay.date) })}
+						<a class="link" href={`/groups/${groupId}/matchdays/new?edit=${editor.sameDay.id}`}>
 							{t('day.editSameDay')}
 						</a>
 					</p>
-				{:else if !dateInRange}
+				{:else if !editor.dateInRange}
 					<p class="mwarn">{t('day.dateOutOfRange')}</p>
 				{/if}
 			</div>
@@ -1401,9 +585,9 @@
 				<div class="venue-row">
 					<Select
 						options={venueOptions}
-						bind:value={() => venueId, (value) => (venueId = value ?? '')}
+						bind:value={() => editor.venueId, (value) => (editor.venueId = value ?? '')}
 						placeholder={t('day.noVenue')}
-						clearable={venueId !== ''}
+						clearable={editor.venueId !== ''}
 						clearLabel={t('common.remove')}
 						aria-labelledby="venue-label"
 						class="min-w-0 flex-1"
@@ -1437,10 +621,10 @@
 			<span class="blabel">{t('tracking.label')}</span>
 			<SegmentedControl
 				options={trackingLevelOptions()}
-				value={trackingLevel}
+				value={editor.trackingLevel}
 				label={t('tracking.label')}
 				onchange={(level) =>
-					(trackingLevel = /** @type {import('$lib/types.js').TrackingLevel} */ (level))}
+					(editor.trackingLevel = /** @type {import('$lib/types.js').TrackingLevel} */ (level))}
 			/>
 		</div>
 	</section>
@@ -1448,14 +632,14 @@
 	<section class="card flex flex-col gap-4 bg-base-100 p-5">
 		<div class="sec-head">
 			<h2 class="stitle">{t('day.teams')}</h2>
-			{#if !picker}
+			{#if !editor.picker}
 				<span class="flex items-center gap-2">
 					{#if !editing}
 						<button
 							type="button"
 							class="btn btn-sm btn-soft btn-primary"
 							disabled={!!draft.prompt}
-							onclick={openPicker}
+							onclick={editor.openPicker}
 						>
 							{t('picker.open')}
 						</button>
@@ -1463,8 +647,8 @@
 					<button
 						type="button"
 						class="btn btn-sm"
-						disabled={teams.length >= MAX_TEAMS}
-						onclick={addTeam}
+						disabled={editor.teams.length >= MAX_TEAMS}
+						onclick={editor.addTeam}
 					>
 						{t('day.addTeam')}
 					</button>
@@ -1472,45 +656,45 @@
 			{/if}
 		</div>
 
-		{#if picker}
+		{#if editor.picker}
 			<TeamPicker
-				bind:picker
+				bind:picker={editor.picker}
 				{groupId}
-				players={rosterPlayers}
-				teamCount={teams.length}
+				players={editor.rosterPlayers}
+				teamCount={editor.teams.length}
 				teamLook={pickerTeam}
-				onapply={applyPicked}
-				oncancel={() => (picker = null)}
+				onapply={editor.applyPicked}
+				oncancel={() => (editor.picker = null)}
 			/>
 		{:else}
 			<div
 				class="teamtabs"
 				role="group"
 				aria-label={t('day.teams')}
-				{@attach sortable({ onmove: moveTeam })}
+				{@attach sortable({ onmove: editor.moveTeam })}
 			>
-				{#each teams as team, index (team.key)}
-					<div class="teamtab" class:sel={activeTeam === index} data-sortable-item>
-						{#if teams.length > 1}
-							<DragHandle class="w-6" label={t('day.moveTeam', { name: teamLabel(index) })} />
+				{#each editor.teams as team, index (team.key)}
+					<div class="teamtab" class:sel={editor.activeTeam === index} data-sortable-item>
+						{#if editor.teams.length > 1}
+							<DragHandle class="w-6" label={t('day.moveTeam', { name: editor.teamLabel(index) })} />
 						{/if}
 						<button
 							type="button"
 							class="teamtab-pick"
-							class:after-grip={teams.length > 1}
-							aria-pressed={activeTeam === index}
-							onclick={() => (activeTeam = index)}
+							class:after-grip={editor.teams.length > 1}
+							aria-pressed={editor.activeTeam === index}
+							onclick={() => (editor.activeTeam = index)}
 						>
-							<TeamCrest name={teamLabel(index)} color={team.color} />
-							<span class="tname">{teamLabel(index)}</span>
+							<TeamCrest name={editor.teamLabel(index)} color={team.color} />
+							<span class="tname">{editor.teamLabel(index)}</span>
 							<span class="tcount">{team.playerIds.length}</span>
 						</button>
-						{#if teams.length > 2}
+						{#if editor.teams.length > 2}
 							<button
 								type="button"
 								class="teamtab-x hit-44"
-								aria-label={t('day.removeTeam', { name: teamLabel(index) })}
-								onclick={() => removeTeam(index)}
+								aria-label={t('day.removeTeam', { name: editor.teamLabel(index) })}
+								onclick={() => editor.removeTeam(index)}
 							>
 								<Icon name="close" class="size-3" />
 							</button>
@@ -1519,14 +703,14 @@
 				{/each}
 			</div>
 
-			{#if teams[activeTeam]}
+			{#if editor.teams[editor.activeTeam]}
 				<div class="block">
 					<label class="blabel" for="team-name">{t('day.teamName')}</label>
 					<input
 						id="team-name"
 						class="input w-full teamname"
-						bind:value={teams[activeTeam].name}
-						onblur={() => tidyTeamName(activeTeam)}
+						bind:value={editor.teams[editor.activeTeam].name}
+						onblur={() => editor.tidyTeamName(editor.activeTeam)}
 						maxlength="40"
 						autocapitalize="none"
 						autocomplete="off"
@@ -1539,18 +723,18 @@
 					</label>
 					<PlayerChipPicker
 						id="player-search"
-						players={rosterPlayers}
-						exactOnly={players}
+						players={editor.rosterPlayers}
+						exactOnly={editor.players}
 						bind:query
-						isOn={(id) => assigned.get(id) === activeTeam}
+						isOn={(id) => editor.assigned.get(id) === editor.activeTeam}
 						takenBy={(id) => {
-							const teamIndex = assigned.get(id);
+							const teamIndex = editor.assigned.get(id);
 							if (teamIndex === undefined) {
-								return keeperIds.includes(id) ? t('day.goalkeeperTag') : null;
+								return editor.keeperIds.includes(id) ? t('day.goalkeeperTag') : null;
 							}
-							return teamIndex === activeTeam ? null : teamLabel(teamIndex);
+							return teamIndex === editor.activeTeam ? null : editor.teamLabel(teamIndex);
 						}}
-						ontoggle={togglePlayer}
+						ontoggle={editor.togglePlayer}
 						placeholder={t('day.playerSearch')}
 						emptyLabel={t('day.noPlayersYet')}
 						createLabel={(name) => t('day.createPlayer', { name: tidyName(name) })}
@@ -1558,7 +742,7 @@
 						oncreate={addPlayer}
 					>
 						{#snippet after(/** @type {{ id: number, name: string }} */ player)}
-							{#if teams[activeTeam]?.goalkeeperId === player.id}
+							{#if editor.teams[editor.activeTeam]?.goalkeeperId === player.id}
 								<span class="gkmark" title={t('day.fixedGoalkeeper', { name: player.name })}>
 									<Icon name="glove" class="size-4" label={t('day.goalkeeper')} />
 								</span>
@@ -1574,10 +758,10 @@
 					<button
 						type="button"
 						class="btn btn-ghost btn-sm"
-						aria-expanded={pickingKeepers}
-						onclick={toggleKeeperPicking}
+						aria-expanded={editor.pickingKeepers}
+						onclick={editor.toggleKeeperPicking}
 					>
-						{#if pickingKeepers}
+						{#if editor.pickingKeepers}
 							{t('day.goalkeepersDone')}
 						{:else}
 							<Icon name="plus" class="size-4" />
@@ -1585,10 +769,10 @@
 						{/if}
 					</button>
 				</div>
-				{#if keeperIds.length}
+				{#if editor.keeperIds.length}
 					<ul class="keepers">
-						{#each keeperIds as playerId (playerId)}
-							{@const name = nameById.get(playerId) ?? '?'}
+						{#each editor.keeperIds as playerId (playerId)}
+							{@const name = editor.nameById.get(playerId) ?? '?'}
 							<li class="keeper">
 								<span class="kname">
 									<Icon name="glove" class="size-4 shrink-0 text-[var(--ink-muted)]" />
@@ -1596,16 +780,16 @@
 								</span>
 								<Select
 									options={keeperModeOptions}
-									value={keeperMode(playerId)}
+									value={editor.keeperMode(playerId)}
 									aria-label={t('day.goalkeeperModeLabel', { name })}
-									onchange={(mode) => setKeeperMode(playerId, mode)}
+									onchange={(mode) => editor.setKeeperMode(playerId, mode)}
 									class="min-w-0 flex-[0_1_16rem]"
 								/>
 								<button
 									type="button"
 									class="kx hit-44"
 									aria-label={t('day.removeGoalkeeper', { name })}
-									onclick={() => removeKeeper(playerId)}
+									onclick={() => editor.removeKeeper(playerId)}
 								>
 									<Icon name="close" class="size-3" />
 								</button>
@@ -1613,18 +797,18 @@
 						{/each}
 					</ul>
 				{/if}
-				{#if pickingKeepers}
+				{#if editor.pickingKeepers}
 					<PlayerChipPicker
 						id="keeper-search"
 						players={keeperCandidates}
-						exactOnly={players}
+						exactOnly={editor.players}
 						bind:query={keeperQuery}
-						isOn={(id) => keeperIds.includes(id)}
+						isOn={(id) => editor.keeperIds.includes(id)}
 						takenBy={(id) => {
-							const teamIndex = assigned.get(id);
-							return teamIndex === undefined ? null : teamLabel(teamIndex);
+							const teamIndex = editor.assigned.get(id);
+							return teamIndex === undefined ? null : editor.teamLabel(teamIndex);
 						}}
-						ontoggle={toggleKeeper}
+						ontoggle={editor.toggleKeeper}
 						placeholder={t('day.goalkeeperSearch')}
 						emptyLabel={t('day.noPlayersYet')}
 						createLabel={(name) => t('day.createPlayer', { name: tidyName(name) })}
@@ -1635,9 +819,9 @@
 						<button
 							type="button"
 							class="btn btn-ghost btn-sm self-start"
-							onclick={() => (showAllKeepers = !showAllKeepers)}
+							onclick={() => (editor.showAllKeepers = !editor.showAllKeepers)}
 						>
-							{showAllKeepers ? t('day.goalkeeperOnlyKeepers') : t('day.goalkeeperShowAll')}
+							{editor.showAllKeepers ? t('day.goalkeeperOnlyKeepers') : t('day.goalkeeperShowAll')}
 						</button>
 					{/if}
 				{/if}
@@ -1648,26 +832,32 @@
 	<section class="card flex flex-col gap-4 bg-base-100 p-5">
 		<h2 class="stitle">{t('day.matches')}</h2>
 
-		{#each matches as match, index (index)}
-			{#if !isOpen(index)}
+		{#each editor.matches as match, index (index)}
+			{#if !editor.isOpen(index)}
 				<button
 					type="button"
 					id="match-{index}"
 					class="mfold"
-					class:warn={mismatched(match)}
+					class:warn={editor.mismatched(match)}
 					aria-expanded="false"
 					aria-label={t('day.expandMatch', { n: index + 1 })}
-					onclick={() => toggleMatch(index)}
+					onclick={() => editor.toggleMatch(index)}
 				>
 					<span class="mnum">{index + 1}</span>
 					<span class="fteam home">
-						<span class="fname">{teamLabel(match.home)}</span>
-						<TeamCrest name={teamLabel(match.home)} color={teams[match.home]?.color} />
+						<span class="fname">{editor.teamLabel(match.home)}</span>
+						<TeamCrest
+							name={editor.teamLabel(match.home)}
+							color={editor.teams[match.home]?.color}
+						/>
 					</span>
 					<span class="fscore">{match.homeScore} x {match.awayScore}</span>
 					<span class="fteam away">
-						<TeamCrest name={teamLabel(match.away)} color={teams[match.away]?.color} />
-						<span class="fname">{teamLabel(match.away)}</span>
+						<TeamCrest
+							name={editor.teamLabel(match.away)}
+							color={editor.teams[match.away]?.color}
+						/>
+						<span class="fname">{editor.teamLabel(match.away)}</span>
 					</span>
 					<span class="fend">
 						{#if match.lineupChanges.some((c) => c.kind !== GOALKEEPER)}
@@ -1675,14 +865,14 @@
 								<Icon name="players" class="size-4" />
 							</span>
 						{/if}
-						{#if mismatched(match)}
+						{#if editor.mismatched(match)}
 							<Icon name="warning" class="size-4 text-[var(--ink-warning)]" />
 						{/if}
 						<Icon name="chevron" class="size-3" />
 					</span>
 				</button>
 			{:else}
-				<div class="match" class:warn={mismatched(match)} id="match-{index}">
+				<div class="match" class:warn={editor.mismatched(match)} id="match-{index}">
 					<div class="mtop">
 						<span class="mlabel">{t('day.matchNumber', { n: index + 1 })}</span>
 						<span class="flex items-center gap-1">
@@ -1690,7 +880,7 @@
 								type="button"
 								class="btn btn-ghost btn-sm hit-44"
 								aria-expanded="true"
-								onclick={() => toggleMatch(index)}
+								onclick={() => editor.toggleMatch(index)}
 							>
 								{t('day.collapseMatch')}
 							</button>
@@ -1718,7 +908,7 @@
 								type="button"
 								class="mx hit-44"
 								aria-label={t('day.removeMatch')}
-								onclick={() => removeMatch(index)}
+								onclick={() => editor.removeMatch(index)}
 							>
 								<Icon name="close" class="size-4" />
 							</button>
@@ -1727,10 +917,10 @@
 					<div class="mrow">
 						<select
 							class="select select-sm tsel home-team"
-							bind:value={() => match.home, (team) => setMatchTeam(index, 'home', team)}
+							bind:value={() => match.home, (team) => editor.setMatchTeam(index, 'home', team)}
 						>
-							{#each teams as _team, i (i)}
-								<option value={i}>{teamLabel(i)}</option>
+							{#each editor.teams as _team, i (i)}
+								<option value={i}>{editor.teamLabel(i)}</option>
 							{/each}
 						</select>
 
@@ -1742,10 +932,10 @@
 
 						<select
 							class="select select-sm tsel away-team"
-							bind:value={() => match.away, (team) => setMatchTeam(index, 'away', team)}
+							bind:value={() => match.away, (team) => editor.setMatchTeam(index, 'away', team)}
 						>
-							{#each teams as _team, i (i)}
-								<option value={i}>{teamLabel(i)}</option>
+							{#each editor.teams as _team, i (i)}
+								<option value={i}>{editor.teamLabel(i)}</option>
 							{/each}
 						</select>
 					</div>
@@ -1757,7 +947,7 @@
 						</div>
 					{/if}
 					{#snippet changeChip(/** @type {LineupChangeDraft} */ change)}
-						{@const valid = lineupChangeValid(match, change)}
+						{@const valid = editor.lineupChangeValid(match, change)}
 						<button
 							type="button"
 							class="lchip"
@@ -1794,14 +984,14 @@
 						</div>
 					{/if}
 
-					{#if editingLineup === index && match.home !== match.away}
+					{#if editor.editingLineup === index && match.home !== match.away}
 						<div class="goaledit">
 							<div class="ge-head">
 								<span class="ge-title">{t('day.lineupTitle', { n: index + 1 })}</span>
 								<button
 									type="button"
 									class="btn btn-ghost btn-sm hit-44"
-									onclick={() => (editingLineup = null)}
+									onclick={() => (editor.editingLineup = null)}
 								>
 									{t('common.close')}
 								</button>
@@ -1810,12 +1000,12 @@
 							{#each [match.home, match.away] as team, sideIndex (sideIndex)}
 								{@const side = sideIndex === 0 ? 'home' : 'away'}
 								{@const completers = match.lineupChanges.filter(
-									(c) => c.kind === 'in' && c.team === team && lineupChangeValid(match, c)
+									(c) => c.kind === 'in' && c.team === team && editor.lineupChangeValid(match, c)
 								)}
 								<div class="lside">
 									<span class="sidehead">
-										<TeamCrest name={teamLabel(team)} color={teams[team]?.color} />
-										{teamLabel(team)}
+										<TeamCrest name={editor.teamLabel(team)} color={editor.teams[team]?.color} />
+										{editor.teamLabel(team)}
 									</span>
 
 									{#if showsKeepers(match)}
@@ -1827,13 +1017,13 @@
 										<span class="blabel">{t('day.leftOut')}</span>
 										<div class="scorers">
 											{#each teamPlayers(team) as player (player.id)}
-												{@const out = leftOut(match, player.id)}
+												{@const out = editor.leftOut(match, player.id)}
 												<button
 													type="button"
 													class="gchip"
 													class:satout={out}
 													aria-pressed={out}
-													onclick={() => toggleLeftOut(index, team, player.id)}
+													onclick={() => editor.toggleLeftOut(index, team, player.id)}
 												>
 													{player.name}
 												</button>
@@ -1851,9 +1041,9 @@
 														type="button"
 														class="lchip-x hit-44"
 														aria-label={t('day.removeLineupChange', {
-															name: nameById.get(change.playerId) ?? '?'
+															name: editor.nameById.get(change.playerId) ?? '?'
 														})}
-														onclick={() => removeLineupChange(index, change.playerId)}
+														onclick={() => editor.removeLineupChange(index, change.playerId)}
 													>
 														<Icon name="close" class="size-3" />
 													</button>
@@ -1865,23 +1055,25 @@
 										<Combobox
 											options={completerOptions(match)}
 											bind:value={
-												() => completerPick[side], (value) => (completerPick[side] = value ?? null)
+												() => editor.completerPick[side],
+											(value) => (editor.completerPick[side] = value ?? null)
 											}
 											placeholder={t('day.completerSearch')}
 											emptyLabel={t('day.completerNoMatch')}
-											clearable={completerPick[side] !== null}
+											clearable={editor.completerPick[side] !== null}
 											clearLabel={t('common.remove')}
 											aria-labelledby="completer-{index}-{side}"
 											class="min-w-0 flex-[2_1_12rem]"
 										/>
-										{#if completerPick[side] !== null && replacedOptions(match, team).length}
+										{#if editor.completerPick[side] !== null && replacedOptions(match, team).length}
 											<Select
 												options={replacedOptions(match, team)}
 												bind:value={
-													() => replacedPick[side], (value) => (replacedPick[side] = value ?? null)
+													() => editor.replacedPick[side],
+												(value) => (editor.replacedPick[side] = value ?? null)
 												}
 												placeholder={t('day.replacing')}
-												clearable={replacedPick[side] !== null}
+												clearable={editor.replacedPick[side] !== null}
 												clearLabel={t('common.remove')}
 												aria-label={t('day.replacingLabel')}
 												class="min-w-0 flex-[1_1_9rem]"
@@ -1890,8 +1082,8 @@
 										<button
 											type="button"
 											class="btn btn-sm btn-soft btn-primary"
-											disabled={completerPick[side] === null}
-											onclick={() => addCompleter(index, side)}
+											disabled={editor.completerPick[side] === null}
+											onclick={() => editor.addCompleter(index, side)}
 										>
 											{t('common.add')}
 										</button>
@@ -1900,7 +1092,7 @@
 							{/each}
 
 
-							{#each match.lineupChanges.filter((c) => !lineupChangeValid(match, c)) as change (`${change.kind}:${change.playerId}`)}
+							{#each match.lineupChanges.filter((c) => !editor.lineupChangeValid(match, c)) as change (`${change.kind}:${change.playerId}`)}
 								<p class="flex w-full items-start gap-2 text-xs text-[var(--ink-warning)]">
 									<Icon name="warning" class="size-4 shrink-0" />
 									<span>
@@ -1908,7 +1100,7 @@
 										<button
 											type="button"
 											class="btn btn-soft btn-error btn-xs hit-44 ml-1"
-											onclick={() => removeLineupChange(index, change.playerId)}
+											onclick={() => editor.removeLineupChange(index, change.playerId)}
 										>
 											{t('common.remove')}
 										</button>
@@ -1920,23 +1112,23 @@
 
 					{#if match.home === match.away}
 						<p class="mwarn">{t('day.sameTeamTwice')}</p>
-					{:else if trackScorers}
+					{:else if editor.trackScorers}
 						{#snippet goalTag(/** @type {GoalDraft} */ goal, /** @type {number} */ goalIndex)}
-							{@const open = editingGoal?.match === index && editingGoal?.goal === goalIndex}
+							{@const open = editor.editingGoal?.match === index && editor.editingGoal?.goal === goalIndex}
 							<button
 								type="button"
 								class="goaltag"
 								class:own={goal.ownGoal}
 								class:open
 								aria-expanded={open}
-								onclick={() => openGoal(index, goalIndex)}
-								title={t('day.editGoal', { name: nameById.get(goal.playerId) ?? '?' })}
+								onclick={() => editor.openGoal(index, goalIndex)}
+								title={t('day.editGoal', { name: editor.nameById.get(goal.playerId) ?? '?' })}
 							>
 								<GoalMark
-									player={nameById.get(goal.playerId) ?? '?'}
-									assist={goal.assistId ? (nameById.get(goal.assistId) ?? '?') : null}
+									player={editor.nameById.get(goal.playerId) ?? '?'}
+									assist={goal.assistId ? (editor.nameById.get(goal.assistId) ?? '?') : null}
 									ownGoal={goal.ownGoal}
-									showAssist={trackAssists}
+									showAssist={editor.trackAssists}
 								/>
 								<Icon name="chevron" class="size-3" />
 							</button>
@@ -1947,8 +1139,8 @@
 									{@const side = sideIndex === 0 ? 'home' : 'away'}
 									<div class="sidecol">
 										<span class="sidehead">
-											<TeamCrest name={teamLabel(team)} color={teams[team]?.color} />
-											{teamLabel(team)}
+											<TeamCrest name={editor.teamLabel(team)} color={editor.teams[team]?.color} />
+											{editor.teamLabel(team)}
 										</span>
 										<div class="scorers">
 											{#each sidePlayers(match, team) as player (player.id)}
@@ -1957,17 +1149,17 @@
 													type="button"
 													class="gchip"
 													class:has={count > 0}
-													onclick={() => addGoal(index, player.id)}
+													onclick={() => editor.addGoal(index, player.id)}
 												>
 													{player.name}
 													{#if count > 0}<span class="gcount">{count}</span>{/if}
 												</button>
 											{/each}
 										</div>
-										{#if match.goals.some((goal) => creditedSide(match, goal, teamOf) === side)}
+										{#if match.goals.some((goal) => creditedSide(match, goal, editor.teamOf) === side)}
 											<div class="sidegoals">
 												{#each match.goals as goal, goalIndex (goalIndex)}
-													{#if creditedSide(match, goal, teamOf) === side}
+													{#if creditedSide(match, goal, editor.teamOf) === side}
 														{@render goalTag(goal, goalIndex)}
 													{/if}
 												{/each}
@@ -1977,18 +1169,18 @@
 								{/each}
 							</div>
 						{/if}
-						{#if editingGoal?.match === index && match.goals[editingGoal.goal]}
-							{@const goalIndex = editingGoal.goal}
+						{#if editor.editingGoal?.match === index && match.goals[editor.editingGoal.goal]}
+							{@const goalIndex = editor.editingGoal.goal}
 							{@const goal = match.goals[goalIndex]}
 							<div class="goaledit">
 								<div class="ge-head">
 									<span class="ge-title">
-										{t('day.goalOf', { name: nameById.get(goal.playerId) ?? '?' })}
+										{t('day.goalOf', { name: editor.nameById.get(goal.playerId) ?? '?' })}
 									</span>
 									<button
 										type="button"
 										class="btn btn-ghost btn-sm hit-44"
-										onclick={() => (editingGoal = null)}
+										onclick={() => (editor.editingGoal = null)}
 									>
 										{t('common.close')}
 									</button>
@@ -1999,12 +1191,12 @@
 										type="checkbox"
 										class="checkbox checkbox-sm"
 										checked={goal.ownGoal}
-										onchange={() => toggleOwnGoal(index, goalIndex)}
+										onchange={() => editor.toggleOwnGoal(index, goalIndex)}
 									/>
 									<span>{t('day.markOwnGoal')}</span>
 								</label>
 
-								{#if trackAssists && !goal.ownGoal}
+								{#if editor.trackAssists && !goal.ownGoal}
 									<div class="block">
 										<span class="blabel">{t('day.assist')}</span>
 										<div class="scorers">
@@ -2012,7 +1204,7 @@
 												type="button"
 												class="gchip"
 												class:has={goal.assistId === null}
-												onclick={() => setAssist(index, goalIndex, null)}
+												onclick={() => editor.setAssist(index, goalIndex, null)}
 											>
 												{t('day.noAssist')}
 											</button>
@@ -2021,7 +1213,7 @@
 													type="button"
 													class="gchip"
 													class:has={goal.assistId === option.id}
-													onclick={() => setAssist(index, goalIndex, option.id)}
+													onclick={() => editor.setAssist(index, goalIndex, option.id)}
 												>
 													{option.name}
 												</button>
@@ -2033,7 +1225,7 @@
 								<button
 									type="button"
 									class="btn btn-soft btn-error btn-sm self-start"
-									onclick={() => removeGoal(index, goalIndex)}
+									onclick={() => editor.removeGoal(index, goalIndex)}
 								>
 									{t('day.removeGoal')}
 								</button>
@@ -2041,20 +1233,20 @@
 						{/if}
 					{/if}
 					{#if match.home !== match.away}
-						{#if match.goals.some((goal) => creditedSide(match, goal, teamOf) === null)}
+						{#if match.goals.some((goal) => creditedSide(match, goal, editor.teamOf) === null)}
 							<div class="goallist">
 								{#each match.goals as goal, goalIndex (goalIndex)}
-									{#if creditedSide(match, goal, teamOf) === null}
+									{#if creditedSide(match, goal, editor.teamOf) === null}
 										<p class="flex w-full items-start gap-2 text-xs text-[var(--ink-warning)]">
 											<Icon name="warning" class="size-4 shrink-0" />
 											<span>
-												{t(leftOut(match, goal.playerId) ? 'day.goalLeftOut' : 'day.goalOffMatch', {
-													name: nameById.get(goal.playerId) ?? '?'
+												{t(editor.leftOut(match, goal.playerId) ? 'day.goalLeftOut' : 'day.goalOffMatch', {
+													name: editor.nameById.get(goal.playerId) ?? '?'
 												})}
 												<button
 													type="button"
 													class="btn btn-soft btn-error btn-xs hit-44 ml-1"
-													onclick={() => removeGoal(index, goalIndex)}
+													onclick={() => editor.removeGoal(index, goalIndex)}
 												>
 													{t('day.removeGoal')}
 												</button>
@@ -2064,18 +1256,18 @@
 								{/each}
 							</div>
 						{/if}
-						{#if match.goals.some((goal) => fixableAssist(match, goal))}
+						{#if match.goals.some((goal) => editor.fixableAssist(match, goal))}
 							<div class="goallist">
 								{#each match.goals as goal, goalIndex (goalIndex)}
-									{#if fixableAssist(match, goal)}
+									{#if editor.fixableAssist(match, goal)}
 										<p class="flex w-full items-start gap-2 text-xs text-[var(--ink-warning)]">
 											<Icon name="warning" class="size-4 shrink-0" />
 											<span>
-												{t('day.assistOffSide', { name: nameById.get(goal.assistId ?? 0) ?? '?' })}
+												{t('day.assistOffSide', { name: editor.nameById.get(goal.assistId ?? 0) ?? '?' })}
 												<button
 													type="button"
 													class="btn btn-soft btn-error btn-xs hit-44 ml-1"
-													onclick={() => setAssist(index, goalIndex, null)}
+													onclick={() => editor.setAssist(index, goalIndex, null)}
 												>
 													{t('day.removeAssist')}
 												</button>
@@ -2092,11 +1284,11 @@
 
 		{#snippet pairLabel(/** @type {number} */ home, /** @type {number} */ away)}
 			<span class="nextpair">
-				<TeamCrest name={teamLabel(home)} color={teams[home]?.color} />
-				{teamLabel(home)}
+				<TeamCrest name={editor.teamLabel(home)} color={editor.teams[home]?.color} />
+				{editor.teamLabel(home)}
 				<span class="xsep">x</span>
-				{teamLabel(away)}
-				<TeamCrest name={teamLabel(away)} color={teams[away]?.color} />
+				{editor.teamLabel(away)}
+				<TeamCrest name={editor.teamLabel(away)} color={editor.teams[away]?.color} />
 			</span>
 		{/snippet}
 
@@ -2123,7 +1315,7 @@
 						onclick={() => addMatch(pair.home, pair.away)}
 					>
 						<Icon name="plus" class="size-4" />
-						<span>{matches.length ? t('day.nextMatch') : t('day.firstMatch')}</span>
+						<span>{editor.matches.length ? t('day.nextMatch') : t('day.firstMatch')}</span>
 						{@render pairLabel(pair.home, pair.away)}
 					</button>
 				{/if}
@@ -2136,10 +1328,13 @@
 			<span class="blabel" id="mvp-label">{t('day.mvp')}</span>
 			<Combobox
 				options={mvpOptions}
-				bind:value={() => (mvpPlaying ? mvpId : null), (value) => (mvpId = value ?? '')}
+				bind:value={
+					() => (editor.mvpPlaying ? editor.mvpId : null),
+					(value) => (editor.mvpId = value ?? '')
+				}
 				placeholder={t('day.mvpSearch')}
 				emptyLabel={t('day.mvpNoMatch')}
-				clearable={mvpPlaying}
+				clearable={editor.mvpPlaying}
 				clearLabel={t('common.remove')}
 				aria-labelledby="mvp-label"
 				class="w-full"
@@ -2153,22 +1348,22 @@
 				class="textarea w-full"
 				rows="2"
 				maxlength={MAX_NOTES_LENGTH}
-				bind:value={notes}
+				bind:value={editor.notes}
 			></textarea>
 		</div>
 	</section>
 
 	<SaveBar>
 		{#snippet status()}
-			{#if problems.length}
-				<span class="text-error">{problems[0]}</span>
-			{:else if !matches.length}
+			{#if editor.problems.length}
+				<span class="text-error">{editor.problems[0]}</span>
+			{:else if !editor.matches.length}
 				<span class="text-base-content/65">{t('day.needMatch')}</span>
-			{:else if mismatchCount > 0}
+			{:else if editor.mismatchCount > 0}
 				<span class="text-[var(--ink-warning)]">{t('day.goalMismatch')}</span>
 			{:else}
 				<span class="text-base-content/65">
-					{t('day.matchCount', { count: matches.length })}
+					{t('day.matchCount', { count: editor.matches.length })}
 				</span>
 			{/if}
 		{/snippet}
@@ -2176,7 +1371,7 @@
 		<button
 			type="button"
 			class="btn btn-primary"
-			disabled={saving || submitting || !canSave}
+			disabled={saving || submitting || !editor.canSave}
 			onclick={save}
 		>
 			{saving || submitting ? t('day.saving') : t('day.save')}
