@@ -5,6 +5,7 @@
 <script>
 	import { MultiSelect, SegmentedControl } from '@viniaraujo68/plinth/components';
 	import { duelLines, overallLines } from '$lib/compareLines.js';
+	import { errorMessage } from '$lib/http.js';
 	import { getMatchdayTypeView } from '$lib/matchdayType.js';
 	import { DEFAULT_SORT } from '$lib/groupView.svelte.js';
 	import { localeTag, t } from '$lib/i18n.svelte.js';
@@ -102,7 +103,7 @@
 					if (!cancelled) result = data;
 				})
 				.catch((e) => {
-					if (!cancelled) error = e?.message ?? String(e);
+					if (!cancelled) error = errorMessage(e);
 				});
 		}, 250);
 		return () => {

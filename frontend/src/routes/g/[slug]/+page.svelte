@@ -9,7 +9,7 @@
 	} from '$lib/publicApi.js';
 	import { publicPhotoUrl } from '$lib/photo.js';
 	import { page } from '$app/state';
-	import { get } from '$lib/http.js';
+	import { get, statusMessage } from '$lib/http.js';
 	import { revealActiveTab } from '$lib/scroll.js';
 	import { t } from '$lib/i18n.svelte.js';
 	import { setCoverageTracking } from '$lib/tracking.svelte.js';
@@ -102,7 +102,7 @@
 				return;
 			}
 			failedRefresh = {
-				message: status === 0 ? t('public.offline') : t('error.http', { status }),
+				message: status === 0 ? t('public.offline') : statusMessage(status),
 				updates: filterUpdates(filters)
 			};
 			replaceParams(filterUpdates(loaded.filters));
@@ -236,7 +236,7 @@
 		/>
 	</div>
 
-	{#if hasViewFilters(view.tab)}
+	{#if hasViewFilters(view.tab) && feed.total > 0}
 		<ViewFilters
 			days={group.stats.matchday_types}
 			mixedDays={group.matchdays.mixed_types}
@@ -275,6 +275,10 @@
 				groupName={group.name}
 				shareLink={`${shareUrl}${token ? `?t=${encodeURIComponent(token)}` : ''}`}
 			/>
+		{:else if feed.total === 0}
+			<div class="card mx-auto max-w-(--form-width) bg-base-100 px-5 py-12 text-center">
+				<p class="text-base-content/65">{t('day.noMatchdays')}</p>
+			</div>
 		{:else}
 			<GroupAnalysisPanel
 				{view}

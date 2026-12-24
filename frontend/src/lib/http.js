@@ -1,4 +1,10 @@
-import { ApiError, createHttpClient, errorMessage, errorStatus } from '@viniaraujo68/plinth/http';
+import {
+	ApiError,
+	classifyError,
+	createHttpClient,
+	errorMessage as rawErrorMessage,
+	errorStatus
+} from '@viniaraujo68/plinth/http';
 import { t } from './i18n.svelte.js';
 
 /** @type {Record<number, string>} */
@@ -14,7 +20,7 @@ const STATUS_KEYS = {
 };
 
 /** @param {number} status */
-function statusMessage(status) {
+export function statusMessage(status) {
 	if (status >= 500) return t('error.server');
 	const key = STATUS_KEYS[status];
 	return key ? t(key) : t('error.http', { status });
@@ -105,4 +111,9 @@ export const patch = (p, data) => request(() => client.patch(p, data));
 /** @param {string} p @returns {Promise<any>} */
 export const del = (p) => request(() => client.del(p));
 
-export { ApiError, errorMessage, errorStatus };
+/** @param {unknown} e */
+export function errorMessage(e) {
+	return classifyError(e) === 'offline' ? t('error.network') : rawErrorMessage(e);
+}
+
+export { ApiError, errorStatus };

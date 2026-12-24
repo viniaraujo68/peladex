@@ -48,6 +48,7 @@
 
 	async function loadGroups() {
 		loading = true;
+		error = '';
 		try {
 			groups = await get('/groups');
 		} catch (e) {
@@ -117,7 +118,14 @@
 		</button>
 	</div>
 
-	{#if error}<div class="alert alert-soft alert-error">{error}</div>{/if}
+	{#if error}
+		<div class="alert alert-soft alert-error flex flex-wrap justify-between" role="alert">
+			<span>{error}</span>
+			<button type="button" class="btn btn-sm whitespace-nowrap" onclick={loadGroups}>
+				{t('common.retry')}
+			</button>
+		</div>
+	{/if}
 
 	<Modal
 		bind:this={createModal}
@@ -197,14 +205,14 @@
 		{/snippet}
 	</Modal>
 
-	{#if groups.length === 0}
+	{#if !error && groups.length === 0}
 		<div class="card items-center gap-4 bg-base-100 px-5 py-12 text-center">
 			<p class="text-base-content/65">{t('home.empty')}</p>
 			<button class="btn btn-primary" onclick={() => createModal?.show()}>
 				{t('home.newGroup')}
 			</button>
 		</div>
-	{:else}
+	{:else if groups.length > 0}
 		{#if groups.length > 3}
 			<label class="input search-field mb-4.5 w-full">
 				<Icon name="search" class="size-4 opacity-55" />
