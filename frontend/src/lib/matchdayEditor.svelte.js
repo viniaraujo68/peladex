@@ -51,6 +51,7 @@ function ymd(d) {
 /** @typedef {import('./matchDraft.js').GoalDraft} GoalDraft */
 /** @typedef {import('./matchDraft.js').MatchDraft} MatchDraft */
 /** @typedef {import('./matchDraft.js').LineupChangeDraft} LineupChangeDraft */
+/** @typedef {ReturnType<typeof createMatchdayEditor>} MatchdayEditor */
 
 /**
  * @param {{
