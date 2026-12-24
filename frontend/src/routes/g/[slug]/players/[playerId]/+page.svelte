@@ -96,11 +96,16 @@
 			class="mb-6"
 		/>
 	</div>
-	<ViewFilters days={detail.matchday_types} mixedDays={group.mixed_days} />
+	<ViewFilters
+		days={detail.matchday_types}
+		mixedDays={group.mixed_days}
+		presenceStats={data.stats ?? undefined}
+	/>
 	<div id="public-panel" role="tabpanel" aria-labelledby="ptab-players">
 		<PlayerTitle
 			name={detail.name}
 			summary={detail.summary}
+			stats={data.stats}
 			age={detail.age}
 			positions={detail.positions}
 			photoUrl={publicPhotoUrl(slug, detail.player_id, detail.photo_version, token)}

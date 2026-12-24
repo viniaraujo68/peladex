@@ -100,3 +100,15 @@ export function withPresence(stats, share) {
 		previous_min_qualifying_matchdays: previousMinimum
 	};
 }
+
+/**
+ * @param {import('./types.js').PlayerRow[]} rows
+ * @param {number} playerId
+ */
+export function winRateRank(rows, playerId) {
+	const ranked = rows.filter((row) => row.qualified && row.win_rate !== null);
+	const own = ranked.find((row) => row.player_id === playerId);
+	if (!own) return null;
+	const rate = /** @type {number} */ (own.win_rate);
+	return 1 + ranked.filter((row) => /** @type {number} */ (row.win_rate) > rate).length;
+}

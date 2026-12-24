@@ -7,6 +7,7 @@ import {
 	thisMonth
 } from '@viniaraujo68/plinth/components';
 import { matchdayTypeParam, matchdayTypeQuery } from './matchdayType.js';
+import { presenceParam, presenceUpdate } from './presence.js';
 import { formatNumericDate } from './format.svelte.js';
 import { t } from './i18n.svelte.js';
 
@@ -47,7 +48,12 @@ export function viewFilterQuery(params, defaultMatchdayType = null) {
  */
 export function viewLinkQuery(params, defaultMatchdayType = null) {
 	const unit = params.get('per');
-	return [viewFilterQuery(params, defaultMatchdayType), unit && `per=${encodeURIComponent(unit)}`]
+	const presence = presenceUpdate(presenceParam(params));
+	return [
+		viewFilterQuery(params, defaultMatchdayType),
+		unit && `per=${encodeURIComponent(unit)}`,
+		presence && `presence=${presence}`
+	]
 		.filter(Boolean)
 		.join('&');
 }
