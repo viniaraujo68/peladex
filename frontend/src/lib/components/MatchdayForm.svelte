@@ -1,23 +1,22 @@
 <script>
 	import { onMount, tick } from 'svelte';
 	import { beforeNavigate, goto } from '$app/navigation';
-	import { Combobox, SegmentedControl, Select } from '@viniaraujo68/plinth/components';
+	import { Combobox } from '@viniaraujo68/plinth/components';
 	import { confirm } from '@viniaraujo68/plinth/confirm';
 	import { toast } from '@viniaraujo68/plinth/toast';
-	import { formatMatchdayDate } from '$lib/format.svelte.js';
 	import { post, errorMessage } from '$lib/http.js';
 	import { registerLeaveGuard } from '$lib/leaveGuard.js';
 	import { auth } from '$lib/stores/auth.svelte.js';
 	import { i18n, localeTag, t, teamName } from '$lib/i18n.svelte.js';
 	import { GOALKEEPER } from '$lib/goalkeepers.js';
-	import { trackingLevelOptions } from '$lib/tracking.svelte.js';
 	import { nextMatch } from '$lib/rotation.js';
 	import { createFormDraft, draftDate, draftKey } from '$lib/formDraft.svelte.js';
-	import { MAX_TEAMS, MIN_DATE, createMatchdayEditor } from '$lib/matchdayEditor.svelte.js';
+	import { MAX_TEAMS, createMatchdayEditor } from '$lib/matchdayEditor.svelte.js';
 	import Icon from './Icon.svelte';
 	import MatchEditor from './MatchEditor.svelte';
 	import MatchdayKeepers from './MatchdayKeepers.svelte';
 	import MatchdayTeams from './MatchdayTeams.svelte';
+	import MatchdayWhen from './MatchdayWhen.svelte';
 	import SaveBar from './SaveBar.svelte';
 	import TeamCrest from './TeamCrest.svelte';
 	import TeamPicker from './TeamPicker.svelte';
@@ -54,9 +53,6 @@
 	const MAX_NOTES_LENGTH = 2000;
 
 	/** @typedef {import('$lib/matchdayEditor.svelte.js').TeamDraft} TeamDraft */
-	/** @typedef {import('$lib/matchDraft.js').GoalDraft} GoalDraft */
-	/** @typedef {import('$lib/matchDraft.js').MatchDraft} MatchDraft */
-	/** @typedef {import('$lib/matchDraft.js').LineupChangeDraft} LineupChangeDraft */
 
 	const editor = createMatchdayEditor({
 		get catalogs() {
@@ -79,12 +75,6 @@
 		}
 	});
 
-	// svelte-ignore state_referenced_locally
-	let venues = $state([...catalogs.venues]);
-	let newVenue = $state('');
-	let addingVenue = $state(false);
-	let showNewVenue = $state(false);
-
 	let query = $state('');
 	let addingPlayer = $state(false);
 	let keeperQuery = $state('');
@@ -100,9 +90,6 @@
 	);
 
 	/** @type {import('@viniaraujo68/plinth/components').SelectOption[]} */
-	const venueOptions = $derived(venues.map((v) => ({ value: String(v.id), label: v.name })));
-
-	/** @type {import('@viniaraujo68/plinth/components').SelectOption[]} */
 	const mvpOptions = $derived(
 		[...editor.playingIds]
 			.map((id) => ({ value: String(id), label: editor.nameById.get(id) ?? '?' }))
@@ -112,29 +99,6 @@
 	/** @param {number} index */
 	function pickerTeam(index) {
 		return { name: editor.teamLabel(index), color: editor.teams[index]?.color ?? '' };
-	}
-
-	/** @param {string} value */
-	function pickDate(value) {
-		editor.date = value;
-		editor.showDateInput = false;
-	}
-
-	const dateChoice = $derived(
-		editor.showDateInput
-			? 'other'
-			: editor.date === editor.today
-				? 'today'
-				: editor.date === editor.yesterday
-					? 'yesterday'
-					: 'other'
-	);
-
-	/** @param {string} choice */
-	function pickDateChoice(choice) {
-		if (choice === 'today') pickDate(editor.today);
-		else if (choice === 'yesterday') pickDate(editor.yesterday);
-		else editor.showDateInput = true;
 	}
 
 	/** @param {number} home @param {number} away */
@@ -176,23 +140,6 @@
 			keeperQuery = '';
 			if (!editor.keeperIds.includes(created.id)) editor.toggleKeeper(created.id);
 		});
-	}
-
-	async function addVenue() {
-		const name = newVenue.trim();
-		if (!name) return;
-		addingVenue = true;
-		try {
-			const created = await post(`/groups/${groupId}/venues`, { name });
-			venues = [...venues, created].sort((a, b) => a.name.localeCompare(b.name, localeTag()));
-			editor.venueId = String(created.id);
-			newVenue = '';
-			showNewVenue = false;
-		} catch (e) {
-			toast.error(errorMessage(e));
-		} finally {
-			addingVenue = false;
-		}
 	}
 
 	// svelte-ignore state_referenced_locally
@@ -277,11 +224,6 @@
 		if (document.visibilityState === 'visible') editor.refreshNow();
 	}
 
-	/** @param {KeyboardEvent} ev */
-	function addVenueOnEnter(ev) {
-		if (ev.key === 'Enter' && newVenue.trim() && !addingVenue) addVenue();
-	}
-
 	async function save() {
 		formError = '';
 		if (!editor.canSave) {
@@ -326,91 +268,7 @@
 		</div>
 	{/if}
 
-	<section class="card flex flex-col gap-4 bg-base-100 p-5">
-		<div class="when-where">
-			<div class="block">
-				<span class="blabel" id="date-label">{t('day.date')}</span>
-				<SegmentedControl
-					options={[
-						{ id: 'today', label: t('day.today') },
-						{ id: 'yesterday', label: t('day.yesterday') },
-						{ id: 'other', label: t('day.otherDate') }
-					]}
-					value={dateChoice}
-					label={t('day.date')}
-					onchange={pickDateChoice}
-				/>
-				{#if editor.showDateInput}
-					<input
-						class="input mt-2 w-full"
-						type="date"
-						aria-label={t('day.date')}
-						min={MIN_DATE}
-						max={editor.maxDate}
-						bind:value={editor.date}
-						required
-					/>
-				{/if}
-				{#if editor.sameDay}
-					<p class="mwarn">
-						{t('day.dateTaken', { date: formatMatchdayDate(editor.sameDay.date) })}
-						<a class="link" href={`/groups/${groupId}/matchdays/new?edit=${editor.sameDay.id}`}>
-							{t('day.editSameDay')}
-						</a>
-					</p>
-				{:else if !editor.dateInRange}
-					<p class="mwarn">{t('day.dateOutOfRange')}</p>
-				{/if}
-			</div>
-
-			<div class="block">
-				<span class="blabel" id="venue-label">{t('day.venue')}</span>
-				<div class="venue-row">
-					<Select
-						options={venueOptions}
-						bind:value={() => editor.venueId, (value) => (editor.venueId = value ?? '')}
-						placeholder={t('day.noVenue')}
-						clearable={editor.venueId !== ''}
-						clearLabel={t('common.remove')}
-						aria-labelledby="venue-label"
-						class="min-w-0 flex-1"
-					/>
-					<button type="button" class="btn btn-sm" onclick={() => (showNewVenue = !showNewVenue)}>
-						{t('day.addVenue')}
-					</button>
-				</div>
-				{#if showNewVenue}
-					<div class="venue-row mt-2">
-						<input
-							class="input min-w-0 flex-1"
-							placeholder={t('day.venuePlaceholder')}
-							bind:value={newVenue}
-							onkeydown={addVenueOnEnter}
-						/>
-						<button
-							type="button"
-							class="btn btn-sm btn-primary"
-							disabled={addingVenue || !newVenue.trim()}
-							onclick={addVenue}
-						>
-							{t('common.add')}
-						</button>
-					</div>
-				{/if}
-			</div>
-		</div>
-
-		<div class="block">
-			<span class="blabel">{t('tracking.label')}</span>
-			<SegmentedControl
-				options={trackingLevelOptions()}
-				value={editor.trackingLevel}
-				label={t('tracking.label')}
-				onchange={(level) =>
-					(editor.trackingLevel = /** @type {import('$lib/types.js').TrackingLevel} */ (level))}
-			/>
-		</div>
-	</section>
+	<MatchdayWhen {editor} {groupId} initialVenues={catalogs.venues} />
 
 	<section class="card flex flex-col gap-4 bg-base-100 p-5">
 		<div class="sec-head">
@@ -635,20 +493,10 @@
 		letter-spacing: 0.06em;
 		color: var(--ink-muted);
 	}
-	.when-where {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-		gap: 16px;
-	}
 	.block {
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
-	}
-	.venue-row {
-		display: flex;
-		align-items: center;
-		gap: 8px;
 	}
 	.mfold.warn {
 		border-color: color-mix(in oklch, var(--color-warning) 55%, transparent);
@@ -739,10 +587,6 @@
 	.xsep {
 		color: var(--ink-muted);
 		font-size: 0.8rem;
-	}
-	.mwarn {
-		font-size: 0.76rem;
-		color: var(--color-error);
 	}
 	.fchanges {
 		display: inline-flex;
