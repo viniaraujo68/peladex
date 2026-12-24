@@ -1,5 +1,6 @@
 import { goto } from '$app/navigation';
 import { withNext } from '@viniaraujo68/plinth/routing';
+import { confirmLeaving } from '$lib/leaveGuard.js';
 import { auth, logout } from '$lib/stores/auth.svelte.js';
 
 /**
@@ -19,6 +20,7 @@ export const user = {
 	hasAnyRole: () => true,
 	hasAllRoles: () => true,
 	logout: async () => {
+		if (!(await confirmLeaving())) return;
 		await logout();
 		await goto('/');
 	}

@@ -104,10 +104,16 @@ export default {
 	'day.addTeam': '+ Team',
 	'day.teamName': 'Team name',
 	'day.removeTeam': 'Remove team {name}',
+	'day.removeTeamTitle': 'Remove team {name}?',
+	'day.removeTeamBody': {
+		one: '{count} match of this team goes with it.',
+		other: '{count} matches of this team go with it.'
+	},
 	'day.roster': 'Players',
 	'day.noPlayersYet': 'No players yet — type a name above to add the first one.',
 	'day.matches': 'Matches',
 	'day.removeMatch': 'Remove match',
+	'day.removeMatchTitle': 'Remove match {n}?',
 	'day.noMatches': 'No matches yet. Add the first one.',
 	'day.noMatchdays': 'No matchdays yet.',
 	'day.noMatchesInDay': 'No matches on this matchday.',
@@ -257,7 +263,7 @@ export default {
 	'standings.goalDiff': 'GD',
 	'standings.points': 'Pts',
 	'standings.winRate': 'Win\u00a0%',
-	'standings.winRateHint': 'Win rate = points ÷ points available. Teams play a different number of matches in winner stays on, so the day’s table is ordered by this and not by points.',
+	'standings.winRateHint': 'Win rate = points ÷ points available.',
 
 	'ranking.player': 'Player',
 	'ranking.matchdays': 'Matchdays',
@@ -449,6 +455,7 @@ export default {
 	'error.conflict': 'This conflicts with data that already exists.',
 	'error.tooLarge': 'What you sent is over the size limit.',
 	'error.server': 'The server failed. Try again in a moment.',
+	'error.network': 'No connection. Check your internet and try again.',
 	'field.username': 'Username',
 	'field.password': 'Password',
 	'field.current_password': 'Current password',
