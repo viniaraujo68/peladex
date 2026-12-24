@@ -27,10 +27,13 @@ Caddy + Docker Compose (deploy).
 
 ### Como a tabela do dia é ordenada
 
-No rei da mesa os times fazem números diferentes de jogos (ontem: 6, 5 e 5). Por isso a
-tabela do dia é ordenada por **aproveitamento** — `pontos ÷ pontos possíveis` — e não por
-pontos, que premiaria quem calhou de jogar mais. Empate total na liderança deixa a pelada
-**sem campeão**, em vez de sortear um.
+No rei da mesa os times fazem números diferentes de jogos (ontem: 6, 5 e 5). Cada grupo
+escolhe, em Config → Regras, o critério da tabela do dia:
+
+- **Pontos** (padrão) — quem somou mais pontos fica na frente, mesmo tendo disputado mais jogos.
+- **Aproveitamento** — `pontos ÷ pontos possíveis`, que não premia quem calhou de jogar mais.
+
+Empate total na liderança deixa a pelada **sem campeão**, em vez de sortear um.
 
 A pontuação é configurável por grupo (padrão 3/1/0) e vale para todo o histórico.
 
@@ -199,28 +202,31 @@ Além da tabela do dia, ranking e artilharia:
 - **Aba Estatísticas** — números do grupo, não de jogador: peladas, jogos, jogos por pelada, % de empates,
   gols, gols por jogo e por pelada, e assistências quando alguma pelada do filtro as anota. Embaixo, os
   placares mais comuns e o gráfico de gols.
-- **Aba Jogadores** — o índice de todo mundo, ordenável por aproveitamento, nome,
-  gols, assistências, MVPs, títulos e peladas; empatados aparecem juntos. Abre com os dez
-  primeiros e a busca só aparece ao expandir, para não empurrar os gráficos para longe.
-  Embaixo vêm a evolução, as duplas e quem passa pra quem. O gráfico de evolução fica só
-  na visão geral: ao abrir um quadro de líderes, a tela mostra só aquele quadro.
+- **Aba Jogadores** — sete seções em abas: Destaques, Gols, Time, Sequências, Goleiros,
+  Evolução e Elenco. As cinco primeiras são quadros de líderes: cada quadro mostra os cinco
+  primeiros (empatados aparecem juntos) e "Ver todos" abre a lista inteira daquele quadro.
+  A busca "Abrir o perfil de…" fica sempre no topo, ao lado do filtro de setor. As duplas e
+  as rivalidades ficam na aba Combinações.
 - **Gols pró, gols sofridos e saldo** — contados pelo placar dos times de cada jogador. São
   números do time, iguais para todo mundo que estava nele no dia. Na tabela seguem a unidade
-  escolhida (total, por jogo ou por pelada). Nos quadros de líderes, "Mais gols pró" e "Menos
-  gols sofridos" ficam sempre por jogo, porque no total mediriam só quem jogou mais ou menos;
-  o saldo segue a unidade, já que pode ficar negativo.
+  escolhida (total, por jogo ou por pelada). Nos quadros de líderes, "Mais gols pró", "Menos
+  gols sofridos" e o saldo ficam sempre por jogo, porque no total mediriam só quem jogou mais
+  ou menos.
 - **Mínimo de presença** — médias, aproveitamento e "menos sofridos" só ranqueiam quem
-  jogou pelo menos um terço das peladas do período (arredondado para cima). Quem fica abaixo
-  aparece à parte, em cinza: com poucas peladas, a média é de um ou dois dias.
+  jogou um mínimo de peladas do período. O padrão é um terço (arredondado para cima) e o
+  filtro "Mín. N peladas" muda esse corte no Ranking, em Jogadores e no perfil. Quem fica
+  abaixo aparece à parte, em cinza: com poucas peladas, a média é de um ou dois dias.
 - **Goleiros** — na aba Jogadores, quem jogou no gol no período: jogos no gol, gols sofridos
   por jogo, jogos sem sofrer gol e aproveitamento no gol, de quem sofre menos por jogo para
   quem sofre mais (empate desfeito por mais jogos no gol). Só contam os jogos em que a pelada
   registra o goleiro: o fixo do time, menos nos jogos em que foi marcado como fora, e o de
   rodízio daquele jogo. Pelada sem goleiro registrado não entra, e nenhum outro número muda.
-  Não há mínimo de jogos; a coluna de jogos no gol mostra o tamanho da amostra. A página do
-  jogador ganha o bloco "No gol" com os mesmos números e a maior sequência sem sofrer gol.
-- **Filtro de período** (tudo / 3 / 6 / 12 meses / intervalo) que vale para o ranking e
-  os gráficos.
+  O mínimo é a mesma fração do filtro de presença, aplicada sobre quem mais foi ao gol no
+  período; quem fica abaixo aparece à parte, e a coluna de jogos no gol mostra o tamanho da
+  amostra. A página do jogador ganha o bloco "No gol" com os mesmos números e a maior
+  sequência sem sofrer gol.
+- **Filtro de período** (todo o período / este mês / mês passado / 6 meses / 12 meses /
+  escolher as datas) que vale para o ranking e os gráficos.
 - **Últimos 5** — aproveitamento nas cinco últimas peladas jogadas, e **presença** sobre as
   peladas do período.
 - **Sequência** de peladas como campeão, atual e a maior.
@@ -443,8 +449,15 @@ mexa no schema.
 | `PELADEX_ALLOW_REGISTRATION` | `true` | `false` fecha o `/register` sem afetar quem já tem conta |
 | `PELADEX_PUBLIC_URL` | `http://localhost:5173` | Endereço público do site. **Obrigatório em produção** para o OAuth do MCP; o compose monta com `PELADEX_DOMAIN` |
 | `PELADEX_OAUTH_REDIRECT_URIS` | claude.ai e ChatGPT | Redirects de OAuth aceitos, separados por vírgula; um `*` no fim casa por prefixo. `http://localhost` vale sempre |
-| `PELADEX_RATE_LIMIT_*` | ver `.env.example` | Limites por IP de login, registro, páginas públicas e fotos públicas; `PELADEX_RATE_LIMIT_IMPORT` é o limite por conta das escritas pelo `/mcp` |
-| `PELADEX_RATE_LIMIT_MCP_*` | ver `.env.example` | Limites dos servidores MCP: por grupo e no total no público, por conta no outro |
+| `PELADEX_RATE_LIMIT_ENABLED` | `true` | `false` desliga todos os limites abaixo |
+| `PELADEX_RATE_LIMIT_LOGIN` | `5/minute` | Tentativas de login, por IP |
+| `PELADEX_RATE_LIMIT_REGISTER` | `3/minute` | Criações de conta, por IP |
+| `PELADEX_RATE_LIMIT_PUBLIC` | `30/minute` | Páginas públicas, por IP |
+| `PELADEX_RATE_LIMIT_PHOTO` | `300/minute` | Fotos públicas, por IP |
+| `PELADEX_RATE_LIMIT_IMPORT` | `20/minute` | Escritas pelo `/mcp`, por conta |
+| `PELADEX_RATE_LIMIT_MCP_PUBLIC_GROUP` | `60/minute` | Servidor MCP público, por grupo |
+| `PELADEX_RATE_LIMIT_MCP_PUBLIC_TOTAL` | `300/minute` | Servidor MCP público, no total |
+| `PELADEX_RATE_LIMIT_MCP_ACCOUNT` | `60/minute` | Servidor MCP com conta, por conta |
 | `PELADEX_RATE_LIMIT_OAUTH_REGISTER` | `30/hour` | Registros de cliente OAuth, no servidor inteiro |
 | `PELADEX_RATE_LIMIT_OAUTH_AUTHORIZE` | `20/minute` | Pedidos de autorização OAuth, por cliente |
 
