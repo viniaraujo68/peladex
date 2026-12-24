@@ -123,7 +123,7 @@
 {/if}
 
 {#if detail}
-	<ViewFilters days={detail.matchday_types} {mixedDays} />
+	<ViewFilters days={detail.matchday_types} {mixedDays} presenceStats={stats ?? undefined} />
 {/if}
 
 <div
@@ -151,6 +151,7 @@
 		<PlayerTitle
 			name={detail.name}
 			summary={detail.summary}
+			{stats}
 			age={detail.age}
 			positions={detail.positions}
 			photoUrl={ownerPhotoUrl(groupId, detail.player_id, detail.photo_version)}

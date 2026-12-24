@@ -1,6 +1,8 @@
 <script>
+	import { page } from '$app/state';
 	import { formatRate } from '$lib/format.svelte.js';
 	import { t } from '$lib/i18n.svelte.js';
+	import { presenceParam, winRateRank, withPresence } from '$lib/presence.js';
 	import PlayerCard from './PlayerCard.svelte';
 	import RankMove from './RankMove.svelte';
 
@@ -8,12 +10,18 @@
 	 * @type {{
 	 *   name: string,
 	 *   summary: import('$lib/types.js').PlayerRow,
+	 *   stats: import('$lib/types.js').Stats,
 	 *   age?: number|null,
 	 *   positions?: string[],
 	 *   photoUrl?: string|null
 	 * }}
 	 */
-	let { name, summary, age = null, positions = [], photoUrl = null } = $props();
+	let { name, summary, stats, age = null, positions = [], photoUrl = null } = $props();
+
+	const ranked = $derived(withPresence(stats, presenceParam(page.url.searchParams)));
+	const rank = $derived(winRateRank(ranked.ranking, summary.player_id));
+	const previousRank = $derived(winRateRank(ranked.previous_ranking, summary.player_id));
+	const qualified = $derived(summary.matchdays >= ranked.min_qualifying_matchdays);
 </script>
 
 <div class="head">
@@ -25,12 +33,12 @@
 					<dt>{t('ranking.winRate')}</dt>
 					<dd class="primary">{formatRate(summary.win_rate)}</dd>
 				</div>
-				{#if summary.rank !== null}
+				{#if rank !== null}
 					<div class="cell">
 						<dt>{t('tab.ranking')}</dt>
 						<dd>
-							{t('player.rankShort', { rank: summary.rank })}
-							<RankMove rank={summary.rank} previous={summary.previous_rank} />
+							{t('player.rankShort', { rank })}
+							<RankMove {rank} previous={previousRank} />
 						</dd>
 					</div>
 				{/if}
@@ -41,7 +49,7 @@
 			</dl>
 		{/if}
 	</div>
-	{#if summary.matchdays > 0 && !summary.qualified}
+	{#if summary.matchdays > 0 && !qualified}
 		<p class="note">{t('player.notQualified')}</p>
 	{/if}
 </div>

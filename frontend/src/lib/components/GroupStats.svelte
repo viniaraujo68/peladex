@@ -14,9 +14,9 @@
 	/** @param {string} text */
 	const unbroken = (text) => text.replaceAll(' ', '\u00a0');
 
-	/** @param {number} total */
-	const perDay = (total) =>
-		t('player.perDay', { value: formatNumber(average(total, stats.total_matchdays)) });
+	/** @param {number} total @param {number} [matchdays] */
+	const perDay = (total, matchdays = stats.total_matchdays) =>
+		t('player.perDay', { value: formatNumber(average(total, matchdays)) });
 
 	const tiles = $derived([
 		{ id: 'matchdays', label: t('records.totalMatchdays'), value: String(stats.total_matchdays) },
@@ -41,7 +41,7 @@
 						id: 'assists',
 						label: t('records.totalAssists'),
 						value: String(stats.total_assists),
-						details: [perDay(stats.total_assists)]
+						details: [perDay(stats.total_assists, stats.coverage.assist_matchdays)]
 					}
 				]
 			: []),
