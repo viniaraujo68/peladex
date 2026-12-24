@@ -73,7 +73,7 @@ export default {
 
 
 	'public.badge': 'página pública',
-	'public.unavailable': 'Pelada não encontrada ou privada.',
+	'public.unavailable': 'Grupo não encontrado ou privado.',
 	'public.offline': 'sem conexão',
 	'common.retry': 'Tentar de novo',
 	'public.metaCounts': '{matchdays}, {players}',
@@ -101,10 +101,16 @@ export default {
 	'day.addTeam': '+ Time',
 	'day.teamName': 'Nome do time',
 	'day.removeTeam': 'Remover o time {name}',
+	'day.removeTeamTitle': 'Remover o time {name}?',
+	'day.removeTeamBody': {
+		one: '{count} jogo desse time sai junto.',
+		other: '{count} jogos desse time saem junto.'
+	},
 	'day.roster': 'Jogadores',
 	'day.noPlayersYet': 'Nenhum jogador ainda — digite um nome acima pra cadastrar o primeiro.',
 	'day.matches': 'Jogos',
 	'day.removeMatch': 'Remover jogo',
+	'day.removeMatchTitle': 'Remover o jogo {n}?',
 	'day.noMatches': 'Nenhum jogo ainda. Adicione o primeiro.',
 	'day.noMatchdays': 'Nenhuma pelada ainda.',
 	'day.noMatchesInDay': 'Nenhum jogo nesta pelada.',
@@ -254,7 +260,7 @@ export default {
 	'standings.goalDiff': 'SG',
 	'standings.points': 'Pts',
 	'standings.winRate': 'Aprov.',
-	'standings.winRateHint': 'Aproveitamento = pontos ÷ pontos possíveis. Os times fazem números diferentes de jogos no rei da mesa, então é por ele que a tabela do dia é ordenada — não por pontos.',
+	'standings.winRateHint': 'Aproveitamento = pontos ÷ pontos possíveis.',
 
 	'ranking.player': 'Jogador',
 	'ranking.matchdays': 'Peladas',
@@ -444,6 +450,7 @@ export default {
 	'error.conflict': 'Isso conflita com dados que já existem.',
 	'error.tooLarge': 'O envio passou do tamanho permitido.',
 	'error.server': 'O servidor falhou. Tente de novo em instantes.',
+	'error.network': 'Sem conexão. Confira a internet e tente de novo.',
 	'field.username': 'Usuário',
 	'field.password': 'Senha',
 	'field.current_password': 'Senha atual',
@@ -507,7 +514,7 @@ export default {
 	'apiError.not_authenticated': 'Sua sessão terminou. Entre de novo para continuar.',
 	'apiError.wrong_current_password': 'Senha atual incorreta.',
 	'apiError.group_not_found': 'Grupo não encontrado ou sem acesso.',
-	'apiError.group_unavailable': 'Pelada não encontrada ou privada.',
+	'apiError.group_unavailable': 'Grupo não encontrado ou privado.',
 	'apiError.player_not_found': 'Jogador não encontrado.',
 	'apiError.matchday_not_found': 'Pelada não encontrada.',
 	'apiError.venue_not_found': 'Local não encontrado.',

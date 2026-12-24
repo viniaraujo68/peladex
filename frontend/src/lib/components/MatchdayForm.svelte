@@ -1,5 +1,5 @@
 <script>
-	import { tick } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { sortable } from '@viniaraujo68/plinth/attachments';
 	import {
@@ -13,6 +13,7 @@
 	import { toast } from '@viniaraujo68/plinth/toast';
 	import { formatMatchdayDate } from '$lib/format.svelte.js';
 	import { post, errorMessage } from '$lib/http.js';
+	import { registerLeaveGuard } from '$lib/leaveGuard.js';
 	import { auth } from '$lib/stores/auth.svelte.js';
 	import { i18n, localeTag, t, teamName } from '$lib/i18n.svelte.js';
 	import {
@@ -386,7 +387,19 @@
 	}
 
 	/** @param {number} index */
-	function removeTeam(index) {
+	async function removeTeam(index) {
+		const played = matches.filter((m) => m.home === index || m.away === index).length;
+		if (
+			played &&
+			!(await confirm({
+				title: t('day.removeTeamTitle', { name: teamLabel(index) }),
+				description: t('day.removeTeamBody', { count: played }),
+				confirmLabel: t('common.remove'),
+				danger: true
+			}))
+		) {
+			return;
+		}
 		const removedKeeper = teams[index]?.goalkeeperId ?? null;
 		const firstGone = matches.findIndex((m) => m.home === index || m.away === index);
 		teams = teams.filter((_, i) => i !== index);
@@ -485,7 +498,24 @@
 	}
 
 	/** @param {number} index */
-	function removeMatch(index) {
+	async function removeMatch(index) {
+		const match = matches[index];
+		const recorded =
+			Number(match.homeScore) > 0 ||
+			Number(match.awayScore) > 0 ||
+			match.goals.length > 0 ||
+			match.lineupChanges.length > 0;
+		if (
+			recorded &&
+			!(await confirm({
+				title: t('day.removeMatchTitle', { n: index + 1 }),
+				description: `${teamLabel(match.home)} ${match.homeScore} x ${match.awayScore} ${teamLabel(match.away)}`,
+				confirmLabel: t('common.remove'),
+				danger: true
+			}))
+		) {
+			return;
+		}
 		matches = matches.filter((_, i) => i !== index);
 		repropagate(index);
 		openMatches = openMatches.filter((i) => i !== index).map((i) => (i > index ? i - 1 : i));
@@ -1159,17 +1189,25 @@
 		if (dirty) draft.save(stateJson);
 	}
 
-	/** @param {import('@sveltejs/kit').BeforeNavigate} nav */
-	async function confirmLeave(nav) {
+	async function confirmDiscard() {
+		if (leaveConfirmed || !dirty || submitting) return true;
 		const leave = await confirm({
 			title: t('day.leaveTitle'),
 			description: t('day.leaveBody'),
 			confirmLabel: t('day.leaveAction'),
 			danger: true
 		});
-		if (!leave) return;
+		if (!leave) return false;
 		leaveConfirmed = true;
 		draft.clear();
+		return true;
+	}
+
+	onMount(() => registerLeaveGuard(confirmDiscard));
+
+	/** @param {import('@sveltejs/kit').BeforeNavigate} nav */
+	async function confirmLeave(nav) {
+		if (!(await confirmDiscard())) return;
 		if (nav.type === 'popstate' && nav.delta) history.go(nav.delta);
 		else if (nav.to) await goto(nav.to.url);
 	}
@@ -1193,9 +1231,12 @@
 		if (document.visibilityState === 'visible') refreshNow();
 	}
 
-	/** @param {SubmitEvent} ev */
-	async function submit(ev) {
-		ev.preventDefault();
+	/** @param {KeyboardEvent} ev */
+	function addVenueOnEnter(ev) {
+		if (ev.key === 'Enter' && newVenue.trim() && !addingVenue) addVenue();
+	}
+
+	async function save() {
 		formError = '';
 		if (!canSave) {
 			formError = problems[0] ?? t('day.needMatch');
@@ -1295,7 +1336,7 @@
 {/snippet}
 <svelte:document onvisibilitychange={onVisibilityChange} />
 
-<form class="sheet" onsubmit={submit}>
+<form class="sheet" onsubmit={(ev) => ev.preventDefault()}>
 	{#if draft.prompt}
 		<div class="alert alert-soft alert-warning draft">
 			<span>{t('day.draftFound', { date: draftDate(draft.prompt.savedAt) })}</span>
@@ -1377,6 +1418,7 @@
 							class="input min-w-0 flex-1"
 							placeholder={t('day.venuePlaceholder')}
 							bind:value={newVenue}
+							onkeydown={addVenueOnEnter}
 						/>
 						<button
 							type="button"
@@ -2131,7 +2173,12 @@
 			{/if}
 		{/snippet}
 		<button type="button" class="btn" onclick={oncancel}>{t('common.cancel')}</button>
-		<button class="btn btn-primary" disabled={saving || submitting || !canSave}>
+		<button
+			type="button"
+			class="btn btn-primary"
+			disabled={saving || submitting || !canSave}
+			onclick={save}
+		>
 			{saving || submitting ? t('day.saving') : t('day.save')}
 		</button>
 	</SaveBar>
