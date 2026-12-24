@@ -220,7 +220,7 @@
 		/>
 	</div>
 
-	{#if hasViewFilters(view.tab) && !(view.tab === 'matchdays' && feed.total === 0)}
+	{#if hasViewFilters(view.tab) && feed.total > 0}
 		<ViewFilters
 			days={stats.matchday_types}
 			mixedDays={feed.mixedTypes}
@@ -246,7 +246,7 @@
 		aria-labelledby={`tab-${view.tab}`}
 		bind:this={view.panel}
 	>
-		{#if view.tab === 'matchdays' && feed.total === 0}
+		{#if view.tab !== 'settings' && feed.total === 0}
 			<div class="card mx-auto max-w-(--form-width) bg-base-100 px-5 py-12 text-center">
 				<p class="text-base-content/65">{t('group.noMatchdays')}</p>
 			</div>

@@ -249,6 +249,14 @@
 	.brow:last-child {
 		border-bottom: 0;
 	}
+	.brow {
+		position: relative;
+	}
+	.bname a::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+	}
 	.brow.compact {
 		grid-template-columns: 1.8em minmax(0, 1fr) auto;
 		padding: 5px 0;

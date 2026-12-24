@@ -1,4 +1,5 @@
 import { browser } from '$app/environment';
+import { statusMessage } from './http.js';
 import { matchdayListQuery, matchdayListRequest } from './matchdayFeed.svelte.js';
 import { matchdayTypeParam, matchdayTypeQuery } from './matchdayType.js';
 import { t } from './i18n.svelte.js';
@@ -166,7 +167,7 @@ export async function loadPublicGroup({ fetch, params, url, untrack }) {
 /** @param {number} status */
 export function publicErrorMessage(status) {
 	if (status === 200) return '';
-	if (status === 403 || status === 404) return t('public.unavailable');
+	if (status === 403 || status === 404 || status === 422) return t('public.unavailable');
 	if (status === 0) return t('error.body');
-	return t('error.http', { status });
+	return statusMessage(status);
 }

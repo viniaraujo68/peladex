@@ -230,19 +230,29 @@
 				{/key}
 			</div>
 			{#if feed.pages > 1}
-				<Paginator
-					class="self-center"
-					pageNumber={feed.page}
-					totalPages={feed.pages}
-					onPageChange={goToPage}
-					labels={pagerLabels}
-				/>
+				<div class="pager">
+					<Paginator
+						pageNumber={feed.page}
+						totalPages={feed.pages}
+						onPageChange={goToPage}
+						labels={pagerLabels}
+					/>
+				</div>
 			{/if}
 		{/if}
 	</div>
 {/if}
 
 <style>
+	.pager {
+		align-self: center;
+	}
+	@media (pointer: coarse) {
+		.pager :global(.btn) {
+			min-width: 44px;
+			height: 44px;
+		}
+	}
 	.matchday-list,
 	.days {
 		display: flex;

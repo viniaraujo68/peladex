@@ -100,6 +100,20 @@
 		border-radius: inherit;
 	}
 
+	@media (pointer: coarse) {
+		.site-nav .plinth-segment {
+			position: relative;
+		}
+
+		.site-nav .plinth-segment::after {
+			content: '';
+			position: absolute;
+			inset: 50% 0 auto;
+			height: 44px;
+			transform: translateY(-50%);
+		}
+	}
+
 	.blabel {
 		font-size: 0.72rem;
 		font-weight: 600;
